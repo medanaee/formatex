@@ -1,0 +1,12 @@
+{
+  "en": {
+    "about": "Interactive tabbed panels for HTML output (`typ = false` — ignored in PDF): `<tabs>` holds one or more `<tab title=\"...\">` sections.\n\n- Switch tabs by clicking or with Left/Right/Home/End keyboard arrows.\n- `variant` selects `line` (underline bar), `card` (connected panel), or `pill` (segmented pills); `active` sets the 1-based starting tab; `full` stretches tab buttons across the full width; `color` sets the highlight hue."
+  },
+  "fa": {
+    "about": "زبانه‌های تعاملی برای خروجی HTML (`typ = false` — در PDF نادیده گرفته می‌شود): `<tabs>` شامل یک یا چند بخش `<tab title=\"...\">` است.\n\n- جابه‌جایی بین زبانه‌ها با کلیک یا کلیدهای جهت‌دار چپ/راست/Home/End انجام می‌شود.\n- `variant` سبک `line` (خط زیر)، `card` (کارت متصل) یا `pill` (کپسولی) را انتخاب می‌کند؛ `active` زبانهٔ شروع را از ۱ تعیین می‌کند؛ `full` دکمه‌های زبانه را در کل عرض پخش می‌کند؛ `color` رنگ تأکید است."
+  },
+  "example": {
+    "en": "<tabs variant=\"pill\">\n<tab title=\"Overview\" icon=\"book\">\n\nIntroductory Markdown, math, or code.\n\n</tab>\n<tab title=\"Code\" icon=\"code\">\n\n```ts\nconsole.log(\"hello\")\n```\n\n</tab>\n</tabs>",
+    "fa": "<tabs variant=\"pill\">\n<tab title=\"مرور کلی\" icon=\"book\">\n\nمتن مارک‌داون، فرمول یا کد.\n\n</tab>\n<tab title=\"نمونه کد\" icon=\"code\">\n\n```ts\nconsole.log(\"سلام\")\n```\n\n</tab>\n</tabs>"
+  }
+}

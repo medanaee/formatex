@@ -13,6 +13,16 @@ export interface RenderContext {
   numbers: Map<string, number>
   targets: Map<string, Node>
   language: "fa" | "en"
+  renderIsland?: (spec: {
+    kind: "builtin" | "component"
+    name: string
+    node: Node
+    component: (props: { node: Node; context: RenderContext }) => ReactNode
+    moduleKey?: string
+    inline?: boolean
+    slots?: Record<string, string>
+    context?: RenderContext
+  }) => ReactNode
 }
 export function cssLength(value: unknown): string | undefined {
   if (value === undefined || value === null || value === "") return undefined

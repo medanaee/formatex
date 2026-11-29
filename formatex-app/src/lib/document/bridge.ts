@@ -46,7 +46,7 @@ export async function independentHtml(invoke: NativeInvoke, projectId: string, m
   let html = ""
   for (let round = 0; round < 8; round++) {
     try {
-      html = await render(document, { assets, html: options, uiLanguage, runtime, nativeFonts: true, preview, components: catalog.components, schemas: catalog.schemas, css: catalog.css, typOnly: catalog.typOnly, operationProps })
+      html = await render(document, { assets, html: options, uiLanguage, runtime, nativeFonts: true, preview, components: catalog.components, schemas: catalog.schemas, css: catalog.css, typOnly: catalog.typOnly, interactive: catalog.interactive, staticOnly: catalog.staticOnly, operationProps })
       break
     } catch (failure) {
       const requests = (failure as { requests?: AssetRequest[] }).requests

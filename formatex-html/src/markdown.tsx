@@ -1,7 +1,9 @@
 import React, { type CSSProperties, type ReactNode } from "react"
-import { textOf, type Node, type Settings } from "@formatex/core"
+import { renderToStaticMarkup } from "react-dom/server"
+import { textOf, type Data, type DocumentIR, type Node, type Settings } from "@formatex/core"
 import type { RenderContext } from "./components"
 import { Icon, arabicScript, captionPosition, codeCaptionPosition, codeIsNumbered, codeLanguageInfo, digits, flowDir, lengthCss, presetHex } from "./kit"
+import { TaskListIsland, type TaskListIslandData, type TaskListItemData, type TaskSubListData } from "./taskList"
 
 const on = (value: unknown) => value === true || value === "true"
 const ABJAD = ["الف", "ب", "ج", "د", "ه", "و", "ز", "ح", "ط", "ی", "ک", "ل", "م", "ن", "س", "ع", "ف", "ص", "ق", "ر", "ش", "ت", "ث", "خ", "ذ", "ض", "ظ", "غ"]
@@ -198,6 +200,33 @@ function countTasks(node: Node): { done: number; total: number } {
   return { done, total }
 }
 
+const docTaskCounts = new WeakMap<DocumentIR, Map<string, number>>()
+
+function stableTaskId(doc: DocumentIR, labelText: string, explicitId: unknown): string {
+  if (typeof explicitId === "string" && explicitId.trim()) return explicitId.trim()
+  let counts = docTaskCounts.get(doc)
+  if (!counts) {
+    counts = new Map()
+    docTaskCounts.set(doc, counts)
+  }
+  const normalized = labelText.replace(/\s+/g, " ").trim()
+  const count = (counts.get(normalized) ?? 0) + 1
+  counts.set(normalized, count)
+  return `fx-t-${hashText(`${normalized}#${count}`)}`
+}
+
+function hasAnyTaskItem(listNode: Node): boolean {
+  for (const child of listNode.children ?? []) {
+    if (child.type === "listItem") {
+      if (child.checked !== undefined && child.checked !== null) return true
+      for (const nested of child.children ?? []) {
+        if (nested.type === "list" && hasAnyTaskItem(nested)) return true
+      }
+    }
+  }
+  return false
+}
+
 function taskColorCss(raw: unknown): string | undefined {
   if (raw === undefined || raw === null) return undefined
   const value = String(raw).trim()
@@ -239,6 +268,108 @@ export function renderList(node: Node, c: RenderContext, props: Settings): React
       {caption}
     </figcaption>
   ) : null
+
+  if (isTaskList && c.renderIsland) {
+    const slots: Record<string, string> = {}
+    const extractSubList = (subNode: Node, subProps: Settings, subDepth: number, inheritDir: "rtl" | "ltr" | "auto" | undefined): TaskSubListData => {
+      const subOrdered = !!subNode.ordered
+      const subDir = spokenDir(subNode, inheritDir)
+      const subRtl = subDir === "rtl"
+      const subHasTaskHere = !subOrdered && (subNode.children ?? []).some(item => item.type === "listItem" && item.checked !== undefined && item.checked !== null)
+      if (!subHasTaskHere && !hasAnyTaskItem(subNode)) {
+        slots[`r:${subNode.key}`] = renderToStaticMarkup(<>{c.render(subNode)}</>)
+        return {
+          key: subNode.key, ordered: subOrdered, start: subNode.start ?? 1, dir: subDir,
+          guideClass: "", strike: true, editable: true, isTaskList: false, rawSlotKey: subNode.key,
+        }
+      }
+      const subKind = String(subProps.numbers ?? "auto")
+      const subSuffix = subProps.suffix === undefined || subProps.suffix === null ? "." : String(subProps.suffix)
+      const subPrefix = subProps.prefix === undefined || subProps.prefix === null ? "" : String(subProps.prefix)
+      const subNames = String(subProps.marker ?? "disc,circle,dash").split(",").map(item => item.trim()).filter(Boolean)
+      const subMarker = MARKERS[subNames[subDepth % Math.max(1, subNames.length)] ?? "disc"] ?? "disc"
+      const subOwnGuides = subNode.props?.guides === undefined || subNode.props?.guides === null ? "" : String(subNode.props.guides)
+      const subGuides = subOwnGuides || (subDepth === 0 ? String(subProps.guides ?? "") : "")
+      const subGuideClass = !subOrdered && (subGuides === "line" || subGuides === "tree" || subGuides === "none") ? ` fx-guides-${subGuides}` : ""
+      const subStrike = subProps.strike !== false && subProps.strike !== "false"
+      const subEditable = subProps.editable !== false && subProps.editable !== "false"
+      const subTaskColor = taskColorCss(subProps.color)
+      const subIndent = lengthCss(subProps.indent)
+      let subIndex = subNode.start ?? 1
+      const items: TaskListItemData[] = (subNode.children ?? []).map(item => {
+        if (item.type !== "listItem") {
+          slots[`r:${item.key}`] = renderToStaticMarkup(<>{c.render(item)}</>)
+          return { kind: "bullet", key: item.key, slotKey: item.key, subLists: [] }
+        }
+        const task = item.checked !== undefined && item.checked !== null
+        const current = subIndex
+        if (subOrdered) subIndex += 1
+        const itemChildren = item.children ?? []
+        const labelNodes = itemChildren.filter(ch => ch.type !== "list")
+        const nestedLists = itemChildren.filter(ch => ch.type === "list")
+        const labelSlotKey = `${item.key}:lbl`
+        if (labelNodes.length) {
+          slots[`c:${labelSlotKey}`] = renderToStaticMarkup(<>{labelNodes.map(ch => <React.Fragment key={ch.key}>{c.render(ch)}</React.Fragment>)}</>)
+        }
+        const subLists = nestedLists.map(nl => extractSubList(nl, c.props(nl), subDepth + 1, subDir))
+        if (task) {
+          const labelText = textOf({ ...item, children: labelNodes }).trim()
+          return {
+            kind: "task",
+            key: item.key,
+            taskId: stableTaskId(c.document, labelText, item.props?.id),
+            defaultChecked: !!item.checked,
+            ariaLabel: labelText || (subRtl ? "تغییر وضعیت کار" : "Toggle task"),
+            slotKey: labelNodes.length ? labelSlotKey : undefined,
+            subLists,
+          }
+        }
+        return {
+          kind: "bullet",
+          key: item.key,
+          marker: subOrdered ? `${subPrefix}${formatListNumber(subKind, current, subRtl)}${subSuffix}` : subMarker,
+          slotKey: labelNodes.length ? labelSlotKey : undefined,
+          subLists,
+        }
+      })
+      return {
+        key: subNode.key,
+        ordered: subOrdered,
+        start: subNode.start ?? 1,
+        dir: subDir,
+        guideClass: subGuideClass,
+        strike: subStrike,
+        editable: subEditable,
+        isTaskList: subHasTaskHere,
+        indent: subIndent,
+        taskColor: subTaskColor,
+        items,
+      }
+    }
+    const islandData: TaskListIslandData = {
+      id,
+      dir,
+      rtl,
+      showProgress,
+      taskColor,
+      captionHtml: captionNode ? renderToStaticMarkup(captionNode) : undefined,
+      captionPosition: captionNode ? position : undefined,
+      list: extractSubList(node, props, depth, dir),
+    }
+    const islandNode: Node = {
+      ...node,
+      children: undefined,
+      props: { ...node.props, _taskIsland: islandData as unknown as Data },
+    }
+    return c.renderIsland({
+      kind: "builtin",
+      name: "__tasklist",
+      node: islandNode,
+      component: TaskListIsland,
+      slots,
+    })
+  }
+
   let index = node.start ?? 1
   const Tag = ordered ? "ol" : "ul"
   const listStyle: CSSProperties | undefined = (indent || taskColor)
@@ -264,7 +395,7 @@ export function renderList(node: Node, c: RenderContext, props: Settings): React
           const labelNodes = itemChildren.filter(ch => ch.type !== "list")
           const subNodes = itemChildren.filter(ch => ch.type === "list")
           const labelText = textOf({ ...item, children: labelNodes }).trim()
-          const taskId = `fx-t-${hashText(`${item.key}|${labelText}`)}`
+          const taskId = stableTaskId(c.document, labelText, item.props?.id)
           return (
             <li
               key={item.key}

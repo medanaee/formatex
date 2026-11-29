@@ -1,0 +1,117 @@
+.fx-note {
+  --fx-note-accent: var(--fx-paint, var(--accent));
+  --fx-note-border: var(--code-stroke, var(--rule));
+  --fx-note-radius: var(--fx-radius-box, 0px);
+  margin-block: calc(0.9em * var(--fx-space, 1));
+  border: 1px solid var(--fx-note-border);
+  border-inline-start: 3px solid var(--fx-note-accent);
+  border-radius: var(--fx-note-radius);
+  background: color-mix(in srgb, var(--fx-note-accent) 5%, var(--bg));
+  overflow: hidden;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+
+.fx-note:focus-within {
+  border-color: color-mix(in srgb, var(--fx-note-accent) 55%, var(--fx-note-border));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--fx-note-accent) 12%, transparent);
+}
+
+.fx-note-feel-formal {
+  --fx-note-radius: 0px;
+}
+
+.fx-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65em;
+  padding: 0.55em 0.85em;
+  border-bottom: 1px solid color-mix(in srgb, var(--fx-note-border) 75%, transparent);
+  background: color-mix(in srgb, var(--fx-note-accent) 8%, var(--bg));
+}
+
+.fx-note-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48em;
+  min-width: 0;
+}
+
+.fx-note-icon {
+  display: inline-flex;
+  color: var(--fx-icon, var(--fx-note-accent));
+  flex: none;
+}
+
+.fx-note-title {
+  font-weight: 700;
+  font-size: 0.9em;
+  color: var(--fg);
+}
+
+.fx-note-saved {
+  font-size: 0.72em;
+  font-weight: 600;
+  padding: 0.1em 0.5em;
+  border-radius: var(--fx-radius-badge, 0px);
+  background: color-mix(in srgb, var(--fx-note-accent) 14%, var(--bg));
+  color: var(--fx-icon, var(--fx-note-accent));
+}
+
+.fx-note-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  flex: none;
+}
+
+.fx-note-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.8em;
+  height: 1.8em;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--fx-radius-badge, 0px);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color .14s ease, background-color .14s ease, border-color .14s ease;
+}
+
+.fx-note-btn:hover:not(:disabled) {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  border-color: var(--fx-note-border);
+}
+
+.fx-note-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.fx-note-btn.is-copied {
+  color: #16a34a;
+}
+
+.fx-note-input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.75em 0.9em;
+  border: 0;
+  outline: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.94em;
+  line-height: 1.6;
+}
+
+.fx-note-input::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}

@@ -3,6 +3,7 @@ import { textOf, type Settings } from "@formatex/core"
 import { FA_ICONS } from "./fa-map"
 
 export { textOf }
+export { readNoteState, writeNoteState, subscribeNoteState, NOTE_STORAGE_PREFIX, readTaskState, writeTaskState, subscribeTaskState, TASK_STORAGE_PREFIX, documentStorageScope } from "./taskState"
 
 /** PDF body is 10pt, so a point length is 0.1em of the surrounding text. */
 export function lengthCss(value: unknown): string | undefined {

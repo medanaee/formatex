@@ -1,0 +1,94 @@
+{
+  "tabs": {
+    "kind": "block",
+    "description": {
+      "en": "interactive tabbed panels (HTML only)",
+      "fa": "زبانه‌های تعاملی (فقط HTML)"
+    },
+    "attrs": {
+      "id": {
+        "type": "string",
+        "doc": {
+          "en": "Optional element identifier.",
+          "fa": "شناسهٔ اختیاری المان."
+        }
+      },
+      "variant": {
+        "type": "enum",
+        "values": [
+          "line",
+          "card",
+          "pill"
+        ],
+        "default": "line",
+        "doc": {
+          "en": "Tab bar style: `line` (default), `card`, or `pill`.",
+          "fa": "سبک نوار زبانه‌ها: `line` (پیش‌فرض)، `card` یا `pill`."
+        }
+      },
+      "color": {
+        "type": "color",
+        "doc": {
+          "en": "Accent color preset or hex; defaults to the active theme accent.",
+          "fa": "رنگ تأکید از پیش‌تنظیم یا hex؛ پیش‌فرض رنگ تأکید تم فعال."
+        }
+      },
+      "active": {
+        "type": "int",
+        "default": "1",
+        "doc": {
+          "en": "1-based index of the initially active tab (default `1`).",
+          "fa": "شمارهٔ زبانهٔ فعال در شروع، از `1` (پیش‌فرض `1`)."
+        }
+      },
+      "full": {
+        "type": "bool",
+        "default": "false",
+        "doc": {
+          "en": "`true`: stretch tab buttons evenly across the full width (default `false`).",
+          "fa": "`true`: کشیدن دکمه‌های زبانه برای پر کردن کل عرض (پیش‌فرض `false`)."
+        }
+      },
+      "dir": {
+        "type": "enum",
+        "values": [
+          "auto",
+          "rtl",
+          "ltr"
+        ],
+        "default": "auto",
+        "doc": {
+          "en": "`rtl`, `ltr`, or `auto` (default).",
+          "fa": "`rtl`، `ltr` یا `auto` (پیش‌فرض)."
+        }
+      }
+    },
+    "children": [
+      "tab"
+    ]
+  },
+  "tab": {
+    "kind": "block",
+    "scoped": true,
+    "description": {
+      "en": "One tab inside <tabs>",
+      "fa": "یک زبانه داخل <tabs>"
+    },
+    "attrs": {
+      "title": {
+        "type": "string",
+        "doc": {
+          "en": "Label displayed in the tab button.",
+          "fa": "عنوان نمایش‌داده‌شده در دکمهٔ زبانه."
+        }
+      },
+      "icon": {
+        "type": "string",
+        "doc": {
+          "en": "Optional Font Awesome icon name shown beside the tab title.",
+          "fa": "نام اختیاری آیکون Font Awesome در کنار عنوان زبانه."
+        }
+      }
+    }
+  }
+}

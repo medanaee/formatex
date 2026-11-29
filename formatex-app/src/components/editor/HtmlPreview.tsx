@@ -37,6 +37,7 @@ export function HtmlPreview() {
   const scroll = useRef(0)
   const viewer = useRef<Record<string, string>>({})
   const tasks = useRef<Record<string, boolean>>({})
+  const notes = useRef<Record<string, string>>({})
   const [token] = useState(() => crypto.randomUUID())
   const frameToken = useRef(token)
   const signature = useRef("")
@@ -57,6 +58,7 @@ export function HtmlPreview() {
       scroll.current = 0
       viewer.current = {}
       tasks.current = {}
+      notes.current = {}
       setPreviewWidth(undefined)
       useWorkspaceStore.getState().set({ htmlElapsedMs: null })
       useHtmlSourceStore.setState({ available: false, target: null })
@@ -80,12 +82,12 @@ export function HtmlPreview() {
         const patch = split && signature.current === split.signature && ready.current
         sample.current = { id, started, roundTripMs: duration.current, backendMs: output.timings.total_ms, mode: patch ? "patch" : "reload" }
         if (patch) {
-          frame.current?.contentWindow?.postMessage({ fxToken: frameToken.current, fxPatch: split.content, fxSourceMap: split.sourceMap, fontCss: output.fontCss, id }, "*")
+          frame.current?.contentWindow?.postMessage({ fxToken: frameToken.current, fxPatch: split.content, fxSourceMap: split.sourceMap, fxIslandsData: split.islandsData, fxIslandModules: split.islandModules, fontCss: output.fontCss, id }, "*")
         } else {
           ready.current = false
           frameToken.current = `${token}-${id}`
           signature.current = split?.signature ?? ""
-          setPage(initialFrame(output.html, fonts.current.css, frameToken.current, scroll.current, viewer.current, id, tasks.current))
+          setPage(initialFrame(output.html, fonts.current.css, frameToken.current, scroll.current, viewer.current, id, tasks.current, notes.current))
         }
         setError(null)
       } catch (failure) {
@@ -112,6 +114,10 @@ export function HtmlPreview() {
       if (event.data.fxToken !== frameToken.current) return
       if (event.data.fxTaskState && typeof event.data.fxTaskState === "object" && !Array.isArray(event.data.fxTaskState)) {
         tasks.current = event.data.fxTaskState as Record<string, boolean>
+        return
+      }
+      if (event.data.fxNoteState && typeof event.data.fxNoteState === "object" && !Array.isArray(event.data.fxNoteState)) {
+        notes.current = event.data.fxNoteState as Record<string, string>
         return
       }
       if (event.data.fxViewerState && typeof event.data.fxViewerState.key === "string") {

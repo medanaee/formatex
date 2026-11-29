@@ -1,0 +1,61 @@
+{
+  "note": {
+    "kind": "block",
+    "description": {
+      "en": "Interactive persistent sticky note saved per document and note in localStorage (HTML only)",
+      "fa": "یادداشت تعاملی با ذخیرهٔ خودکار و اختصاصی برای همان یادداشت و فایل در localStorage (فقط HTML)"
+    },
+    "attrs": {
+      "id": {
+        "type": "string",
+        "doc": {
+          "en": "Stable unique identifier used to keep this note's saved text across reorders or edits.",
+          "fa": "شناسهٔ یکتای ثابت برای حفظ متن ذخیره‌شدهٔ این یادداشت هنگام جابه‌جایی یا ویرایش سند."
+        }
+      },
+      "title": {
+        "type": "string",
+        "doc": {
+          "en": "Header title for the note card.",
+          "fa": "عنوان نمایش‌داده‌شده بالای کادر یادداشت."
+        }
+      },
+      "placeholder": {
+        "type": "string",
+        "doc": {
+          "en": "Placeholder text shown when empty.",
+          "fa": "متن راهنما زمانی که یادداشت خالی است."
+        }
+      },
+      "color": {
+        "type": "color",
+        "default": "amber",
+        "doc": {
+          "en": "Accent color preset or hex (default `amber`).",
+          "fa": "رنگ تأکید از پیش‌تنظیم یا hex (پیش‌فرض `amber`)."
+        }
+      },
+      "rows": {
+        "type": "int",
+        "default": "3",
+        "doc": {
+          "en": "Minimum visible rows (default `3`).",
+          "fa": "حداقل تعداد سطر قابل نمایش (پیش‌فرض `3`)."
+        }
+      },
+      "dir": {
+        "type": "enum",
+        "values": [
+          "auto",
+          "rtl",
+          "ltr"
+        ],
+        "default": "auto",
+        "doc": {
+          "en": "`rtl`, `ltr`, or `auto` (default).",
+          "fa": "`rtl`، `ltr` یا `auto` (پیش‌فرض)."
+        }
+      }
+    }
+  }
+}

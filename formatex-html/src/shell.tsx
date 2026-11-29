@@ -27,71 +27,10 @@ const DOC_WIDTHS: Record<ReadingWidth, string> = { narrow: "42rem", standard: "5
 const FEEL_ORDER = ["formal", "standard", "friendly"]
 export const FILE_STORAGE_PREFIX = "fx-viewer:v2:file:"
 export const GLOBAL_STORAGE_KEY = "fx-viewer:v2:global"
-export const TASK_STORAGE_PREFIX = "fx-tasks:v1:"
+export { TASK_STORAGE_PREFIX } from "./taskState"
 
 export function fileStorageKey(): string {
   try { return `${FILE_STORAGE_PREFIX}${window.location?.pathname || ""}` } catch { return FILE_STORAGE_PREFIX }
-}
-
-export function taskStorageKey(): string {
-  try { return `${TASK_STORAGE_PREFIX}${window.location?.pathname || ""}` } catch { return TASK_STORAGE_PREFIX }
-}
-
-function readTaskState(): Record<string, boolean> {
-  const token = (window as unknown as { __fxPreviewToken?: string }).__fxPreviewToken
-  if (token) {
-    const saved = (window as unknown as { __fxTaskState?: Record<string, boolean> }).__fxTaskState
-    return saved && typeof saved === "object" ? { ...saved } : {}
-  }
-  try {
-    const raw = window.localStorage.getItem(taskStorageKey())
-    const parsed = raw ? JSON.parse(raw) as unknown : null
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, boolean> : {}
-  } catch { return {} }
-}
-
-function writeTaskState(state: Record<string, boolean>) {
-  const token = (window as unknown as { __fxPreviewToken?: string }).__fxPreviewToken
-  if (token) {
-    ;(window as unknown as { __fxTaskState?: Record<string, boolean> }).__fxTaskState = { ...state }
-    parent.postMessage({ fxToken: token, fxTaskState: state }, "*")
-    return
-  }
-  try {
-    if (Object.keys(state).length === 0) window.localStorage.removeItem(taskStorageKey())
-    else window.localStorage.setItem(taskStorageKey(), JSON.stringify(state))
-  } catch {}
-}
-
-function persianDigits(value: number): string {
-  return String(value).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[Number(d)] ?? d)
-}
-
-function syncTaskProgress(scope: ParentNode) {
-  const wraps = scope instanceof Element && scope.classList.contains("fx-task-wrap")
-    ? [scope]
-    : Array.from(scope.querySelectorAll(".fx-task-wrap"))
-  for (const wrap of wraps) {
-    const items = wrap.querySelectorAll("li.fx-task")
-    const total = items.length
-    let done = 0
-    items.forEach(item => { if (item.getAttribute("data-checked") === "true") done += 1 })
-    const pct = total > 0 ? Math.round((done / total) * 100) : 0
-    const bar = wrap.querySelector(".fx-task-progress")
-    if (bar) {
-      bar.setAttribute("aria-valuemax", String(total))
-      bar.setAttribute("aria-valuenow", String(done))
-    }
-    const fill = wrap.querySelector<HTMLElement>(".fx-task-progress-fill")
-    if (fill) fill.style.width = `${pct}%`
-    const label = wrap.querySelector(".fx-task-progress-text")
-    if (label) {
-      const fa = wrap.getAttribute("data-lang") === "fa"
-      label.textContent = fa
-        ? `${persianDigits(done)} از ${persianDigits(total)} (${persianDigits(pct)}٪)`
-        : `${done} of ${total} (${pct}%)`
-    }
-  }
 }
 
 function readStorage(key: string): Record<string, string> | null {
@@ -320,45 +259,6 @@ export function DocumentShell({ data, content }: { data: ShellData; content: str
     const browser = window as Window & { find?: (text: string, caseSensitive: boolean, backwards: boolean, wrap: boolean) => boolean }
     if (query) { reading.current?.resume(); browser.find?.(query, false, backwards, true) }
   }
-  useEffect(() => {
-    const applySavedTasks = () => {
-      const saved = readTaskState()
-      document.querySelectorAll<HTMLLIElement>("li.fx-task[data-task-id]").forEach(item => {
-        const id = item.dataset.taskId
-        if (!id || !(id in saved)) return
-        const checked = !!saved[id]
-        item.dataset.checked = String(checked)
-        const box = item.querySelector<HTMLButtonElement>(":scope > .fx-checkbox")
-        if (box) box.setAttribute("aria-checked", String(checked))
-      })
-      syncTaskProgress(document)
-    }
-    applySavedTasks()
-    const onToggle = (event: MouseEvent) => {
-      const button = (event.target as Element)?.closest?.("button.fx-checkbox")
-      if (!(button instanceof HTMLButtonElement) || button.disabled) return
-      const item = button.closest<HTMLLIElement>("li.fx-task")
-      if (!item) return
-      const next = item.dataset.checked !== "true"
-      item.dataset.checked = String(next)
-      button.setAttribute("aria-checked", String(next))
-      const id = item.dataset.taskId
-      if (id) {
-        const saved = readTaskState()
-        if (String(next) === item.dataset.defaultChecked) delete saved[id]
-        else saved[id] = next
-        writeTaskState(saved)
-      }
-      const wrap = item.closest(".fx-task-wrap")
-      if (wrap) syncTaskProgress(wrap)
-    }
-    document.addEventListener("click", onToggle)
-    document.addEventListener("fx-content-updated", applySavedTasks)
-    return () => {
-      document.removeEventListener("click", onToggle)
-      document.removeEventListener("fx-content-updated", applySavedTasks)
-    }
-  }, [content])
   useEffect(() => {
     const copy = (event: MouseEvent) => {
       const button = (event.target as Element)?.closest?.(".fx-copy")

@@ -28,7 +28,7 @@ typ:
 
 Write in Markdown, get a typeset PDF. The template handles Persian (RTL) and English (LTR) side by side: every paragraph, heading, list, table, label and figure picks its own direction from its first letter, so you never set it by hand.
 
-On top of standard Markdown it adds HTML-like tags for figures, drawings, file trees, data charts, alerts, boxes, grid layouts, alignment, steps, progress bars and ratings, pros and cons, draft notes, official letters, exercises and quizzes, code listings, diff comparisons, keys and badges, footnotes, lists of figures, tables and code, numbered equations, citations, cross-references and theorem blocks. It also adds a configurable cover page, page header, eight color themes and three overall "feels".
+On top of standard Markdown it adds HTML-like tags for figures, drawings, file trees, data charts, alerts, boxes, grid layouts, alignment, steps, progress bars and ratings, pros and cons, draft notes, official letters, exercises and quizzes, AI chats, interactive tabs and sticky notes (HTML only), code listings, diff comparisons, keys and badges, footnotes, lists of figures, tables and code, numbered equations, citations, cross-references and theorem blocks. It also adds a configurable cover page, page header, eight color themes and three overall "feels".
 
 ```text
 doc_en.md -> Typst preparation -> Rust/WASM parser -> shared IR -> PDF renderer -> main.pdf
@@ -44,7 +44,7 @@ Core owns 43 shared component folders (78 schema tags) with `typst.typ`, `html.t
 
 Shared-core app integration now passes 373 frontend tests, 66 native tests (five ignored), typecheck and production build; lint has nine existing warnings. The 24 PDF theme/feel matrix and mobile compile pass, selected PDF pages and 360/768/1280 px HTML layouts were inspected, and isolated one-file/custom-package/relocated standalone tool checks pass. Config domains require `typ` for paged keys and `html.code` for copy-button. These named checks do not establish every component property, the full map/diagnostic/export matrix or real Android native interactive UI.
 
-HTML is rendered independently by `formatex-html` from the same IR. Content is static SSR; the React viewer shell hydrates. Arbitrary component events/state and live DSL variable reactivity are not implemented. Math is rendered during export, without reader-side KaTeX compilation. `node tools/sync.mjs` builds the current core WASM and assembles core+pdf into this distribution. The local `tools/registry.mjs` is copied from core: `gen-registry`, `build-all`, `bundle` and `schema` run against this synced snapshot after relocation without sibling checkouts. Sync again to consume changed core/pdf sources. Install workspace dependencies from the workspace root; a relocated standalone snapshot can install its own tooling dependency. Document inputs remain external to the bundle.
+HTML is rendered independently by `formatex-html` from the same IR. Static content renders as SSR alongside the hydrated React viewer shell, while interactive HTML components (`interactive = true` in `manifest.toml`, or React state/event handlers in `html.tsx`) hydrate as React Islands; live DSL variable reactivity is not implemented. Math is rendered during export, without reader-side KaTeX compilation. `node tools/sync.mjs` builds the current core WASM and assembles core+pdf into this distribution. The local `tools/registry.mjs` is copied from core: `gen-registry`, `build-all`, `bundle` and `schema` run against this synced snapshot after relocation without sibling checkouts. Sync again to consume changed core/pdf sources. Install workspace dependencies from the workspace root; a relocated standalone snapshot can install its own tooling dependency. Document inputs remain external to the bundle.
 
 Measured core/HTML timings and exact test scope are recorded in [the report](../../formatex-app/docs/shared-core-performance-2026-11-12.md). Older internal/tool descriptions below are retained reference during cleanup; use the source ownership and workflow above for current development.
 
@@ -123,7 +123,7 @@ The Markdown file that gets compiled is set by `source` at the top of `config.to
 The app's HTML preview/export uses the independent `formatex-html` engine, consuming the same Typst-prepared DocumentIR as PDF. The standalone `formatex-typ` assembly is the PDF distribution; the former `typst compile --input target=html` route is superseded. Engine hosts can call asynchronous `renderHtml` as documented in [the HTML engine README](../../formatex-html/README.md).
 
 - Text and structural content render as semantic/selectable HTML; intended drawings and Typst-only components use SVG. Complete component-property parity remains a separate gate.
-- Content is static SSR. The React viewer shell hydrates toolbar, search, outline and reader controls. Arbitrary component events/state and reactive live DSL variables are not implemented.
+- Static content renders as SSR while interactive components (`interactive = true` in `manifest.toml`, or `"use client"` / React state and event handlers in `html.tsx`, such as `<tabs>`) hydrate as React Islands alongside the React viewer shell (toolbar, search, outline and reader controls). Reactive live DSL variables are not implemented.
 - Viewer language follows app/host UI language independently of document language/direction. Shared document settings and `html` output overrides control rendering; `[html.code] copy-button` controls the code copy action.
 - `[html] math = "katex"` (default) or `"native"` selects export-time math rendering, and `[html] width = "standard"` (default; `"narrow"`, `"standard"`, or `"wide"`) sets the reading column width. KaTeX HTML/CSS/fonts are packaged offline, without a reader-side KaTeX compiler, CDN or network dependency.
 - `[html] magnifier = true` (default) adds a magnifying glass (loupe) button to the HTML viewer toolbar when `[html] toolbar = true`. Clicking it opens a movable magnifying lens over the document (`Shift`/`Alt` + scroll wheel adjusts magnification; `Escape` exits). Set `magnifier = false` in `config.toml` or `html: { magnifier: false }` in front matter to hide/disable it.
@@ -1030,7 +1030,7 @@ A `{...}` options line directly above a task list accepts the standard list opti
 | `progress` | `true`: show a compact completion progress bar and counter above the task list (live-updating in HTML); `false`: hidden | `false` |
 
 - **PDF:** renders crisp feel-matched vector checkboxes (sharp corners in `formal`, rounded in `standard` and `friendly`) without duplicate bullets.
-- **HTML:** renders animated SVG checkboxes. When `editable=true`, clicking toggles items and updates the progress bar live; state persists per file in `localStorage` (`fx-tasks:v1:<pathname>`) in standalone HTML, and in viewer state during live preview.
+- **HTML:** renders animated SVG checkboxes. When `editable=true`, clicking toggles items and updates the progress bar live; state persists per document in `localStorage` (`fx-tasks:v1:<docHash>`, keyed by the embedded `fx-doc-id` hash or front matter `id` so it survives copied/moved HTML exports) and in viewer state during live preview.
 
 ---
 
@@ -2595,6 +2595,67 @@ Three first steps:
 - **Inside messages:** any Markdown works: paragraphs, lists, code blocks, math. Leave blank lines inside each `<user>` / `<ai>` and inside `<chat>`. Only the messages are shown; text between them is dropped.
 - **Errors:** an unknown attribute or `style`, an unknown color name, or a `<chat>` with no messages is a compile error.
 
+### `<tabs>` + `<tab>`: interactive tabbed panels (HTML only) {#tabs-section}
+
+Interactive tabbed panels for HTML output (`typ = false` — omitted in PDF): `<tabs>` holds one or more `<tab title="...">` sections and hydrates as a React Island (`interactive = true`).
+
+````markdown
+<tabs variant="pill">
+<tab title="Overview" icon="book">
+
+Introductory Markdown, math, or code.
+
+</tab>
+<tab title="Code" icon="code">
+
+```ts
+console.log("hello")
+```
+
+</tab>
+</tabs>
+````
+
+| Attribute | On | Notes |
+|-----------|----|-------|
+| `variant` | tabs | Tab bar style: `line` (default, underline bar), `card` (connected panel), or `pill` (segmented pills). |
+| `color` | tabs | A <a href="#color-presets">color preset</a> or hex; defaults to the active theme accent. |
+| `active` | tabs | 1-based index of the initially active tab (default `1`). |
+| `full` | tabs | `true`: stretch tab buttons evenly across the full width (default `false`). |
+| `dir` | tabs | `auto` (default), `rtl`, or `ltr`. |
+| `title` | tab | Label displayed in the tab button (defaults to `"Tab N"` / «زبانه N»). |
+| `icon` | tab | Optional Font Awesome icon name shown beside the tab title. |
+
+- **Interaction:** switch tabs by clicking or with `Left` / `Right` / `Home` / `End` keyboard arrows (arrows respect RTL/LTR direction).
+- **Inside tabs:** each `<tab>` holds arbitrary Markdown, math, or code blocks. Leave blank lines after `<tab ...>` and before `</tab>` so Markdown inside is parsed.
+- **Look follows the feel:** `formal` keeps square corners, `standard` uses the feel's box radius, and `friendly` rounds `pill` bars and buttons into full capsules.
+- **HTML only:** because the package sets `typ = false`, `<tabs>` renders only in HTML output and is omitted in PDF.
+
+### `<note>`: interactive sticky note (HTML only) {#note-section}
+
+Interactive sticky note pad for HTML output (`typ = false` — omitted in PDF): `<note>` hydrates as a React Island (`interactive = true`) and auto-saves edits to `localStorage` keyed by the note ID and the document's content hash (`<meta name="fx-doc-id" ...>` / `meta.docHash`, overridable via front matter `id`).
+
+```markdown
+<note id="lecture-notes" title="My Study Notes" placeholder="Write personal takeaways here..." color="amber" />
+
+<note id="hw-scratch" title="Scratchpad" rows="4">
+Initial prompt or starter text.
+</note>
+```
+
+| Attribute | Notes |
+|-----------|-------|
+| `id` | Optional ID used as the note's storage key (falls back to an auto-generated node key). |
+| `title` | Header title for the note card (defaults to `"Personal Note"` / «یادداشت شخصی»). |
+| `placeholder` | Placeholder text shown when empty. |
+| `color` | A <a href="#color-presets">color preset</a> or hex (default `amber`). |
+| `rows` | Minimum visible rows (default `3`; auto-grows as text expands). |
+| `dir` | `auto` (default), `rtl`, or `ltr`. |
+
+- **Persistence:** edits save automatically per note and document hash (`fx-notes:v1:<docHash>`), so saved `<note>` contents (and interactive `[ ]` task checkboxes) persist even when the exported HTML file is copied, renamed, or moved. Set `id: "..."` in the document front matter to pin a custom document storage scope.
+- **Controls & defaults:** optional body text inside `<note>...</note>` provides the initial default text; action buttons let readers copy the note or reset/clear saved edits.
+- **HTML only:** because the package sets `typ = false`, `<note>` renders only in HTML output and is omitted in PDF.
+
 ### Theorem blocks
 
 ```markdown
@@ -2670,7 +2731,7 @@ components:
 
 Each folder contains `typst.typ`, `html.tsx`, `manifest.toml`, `schema.json`, `docs.json` and `html.css`. The manifest names the package/version and points `typ`, `html`, `css`, `schema` and `docs` at those files. One package can own multiple tags, but tag names must be unique. Shared schema/docs are JSON, not inline Typst declarations. Copy a small current core package as the shape reference.
 
-`typst.typ` imports `/src/kit.typ` and supplies Typst handlers; use theme/feel/zoom and project-root path helpers. `html.tsx` supplies the independent renderer's implementation and may use Tailwind utilities or `html.css`; avoid app/Tauri imports. Content is static SSR, so arbitrary event handlers/state are not hydrated. Typst-only components use explicit SVG fallback in HTML; HTML-only subtrees are omitted in PDF. Test both outputs, diagnostics and references for the selected availability.
+`typst.typ` imports `/src/kit.typ` and supplies Typst handlers; use theme/feel/zoom and project-root path helpers. `html.tsx` supplies the independent renderer's implementation and may use Tailwind utilities or `html.css`; avoid app/Tauri imports. Static components render as SSR; interactive components marked with `interactive = true` in `manifest.toml` (or using `"use client"`, React hooks, or event handlers in `html.tsx`) hydrate as React Islands. Typst-only components use explicit SVG fallback in HTML; HTML-only components (`typ = false`, such as `<tabs>`) are omitted in PDF. Test both outputs, diagnostics and references for the selected availability.
 
 The isolated one-file PDF/custom-package fixture passes; this does not certify every custom-package property or native-device interaction. See [the package development workflow](../skills/typst-formatex-dev/extending.md#adding-a-component) for the six-file contract and verification.
 

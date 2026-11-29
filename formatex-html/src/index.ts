@@ -1,5 +1,7 @@
 export { renderHtml, compileComponent, type RenderOptions } from "./render"
 export { renderBuiltin, type RenderContext } from "./components"
+export { hydrateIslands, unmountIslands } from "./islands"
+export { readTaskState, writeTaskState, TASK_STORAGE_PREFIX, readNoteState, writeNoteState, NOTE_STORAGE_PREFIX, documentStorageScope } from "./taskState"
 export { utilityCss } from "./tailwind"
 export * from "./ui"
 export * from "./assets"

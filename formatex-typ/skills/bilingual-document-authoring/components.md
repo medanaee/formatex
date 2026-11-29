@@ -2,7 +2,7 @@
 
 Most built-in `html.tsx` files currently delegate to `renderBuiltin(node, context)`; the corresponding JSX/behavior still lives centrally in `formatex-html/src/components.tsx`. Package folders are editable extension points with shared contracts, but this is not completed per-component JSX ownership. Extracting each built-in renderer into its own package remains open; custom package TSX already uses the independent renderer API.
 
-Shared component source packages now live in `formatex-core/components/<name>/` with separate `manifest.toml`, `schema.json`, `docs.json`, `typst.typ`, `html.tsx` and `html.css`. Core owns their common schema/docs, and the generated standalone distribution consumes shared IR through the PDF renderer. The full nested demo and named HTML/app integration fixtures pass; every component/option combination and real Android native interaction remain separate gates. HTML component content is static SSR, while the React viewer shell hydrates; arbitrary component events/state are not hydrated.
+Shared component source packages now live in `formatex-core/components/<name>/` with separate `manifest.toml`, `schema.json`, `docs.json`, `typst.typ`, `html.tsx` and `html.css`. Core owns their common schema/docs, and the generated standalone distribution consumes shared IR through the PDF renderer. The full nested demo and named HTML/app integration fixtures pass; every component/option combination and real Android native interaction remain separate gates. Static HTML component content uses SSR alongside the hydrated React viewer shell, while interactive HTML components (`interactive = true` in `manifest.toml`, or React state/event handlers in `html.tsx`, such as `<tabs>`) hydrate as React Islands.
 
 Every component is an HTML-like tag inside the Markdown. General rules (repeated from SKILL.md):
 
@@ -14,13 +14,13 @@ Every component is an HTML-like tag inside the Markdown. General rules (repeated
 6. Tags nest freely.
 7. Unknown HTML/XML tags (such as `<details>`, `<summary>`, `<b>`, etc., not registered in the component schema) are ignored gracefully instead of raising an `Unknown component` error, and their inner Markdown/text renders normally.
 
-Contents: [cover](#cover-standalone-cover-page) · [Standard Markdown](#standard-markdown) · [Footnotes](#footnotes-fn-and-markdown-footnotes) · [Tables](#tables) · [Lists](#lists) · [Numbered equations](#numbered-equations) · [Heading ids](#heading-ids-and-options) · [docheader](#docheader-title-block) · [picHeader](#picheader-picture-header) · [toc / lof / lot / lol](#toc-lof-lot-lol-contents-and-lists) · [alert](#alert-callout) · [box](#box-container) · [div](#div-container-with-tailwind-style-classes) · [Color presets](#color-presets) · [img](#img-image) · [fig + caption](#fig--caption-numbered-figure) · [cetz](#cetz-drawing) · [typ](#typ-typst-code-or-a-typst-file) · [lilaq](#lilaq-data-plots) · [Mermaid diagrams](#mermaid-diagrams) · [tree](#tree-file-and-folder-tree) · [chart](#chart-data-chart) · [grid + item](#grid--item-columns) · [align](#align-alignment) · [dir](#dir-text-direction-of-a-part) · [cite + bibliography](#cite--bibliography-citations) · [ref](#ref-cross-reference) · [span / def](#marking-text-and-defining-terms-span-anchor-def) · [code](#code-code-listing) · [diff](#diff-code-and-text-comparison) · [a and links](#links-and-a) · [kbd + badge](#kbd--badge) · [steps + step](#steps--step-numbered-procedure) · [chat + user + ai](#chat--user--ai-ai-conversation) · [Theorem blocks](#theorem-blocks) · [include](#include-split-into-files)
+Contents: [cover](#cover-standalone-cover-page) · [Standard Markdown](#standard-markdown) · [Footnotes](#footnotes-fn-and-markdown-footnotes) · [Tables](#tables) · [Lists](#lists) · [Numbered equations](#numbered-equations) · [Heading ids](#heading-ids-and-options) · [docheader](#docheader-title-block) · [picHeader](#picheader-picture-header) · [toc / lof / lot / lol](#toc-lof-lot-lol-contents-and-lists) · [alert](#alert-callout) · [box](#box-container) · [div](#div-container-with-tailwind-style-classes) · [Color presets](#color-presets) · [img](#img-image) · [fig + caption](#fig--caption-numbered-figure) · [cetz](#cetz-drawing) · [typ](#typ-typst-code-or-a-typst-file) · [lilaq](#lilaq-data-plots) · [Mermaid diagrams](#mermaid-diagrams) · [tree](#tree-file-and-folder-tree) · [chart](#chart-data-chart) · [grid + item](#grid--item-columns) · [align](#align-alignment) · [dir](#dir-text-direction-of-a-part) · [cite + bibliography](#cite--bibliography-citations) · [ref](#ref-cross-reference) · [span / def](#marking-text-and-defining-terms-span-anchor-def) · [code](#code-code-listing) · [diff](#diff-code-and-text-comparison) · [a and links](#links-and-a) · [kbd + badge](#kbd--badge) · [steps + step](#steps--step-numbered-procedure) · [chat + user + ai](#chat--user--ai-ai-conversation) · [tabs + tab](#tabs--tab-interactive-tabbed-panels-html-only) · [note](#note-interactive-sticky-note-html-only) · [Theorem blocks](#theorem-blocks) · [include](#include-split-into-files)
 
 ---
 
 ## Native HTML behavior
 
-Text and structural components render as native HTML, including cover, docheader, paragraph, letter, tree, exercise/choices/answers, todos, chat, comparison, diff, grid, steps, definitions and progress. Counters, digits, lists, citations and bibliography remain native content too. The existing documented attributes are shared with PDF; there is no alternate HTML authoring syntax. Charts and drawings (`<chart>`, `<cetz>`, `<lilaq>`) retain their Typst SVG rendering; arbitrary graphics in `<typ>` may use a frame too.
+Text and structural components render as native HTML, including cover, docheader, paragraph, letter, tree, exercise/choices/answers, todos, chat, comparison, diff, grid, steps, definitions and progress. Interactive HTML components (`interactive = true` in `manifest.toml` or React state/event handlers in `html.tsx`), such as HTML-only `<tabs>` / `<tab>` and `<note>` (`typ = false`, omitted in PDF), hydrate as React Islands. Counters, digits, lists, citations and bibliography remain native content too. The existing documented attributes are shared with PDF; there is no alternate HTML authoring syntax. Charts and drawings (`<chart>`, `<cetz>`, `<lilaq>`) retain their Typst SVG rendering; arbitrary graphics in `<typ>` may use a frame too.
 
 The same component and Markdown syntax is used for PDF and HTML. Native HTML wrappers for main content, lists, tables, quotes and alerts honor the merged document `dir`; automatic direction stays per block, while forced RTL/LTR remains forced. Paragraph justification and spacing, table `cols` / `head-align` / `body-align`, and heading look settings also apply to HTML. Heading `max-level` counts from the top outlined heading.
 
@@ -162,7 +162,7 @@ A `{...}` line directly above a task list supports standard list options (`guide
 | `progress` | `true`: compact completion progress bar and counter above the list (live-updating in HTML); `false`: hidden | `false` |
 
 - **PDF:** renders feel-matched vector checkboxes (sharp corners in `formal`, rounded in `standard`/`friendly`) without duplicate bullets.
-- **HTML:** renders animated SVG checkboxes that are interactive when `editable=true`, persisting per-file state in `localStorage` (`fx-tasks:v1:<pathname>`) in standalone HTML and in viewer state in live preview.
+- **HTML:** renders animated SVG checkboxes that are interactive when `editable=true`, persisting per-document state in `localStorage` (`fx-tasks:v1:<docHash>`, keyed by the embedded `fx-doc-id` hash or front matter `id` so copied/moved HTML exports keep their state) and in viewer state in live preview.
 
 ## Numbered equations
 
@@ -1012,6 +1012,62 @@ Markers sit on a vertical line on the start side. A step body may contain lists,
 - Every `<chat>` attribute can also be set in `[chat]` in `config.toml` or a `chat:` map in front matter (see config.md); attributes on the tag win.
 - Messages hold any Markdown (lists, code blocks, math), with blank lines inside every tag. Put everything in `<user>` / `<ai>`: text between messages is not shown.
 - Unknown attributes, styles or color names, and a `<chat>` without messages, are compile errors.
+
+## `<tabs>` + `<tab>`: interactive tabbed panels (HTML only)
+
+Interactive tabbed panels for HTML output (`typ = false` — omitted in PDF): `<tabs>` holds one or more `<tab title="...">` sections and hydrates as a React Island (`interactive = true`).
+
+````markdown
+<tabs variant="pill">
+<tab title="Overview" icon="book">
+
+Introductory Markdown, math, or code.
+
+</tab>
+<tab title="Code" icon="code">
+
+```ts
+console.log("hello")
+```
+
+</tab>
+</tabs>
+````
+
+| Attribute | On | Values | Default |
+|-----------|----|--------|---------|
+| `variant` | tabs | `line` (underline bar), `card` (connected panel), or `pill` (segmented pills) | `line` |
+| `color` | tabs | <a href="#color-presets">Color preset</a> or hex | Active theme accent |
+| `active` | tabs | 1-based index of the initially active tab | `1` |
+| `full` | tabs | `true`: stretch tab buttons evenly across the full width; `false` | `false` |
+| `dir` | tabs | `auto`, `rtl`, `ltr` | `auto` |
+| `title` | tab | Label displayed in the tab button | `"Tab N"` / «زبانه N» |
+| `icon` | tab | Optional Font Awesome icon name shown beside the tab title | none |
+
+- Switch tabs by clicking or with `Left` / `Right` / `Home` / `End` keyboard arrows (arrows respect RTL/LTR direction).
+- Leave blank lines inside each `<tab>` so Markdown, math, and fenced code blocks inside it are parsed.
+- Because `typ = false`, `<tabs>` is HTML-only and is omitted from PDF output.
+
+## `<note>`: interactive sticky note (HTML only)
+
+Interactive sticky note pad for HTML output (`typ = false` — omitted in PDF): `<note>` hydrates as a React Island (`interactive = true`) and auto-saves edits to `localStorage` keyed by the note ID and the document's content hash (`<meta name="fx-doc-id" ...>` / `meta.docHash`, overridable via front matter `id`).
+
+```markdown
+<note id="lecture-notes" title="My Study Notes" placeholder="Write personal takeaways here..." color="amber" />
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `id` | Optional ID used as the note's storage key | Auto-generated node key |
+| `title` | Header title for the note card | `"Personal Note"` / «یادداشت شخصی» |
+| `placeholder` | Placeholder text shown when empty | localized prompt |
+| `color` | <a href="#color-presets">Color preset</a> or hex | `amber` |
+| `rows` | Minimum visible rows (auto-grows) | `3` |
+| `dir` | `auto`, `rtl`, `ltr` | `auto` |
+
+- Saved edits (`fx-notes:v1:<docHash>`) and `[ ]` task checkboxes (`fx-tasks:v1:<docHash>`) persist across copied, renamed, or moved standalone HTML exports.
+- Optional body text inside `<note>...</note>` sets the initial default text; readers get Copy and Reset/Clear controls.
+- Because `typ = false`, `<note>` is HTML-only and is omitted from PDF output.
 
 ## Theorem blocks
 

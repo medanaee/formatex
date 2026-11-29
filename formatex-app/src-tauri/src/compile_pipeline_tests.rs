@@ -88,6 +88,25 @@ fn project_html_only_packages_remain_in_the_ir_but_are_omitted_from_pdf() {
 }
 
 #[test]
+fn builtin_html_only_tabs_component_remains_in_ir_and_is_omitted_from_pdf() {
+    let (engine, root) = fixture();
+    let project = root.join("documents/tabs-p");
+    fs::create_dir_all(&project).unwrap();
+    fs::write(project.join("main.md"), "## Before\n\n<tabs>\n<tab title=\"First\">\n\nHiddenTabText\n\n</tab>\n</tabs>\n\nAfterTabs\n").unwrap();
+    let graph = prepare_document_in(&engine, "tabs-p", "main.md", HashMap::new()).unwrap();
+    assert_eq!(graph["ok"], true, "{}", graph.get("diagnostics").unwrap_or(&serde_json::Value::Null));
+    assert!(serde_json::to_string(&graph["document"]["children"]).unwrap().contains("HiddenTabText"));
+    let built = compile_as(&engine, "tabs-p", "main.md", Inputs::new(), HashMap::new(), false).unwrap();
+    let document = built.document.unwrap_or_else(|| panic!("{:?}", built.diagnostics.iter().map(|d| &d.message).collect::<Vec<_>>()));
+    let map = serde_json::to_value(links::map_page(&document, &document.pages()[0])).unwrap();
+    let text = map["texts"].as_array().unwrap().iter().map(|run| run["text"].as_str().unwrap_or("")).collect::<String>();
+    assert!(text.contains("Before"), "{text}");
+    assert!(text.contains("AfterTabs"), "{text}");
+    assert!(!text.contains("HiddenTabText"), "{text}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn html_context_values_use_logical_sections_with_the_bytes_transport_enabled() {
     let (engine,root)=fixture(); let project=root.join("documents/p");
     fs::write(project.join("main.md"),"---\nheading:\n  numbering: true\nvars:\n  suffix: \"!\"\n---\n\n## First\n\n{{ SECTION }} / {{ SECTION_NUMBER }}\n\n## Second\n\n{{ SECTION + suffix }} / {{ SECTION_NUMBER }}\n").unwrap();

@@ -1,0 +1,130 @@
+"use client"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { flowDir, hueOf, Icon, readNoteState, resolveDir, subscribeNoteState, textOf, writeNoteState } from "formatex"
+
+export default function Component({ node, context }) {
+  const p = context.props(node)
+  const initialBody = textOf(node).trim()
+  const noteId = String(node.props?._noteId ?? (p.id ? String(p.id) : node.key))
+  const title = p.title ? String(p.title) : ""
+  const givenDir = flowDir(p.dir)
+  const sample = title || initialBody || ""
+  const dir = givenDir && givenDir !== "auto" ? givenDir : resolveDir("auto", sample, context.language)
+  const rtl = dir === "rtl"
+  const heading = title || (rtl ? "یادداشت شخصی" : "Personal Note")
+  const placeholder = p.placeholder ? String(p.placeholder) : (rtl ? "یادداشت خودت را اینجا بنویس... (خودکار ذخیره می‌شود)" : "Write your note here... (auto-saved)")
+  const minRows = Math.max(2, Math.min(20, Number(p.rows ?? 3) || 3))
+  const paint = hueOf(p.color, "#d97706")
+  const feel = String(context.document.settings.feel ?? "formal")
+
+  const [value, setValue] = useState(initialBody)
+  const [hasOverride, setHasOverride] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const areaRef = useRef<HTMLTextAreaElement>(null)
+  const copyTimer = useRef<number>(0)
+
+  const syncFromStore = () => {
+    const saved = readNoteState()
+    if (noteId in saved) {
+      setValue(saved[noteId])
+      setHasOverride(true)
+    } else {
+      setValue(initialBody)
+      setHasOverride(false)
+    }
+  }
+
+  useLayoutEffect(() => {
+    syncFromStore()
+  }, [noteId, initialBody])
+
+  useEffect(() => {
+    const unsub = subscribeNoteState(syncFromStore)
+    return () => {
+      unsub()
+      window.clearTimeout(copyTimer.current)
+    }
+  }, [noteId, initialBody])
+
+  useLayoutEffect(() => {
+    const el = areaRef.current
+    if (!el) return
+    el.style.height = "auto"
+    el.style.height = `${el.scrollHeight}px`
+  }, [value])
+
+  const persist = (next: string) => {
+    setValue(next)
+    const saved = readNoteState()
+    if (next === initialBody) {
+      delete saved[noteId]
+      setHasOverride(false)
+    } else {
+      saved[noteId] = next
+      setHasOverride(true)
+    }
+    writeNoteState(saved)
+  }
+
+  const copyText = async () => {
+    if (!value) return
+    try { await navigator.clipboard?.writeText(value) } catch {}
+    setCopied(true)
+    window.clearTimeout(copyTimer.current)
+    copyTimer.current = window.setTimeout(() => setCopied(false), 1400)
+  }
+
+  return (
+    <section
+      id={p.id ? String(p.id) : undefined}
+      dir={dir}
+      data-note-id={noteId}
+      className={`fx-note fx-note-feel-${feel} ${paint.className}`}
+      style={paint.style}
+    >
+      <header className="fx-note-head">
+        <div className="fx-note-title-wrap">
+          <span className="fx-note-icon"><Icon name="pen-to-square" /></span>
+          <span className="fx-note-title">{heading}</span>
+          {hasOverride && (
+            <span className="fx-note-saved">
+              {rtl ? "ذخیره شد" : "Saved"}
+            </span>
+          )}
+        </div>
+        <div className="fx-note-actions">
+          <button
+            type="button"
+            className={`fx-note-btn${copied ? " is-copied" : ""}`}
+            onClick={copyText}
+            disabled={!value}
+            title={rtl ? "کپی متن یادداشت" : "Copy note"}
+            aria-label={rtl ? "کپی متن یادداشت" : "Copy note"}
+          >
+            <Icon name={copied ? "check" : "copy"} />
+          </button>
+          {hasOverride && (
+            <button
+              type="button"
+              className="fx-note-btn"
+              onClick={() => persist(initialBody)}
+              title={initialBody ? (rtl ? "بازگردانی به متن اولیه" : "Reset to default") : (rtl ? "پاک کردن یادداشت" : "Clear note")}
+              aria-label={initialBody ? (rtl ? "بازگردانی به متن اولیه" : "Reset to default") : (rtl ? "پاک کردن یادداشت" : "Clear note")}
+            >
+              <Icon name="rotate-left" />
+            </button>
+          )}
+        </div>
+      </header>
+      <textarea
+        ref={areaRef}
+        rows={minRows}
+        dir="auto"
+        className="fx-note-input"
+        value={value}
+        placeholder={placeholder}
+        onChange={e => persist(e.target.value)}
+      />
+    </section>
+  )
+}

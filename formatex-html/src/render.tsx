@@ -13,13 +13,48 @@ import * as JsxRuntime from "react/jsx-runtime"
 import type { TagSpec } from "@formatex/core"
 import { prepareMath } from "./math"
 import { MissingAssetsError, type AssetRequest } from "./assets"
+import { FA_ICONS } from "./fa-map"
+import { isInteractiveSource, StaticSlot, type IslandModuleEntry, type IslandPayload, type IslandsBundle } from "./islandCore"
 
 type ComponentFn = (props: { node: Node; context: RenderContext }) => ReactNode
-const compiled = new Map<string, ComponentFn | Record<string, ComponentFn>>()
+interface CompiledEntry {
+  entry: ComponentFn | Record<string, ComponentFn>
+  code: string
+  key: string
+}
+const compiled = new Map<string, CompiledEntry>()
 
-export function compileComponent(source: string, tagName?: string): ComponentFn {
-  let entry = compiled.get(source)
-  if (!entry) {
+function hashSource(source: string): string {
+  let h = 2166136261
+  for (let i = 0; i < source.length; i++) {
+    h ^= source.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return `m-${(h >>> 0).toString(36)}`
+}
+
+function hashId(input: string): string {
+  let h1 = 2166136261 >>> 0
+  let h2 = 0x811c9dc5 ^ 0x9e3779b9
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i)
+    h1 = Math.imul(h1 ^ ch, 16777619) >>> 0
+    h2 = Math.imul(h2 ^ (ch + i), 2246822519) >>> 0
+  }
+  return `${h1.toString(36)}${h2.toString(36)}`
+}
+
+function stripNodeSources(node: Node): Node {
+  const { source: _source, ...rest } = node
+  const next: Node = { ...rest }
+  if (node.children) next.children = node.children.map(stripNodeSources)
+  if (node.rich) next.rich = Object.fromEntries(Object.entries(node.rich).map(([k, v]) => [k, v.map(stripNodeSources)]))
+  return next
+}
+
+function compileEntry(source: string, tagName?: string): { fn: ComponentFn; code: string; key: string } {
+  let cached = compiled.get(source)
+  if (!cached) {
     const code = transform(source, { transforms: ["typescript", "jsx", "imports"], jsxRuntime: "automatic", production: true }).code
     const exports: Record<string, unknown> = {}
     const require = (name: string) => {
@@ -34,14 +69,18 @@ export function compileComponent(source: string, tagName?: string): ComponentFn 
     if (typeof def !== "function" && (!def || typeof def !== "object")) {
       throw new Error("A component must export a default function or a tag-to-component map")
     }
-    entry = def as ComponentFn | Record<string, ComponentFn>
+    cached = { entry: def as ComponentFn | Record<string, ComponentFn>, code, key: hashSource(source) }
     if (compiled.size >= 64) compiled.delete(compiled.keys().next().value!)
-    compiled.set(source, entry)
+    compiled.set(source, cached)
   }
-  if (typeof entry === "function") return entry
-  const handler = tagName ? entry[tagName] : undefined
+  if (typeof cached.entry === "function") return { fn: cached.entry, code: cached.code, key: cached.key }
+  const handler = tagName ? cached.entry[tagName] : undefined
   if (typeof handler !== "function") throw new Error(`Component does not export a handler for <${tagName ?? ""}>`)
-  return handler
+  return { fn: handler, code: cached.code, key: cached.key }
+}
+
+export function compileComponent(source: string, tagName?: string): ComponentFn {
+  return compileEntry(source, tagName).fn
 }
 
 function LocatedComponent({component: Component,node,context}:{component:ReturnType<typeof compileComponent>;node:Node;context:RenderContext}) {
@@ -61,6 +100,8 @@ export interface RenderOptions {
   css?: string
   operationProps?: Record<string, Settings>
   typOnly?: string[]
+  interactive?: string[]
+  staticOnly?: string[]
   preview?: boolean
 }
 
@@ -164,6 +205,12 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
         if (eqNumber !== undefined) node.props._eqNumber = eqNumber
       }
     }
+    if (node.type === "component" && node.name === "note") {
+      const sig = `${String(node.props?.title ?? "").trim()}|${textOf(node).trim().slice(0, 80)}`.replace(/\s+/g, " ")
+      const occ = (counts.get(`note:${sig}`) ?? 0) + 1
+      counts.set(`note:${sig}`, occ)
+      node.props._noteId = node.props?.id ? String(node.props.id) : `fx-n-${hashId(`${sig}#${occ}`)}`
+    }
     if (node.children) walk(node.children, String(node.props._dir), node.name === "fig" ? node : owner, node.type === "list" ? listDepth + 1 : listDepth, nextAlign)
   } }
   walk(document.children)
@@ -219,6 +266,32 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
       background: (path) => backgroundFor(path, base),
     }
   }
+  const explicitDocId = typeof document.settings.id === "string" && document.settings.id.trim() ? document.settings.id.trim() : ""
+  const docTitle = typeof document.settings.title === "string" && document.settings.title.trim()
+    ? document.settings.title.trim()
+    : (() => {
+        const firstHeading = find(document.children, n => n.type === "heading")
+        return firstHeading ? textOf(firstHeading).trim() : ""
+      })()
+  const docHash = explicitDocId
+    ? `fx-doc-${hashId(explicitDocId)}`
+    : `fx-doc-${hashId(`${document.file}|${docTitle}`)}`
+  const islandsBundle: IslandsBundle = {
+    meta: {
+      language,
+      docHash,
+      document: {
+        version: document.version,
+        file: document.file,
+        settings: document.settings,
+        tokens: document.tokens,
+      },
+    },
+    islands: {},
+  }
+  const islandModules: Record<string, IslandModuleEntry> = {}
+  let islandSerial = 0
+
   const c: RenderContext = {
     document, assets: options.assets ?? {}, numbers, targets, language,
     asset(path, text = false) { return assetFor(path, text, document.file) },
@@ -235,6 +308,104 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
     },
     props: effective,
     children(node) { return node.children?.map(child => <React.Fragment key={child.key}>{c.render(child)}</React.Fragment>) },
+    renderIsland(spec) {
+      const outer = spec.context ?? c
+      const islandId = `fx-isl-${++islandSerial}`
+      const capturedProps: Record<string, Settings> = {}
+      const capturedSlots: Record<string, string> = { ...(spec.slots ?? {}) }
+      const capturedAssets: Record<string, string> = {}
+      const capturedBackgrounds: Record<string, string> = {}
+      const capturedNumbers: Record<string, number> = {}
+      const proxiedNumbers = new Proxy(c.numbers, {
+        get(target, prop) {
+          if (prop === "get") {
+            return (key: string) => {
+              const value = target.get(key)
+              if (value !== undefined) capturedNumbers[key] = value
+              return value
+            }
+          }
+          const value = Reflect.get(target, prop)
+          return typeof value === "function" ? value.bind(target) : value
+        },
+      })
+      const ensureChildSlot = (n: Node) => {
+        const key = `c:${n.key}`
+        if (capturedSlots[key] === undefined) capturedSlots[key] = renderToStaticMarkup(<>{c.children(n)}</>)
+        return capturedSlots[key]
+      }
+      const ensureRenderSlot = (n: Node) => {
+        const key = `r:${n.key}`
+        if (capturedSlots[key] === undefined) capturedSlots[key] = renderToStaticMarkup(<>{c.render(n)}</>)
+        return capturedSlots[key]
+      }
+      const ensureGraphicSlot = (n: Node, gOpts?: { bodyOnly?: boolean; inline?: boolean }) => {
+        const key = `g:${n.key}${gOpts?.bodyOnly ? ":body" : ""}`
+        if (capturedSlots[key] === undefined) capturedSlots[key] = renderToStaticMarkup(<>{c.graphic(n, gOpts)}</>)
+        return capturedSlots[key]
+      }
+      const trackedContext: RenderContext = {
+        document: c.document,
+        props(n) {
+          const resolved = effective(n)
+          capturedProps[n.key] = resolved
+          return resolved
+        },
+        children(n) { return <StaticSlot html={ensureChildSlot(n)} /> },
+        render(n) { return <StaticSlot html={ensureRenderSlot(n)} /> },
+        graphic(n, gOpts) { return <StaticSlot html={ensureGraphicSlot(n, gOpts)} inline={gOpts?.inline} /> },
+        assets: outer.assets,
+        asset(path, text = false) {
+          const resolved = outer.asset(path, text)
+          capturedAssets[path] = resolved
+          return resolved
+        },
+        background(path) {
+          const resolved = outer.background(path)
+          capturedBackgrounds[path] = resolved
+          return resolved
+        },
+        numbers: proxiedNumbers,
+        targets: outer.targets,
+        language: outer.language,
+      }
+      capturedProps[spec.node.key] = effective(spec.node)
+      const rendered = <LocatedComponent component={spec.component} node={spec.node} context={trackedContext} />
+      // Render SSR markup immediately so trackedContext captures dynamic slots, assets & props during execution.
+      const ssrHtml = renderToStaticMarkup(rendered)
+      // Pre-capture props and children slots of descendant component items (e.g. inactive conditional <tab> children).
+      for (const child of spec.node.children ?? []) {
+        if (child.type === "component") {
+          capturedProps[child.key] ??= effective(child)
+          if (capturedSlots[`c:${child.key}`] === undefined && child.children?.length) {
+            capturedSlots[`c:${child.key}`] = renderToStaticMarkup(<>{c.children(child)}</>)
+          }
+        }
+      }
+      const payload: IslandPayload = {
+        kind: spec.kind,
+        name: spec.name,
+        ...(spec.moduleKey ? { module: spec.moduleKey } : {}),
+        node: stripNodeSources(spec.node),
+        props: capturedProps,
+        slots: capturedSlots,
+        assets: capturedAssets,
+        backgrounds: capturedBackgrounds,
+        numbers: capturedNumbers,
+        ...(spec.inline ? { inline: true } : {}),
+      }
+      islandsBundle.islands[islandId] = payload
+      const HostTag = spec.inline ? "span" : "div"
+      return (
+        <HostTag
+          className="fx-island"
+          style={spec.inline ? { display: "inline" } : undefined}
+          data-fx-island-id={islandId}
+          data-fx-island={spec.name}
+          dangerouslySetInnerHTML={{ __html: ssrHtml }}
+        />
+      )
+    },
     render(node) {
       const children = () => c.children(node)
       const raw = () => { switch (node.type) {
@@ -271,7 +442,24 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
           const source = options.components?.[node.name!]
           const nodeContext = contextFor(node.at?.file)
           if (source) {
-            try { return <LocatedComponent component={compileComponent(source, node.name!)} node={node} context={nodeContext} /> }
+            try {
+              const entry = compileEntry(source, node.name!)
+              const forceStatic = options.staticOnly?.includes(node.name!)
+              const interactive = !forceStatic && (options.interactive?.includes(node.name!) || isInteractiveSource(source))
+              if (interactive && c.renderIsland) {
+                islandModules[entry.key] ??= { code: entry.code }
+                return c.renderIsland({
+                  kind: "component",
+                  name: node.name!,
+                  node,
+                  component: entry.fn,
+                  moduleKey: entry.key,
+                  inline: options.schemas?.[node.name!]?.kind === "inline",
+                  context: nodeContext,
+                })
+              }
+              return <LocatedComponent component={entry.fn} node={node} context={nodeContext} />
+            }
             catch (error) { throw new DocumentError(error instanceof Error ? error.message : String(error),node.at) }
           }
           if (options.typOnly?.includes(node.name!)) { const Tag = options.schemas?.[node.name!]?.kind === "inline" ? "span" : "div"; return <Tag id={String(effective(node).id ?? "") || undefined}>{c.graphic(node)}</Tag> }
@@ -375,13 +563,21 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
     ...(hasChrome ? ["Inter", "IRANSansX"] : []),
     ...(options.html.toolbar ? Object.values(data.feels ?? {}).flatMap(feel => [feel.latin, feel.persian, feel.code]) : []),
   ]
-  const iconFonts = content.includes("fx-icon-svg")
+  const dynamicGlyphs = new Set<string>()
+  for (const mod of Object.values(islandModules)) {
+    for (const m of mod.code.matchAll(/(["'])([a-z0-9][a-z0-9-]{1,})\1/g)) {
+      const glyph = FA_ICONS[m[2]]
+      if (glyph && glyph.codePointAt(0)! >= 0xE000) dynamicGlyphs.add(glyph)
+    }
+  }
+  const dynamicGlyphAttr = Array.from(dynamicGlyphs).join("")
+  const iconFonts = (content.includes("fx-icon-svg") || dynamicGlyphs.size > 0)
     ? ["Font Awesome 7 Pro", "Font Awesome 7 Brands", ...(content.includes("fx-icon-solid") ? ["Font Awesome 7 Pro Solid"] : [])]
     : []
   // The shell is hydrated: preserve React's text boundaries and useId markers.
   // Document components above remain static and independently patchable.
   const shell = renderToString(<DocumentShell data={data} content={content} />)
-  const html = renderToStaticMarkup(<html lang={language} dir={dir} className={document.tokens.dark ? "dark" : undefined} data-feel={data.feel} data-width={defaultWidth !== "standard" ? defaultWidth : undefined}><head><meta charSet="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="fx-fonts" content={Array.from(new Set(fontNames([document.tokens.latin, document.tokens.persian, document.tokens.code, ...viewerFonts, "Vazir Code", ...math.families, ...iconFonts]))).join("|")} /><style dangerouslySetInnerHTML={{ __html: style + backgroundCss }} /></head><body><div id="fx-shell" dangerouslySetInnerHTML={{ __html: shell }} /></body></html>)
+  const html = renderToStaticMarkup(<html lang={language} dir={dir} className={document.tokens.dark ? "dark" : undefined} data-feel={data.feel} data-width={defaultWidth !== "standard" ? defaultWidth : undefined}><head><meta charSet="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="fx-doc-id" content={docHash} /><meta name="fx-fonts" content={Array.from(new Set(fontNames([document.tokens.latin, document.tokens.persian, document.tokens.code, ...viewerFonts, "Vazir Code", ...math.families, ...iconFonts]))).join("|")} />{dynamicGlyphAttr && <meta name="fx-icon-glyphs" data-fa={dynamicGlyphAttr} />}<style dangerouslySetInnerHTML={{ __html: style + backgroundCss }} /></head><body><div id="fx-shell" dangerouslySetInnerHTML={{ __html: shell }} /></body></html>)
   const payload = `<script id="fx-shell-data" type="application/json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`
   const runtime = options.runtime ? `<script>${options.runtime.replace(/<\/script/gi, "<\\/script")}</script>` : ""
   const sourceMap: Record<string, unknown> = {}
@@ -390,7 +586,10 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
     collect(document.children)
   }
   const map = options.preview ? `<script id="fx-source-map" type="application/json">${JSON.stringify(sourceMap).replace(/</g, "\\u003c")}</script>` : ""
-  const result = "<!doctype html>" + html.replace("</body>", () => `${payload}${map}${runtime}</body>`)
+  const hasIslands = Object.keys(islandsBundle.islands).length > 0
+  const islandsDataTag = hasIslands ? `<script id="fx-islands-data" type="application/json">${JSON.stringify(islandsBundle).replace(/</g, "\\u003c")}</script>` : ""
+  const islandModulesTag = Object.keys(islandModules).length > 0 ? `<script id="fx-island-modules" type="application/json">${JSON.stringify(islandModules).replace(/</g, "\\u003c")}</script>` : ""
+  const result = "<!doctype html>" + html.replace("</body>", () => `${payload}${map}${islandsDataTag}${islandModulesTag}${runtime}</body>`)
   const utilities = await (await import("./tailwind")).utilityCss(result)
   return result.replace("</head>", () => `<style data-fx-tailwind>${utilities}</style></head>`)
 }

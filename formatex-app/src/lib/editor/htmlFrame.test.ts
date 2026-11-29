@@ -45,6 +45,31 @@ describe("persistent HTML frame", () => {
     expect(html).toContain("e.source!==parent")
   })
 
+  it("strips and patches island payload scripts cleanly across content updates", () => {
+    const withIslands = `${page('<div class="fx-island" data-fx-island-id="fx-isl-1"></div>')}`.replace("</body>", '<script id="fx-islands-data" type="application/json">{"islands":{"fx-isl-1":{}}}</script><script id="fx-island-modules" type="application/json">{"m1":{"code":"x"}}</script></body>')
+    const afterUpdate = `${page('<div class="fx-island" data-fx-island-id="fx-isl-1"></div>')}`.replace("</body>", '<script id="fx-islands-data" type="application/json">{"islands":{"fx-isl-1":{"updated":true}}}</script><script id="fx-island-modules" type="application/json">{"m1":{"code":"x"}}</script></body>')
+    const s1 = splitHtml(withIslands)!
+    const s2 = splitHtml(afterUpdate)!
+    expect(s1.signature).toBe(s2.signature)
+    expect(s2.islandsData).toContain('"updated":true')
+
+    const events: string[] = []
+    document.body.innerHTML = '<main class="fx-doc"><p>old</p></main>'
+    const before = () => events.push("before")
+    const after = () => events.push("after")
+    document.addEventListener("fx-before-content-update", before)
+    document.addEventListener("fx-content-updated", after)
+    const script = new DOMParser().parseFromString(frameBridge("isl-token", 0), "text/html").querySelector("script")!.textContent!
+    window.eval(script)
+    window.dispatchEvent(new MessageEvent("message", { source: window, data: { fxToken: "isl-token", fxPatch: "<p>new</p>", fxIslandsData: '{"islands":{}}', fxIslandModules: '{"m":{}}', id: 2 } }))
+    expect(events).toEqual(["before", "after"])
+    expect(document.getElementById("fx-islands-data")?.textContent).toBe('{"islands":{}}')
+    expect(document.getElementById("fx-island-modules")?.textContent).toBe('{"m":{}}')
+    document.removeEventListener("fx-before-content-update", before)
+    document.removeEventListener("fx-content-updated", after)
+    document.body.innerHTML = ""
+  })
+
   it("intercepts anchor links without navigating frame away", () => {
     const bridge = frameBridge("token-123", 0)
     expect(bridge).toContain("e.preventDefault()")
