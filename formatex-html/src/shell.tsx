@@ -1,11 +1,32 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { List, Search, ZoomIn, Minus, Plus, Palette, Shapes, X, ChevronDown, ChevronUp, Check, BookOpen, AlignLeft, Smile, RotateCcw, Save, Globe } from "lucide-react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+import { List, Search, ZoomIn, Minus, Plus, Palette, Shapes, X, ChevronDown, ChevronUp, Check, BookOpen, AlignLeft, Smile, RotateCcw, Save, Globe, MoreHorizontal } from "lucide-react"
 import { IconButton, SearchInput, ToolButton, Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./ui"
 import { LAYERS, messages, viewerMessages } from "./ui/messages"
 import { trackReading, type ReadingTracker } from "./reading"
-import { Magnifier } from "./magnifier"
+import { DEFAULT_MAG, MAX_MAG, MIN_MAG, Magnifier } from "./magnifier"
+import { documentStorageScope } from "./taskState"
 
 export interface ShellHeading { id: string; text: string; html?: string; depth: number }
+
+interface OutlineNode {
+  heading: ShellHeading
+  children: OutlineNode[]
+}
+
+function buildOutlineTree(headings: ShellHeading[]): OutlineNode[] {
+  const roots: OutlineNode[] = []
+  const stack: OutlineNode[] = []
+  for (const heading of headings) {
+    const node: OutlineNode = { heading, children: [] }
+    while (stack.length > 0 && stack[stack.length - 1].heading.depth >= heading.depth) {
+      stack.pop()
+    }
+    if (stack.length === 0) roots.push(node)
+    else stack[stack.length - 1].children.push(node)
+    stack.push(node)
+  }
+  return roots
+}
 
 export interface ShellData {
   language: "fa" | "en"
@@ -23,14 +44,45 @@ export interface ShellData {
 }
 
 export type ReadingWidth = "narrow" | "standard" | "wide"
+export type LineHeightPreset = "compact" | "standard" | "relaxed" | "loose"
+type ToolbarGroup = "search" | "magnifier" | "zoom" | "theme" | "feel" | "storage"
 const DOC_WIDTHS: Record<ReadingWidth, string> = { narrow: "42rem", standard: "54rem", wide: "72rem" }
+const LINE_HEIGHTS: Record<LineHeightPreset, number> = { compact: 1.38, standard: 1.56, relaxed: 1.78, loose: 2.0 }
+const LINE_HEIGHT_ORDER: LineHeightPreset[] = ["compact", "standard", "relaxed", "loose"]
+const OVERFLOW_PRIORITY: ToolbarGroup[] = ["storage", "feel", "theme", "zoom", "magnifier", "search"]
 const FEEL_ORDER = ["formal", "standard", "friendly"]
 export const FILE_STORAGE_PREFIX = "fx-viewer:v2:file:"
 export const GLOBAL_STORAGE_KEY = "fx-viewer:v2:global"
+export const SCROLL_STORAGE_PREFIX = "fx-scroll:v1:"
 export { TASK_STORAGE_PREFIX } from "./taskState"
 
 export function fileStorageKey(): string {
   try { return `${FILE_STORAGE_PREFIX}${window.location?.pathname || ""}` } catch { return FILE_STORAGE_PREFIX }
+}
+
+export function scrollStorageKey(): string {
+  return `${SCROLL_STORAGE_PREFIX}${documentStorageScope()}`
+}
+
+interface SavedScrollPosition {
+  y: number
+  p: number
+}
+
+function readScrollPosition(key: string): SavedScrollPosition | null {
+  try {
+    const raw = window.localStorage.getItem(key)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<SavedScrollPosition>
+    const y = Number(parsed?.y)
+    const p = Number(parsed?.p)
+    if (!Number.isFinite(y) || y < 0) return null
+    return { y, p: Number.isFinite(p) ? Math.max(0, Math.min(1, p)) : 0 }
+  } catch { return null }
+}
+
+function writeScrollPosition(key: string, pos: SavedScrollPosition) {
+  try { window.localStorage.setItem(key, JSON.stringify(pos)) } catch {}
 }
 
 function readStorage(key: string): Record<string, string> | null {
@@ -106,12 +158,58 @@ export function DocumentShell({ data, content }: { data: ShellData; content: str
   const defaultTheme = data.theme ?? "paper"
   const defaultFeel = data.feel ?? "formal"
   const defaultWidth: ReadingWidth = data.width === "narrow" || data.width === "wide" ? data.width : "standard"
+  const defaultLineHeight: LineHeightPreset = "standard"
   const [outline, setOutline] = useState(false), [search, setSearch] = useState(false)
+  const [outlineWidth, setOutlineWidth] = useState<number | null>(null)
+  const [resizingOutline, setResizingOutline] = useState(false)
+  const outlineRef = useRef<HTMLElement>(null)
+  const toolbarRef = useRef<HTMLElement>(null)
+  // Always start at SSR width (1024) so initial hydrateRoot matches SSR markup on mobile viewports without replacing main.fx-doc.
+  const [toolbarWidth, setToolbarWidth] = useState<number>(1024)
   const [loupe, setLoupe] = useState(false)
+  const [loupeMag, setLoupeMag] = useState(DEFAULT_MAG)
+  const [collapsedOutline, setCollapsedOutline] = useState<Set<string>>(() => new Set())
+  const outlineTree = useMemo(() => buildOutlineTree(data.headings), [data.headings])
+  const stepLoupeMag = (delta: number) => setLoupeMag(m => Math.max(MIN_MAG, Math.min(MAX_MAG, Math.round((m + delta) * 10) / 10)))
+  const toggleOutlineNode = (id: string) => setCollapsedOutline(prev => {
+    const next = new Set(prev)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  })
+  const startOutlineResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    const aside = outlineRef.current
+    const startWidth = outlineWidth ?? (aside ? Math.round(aside.getBoundingClientRect().width) : 280)
+    const startX = event.clientX
+    const dirSign = direction === "rtl" ? -1 : 1
+    setResizingOutline(true)
+    const prevUserSelect = document.body.style.userSelect
+    const prevCursor = document.body.style.cursor
+    document.body.style.userSelect = "none"
+    document.body.style.cursor = "col-resize"
+    const onMove = (e: PointerEvent) => {
+      const maxW = Math.max(220, Math.min(520, Math.round(window.innerWidth * 0.85)))
+      const next = Math.max(200, Math.min(maxW, Math.round(startWidth + (e.clientX - startX) * dirSign)))
+      setOutlineWidth(next)
+    }
+    const onEnd = () => {
+      setResizingOutline(false)
+      document.body.style.userSelect = prevUserSelect
+      document.body.style.cursor = prevCursor
+      window.removeEventListener("pointermove", onMove)
+      window.removeEventListener("pointerup", onEnd)
+      window.removeEventListener("pointercancel", onEnd)
+    }
+    window.addEventListener("pointermove", onMove)
+    window.addEventListener("pointerup", onEnd)
+    window.addEventListener("pointercancel", onEnd)
+  }
   const [query, setQuery] = useState(""), [zoom, setZoom] = useState(defaultZoom)
   const [theme, setTheme] = useState(defaultTheme), [feel, setFeel] = useState(defaultFeel)
   const [width, setWidth] = useState<ReadingWidth>(defaultWidth)
-  const [menu, setMenu] = useState<"theme" | "feel" | null>(null)
+  const [lineHeight, setLineHeight] = useState<LineHeightPreset>(defaultLineHeight)
+  const [menu, setMenu] = useState<"theme" | "feel" | "more" | null>(null)
   const [progress, setProgress] = useState(0)
   const [activeHeading, setActiveHeading] = useState(data.headings[0]?.id ?? "")
   const [lightbox, setLightbox] = useState<{ kind: "img"; src: string; alt: string } | { kind: "svg"; html: string; label: string } | null>(null)
@@ -119,7 +217,7 @@ export function DocumentShell({ data, content }: { data: ShellData; content: str
   const input = useRef<HTMLInputElement>(null)
   const docRef = useRef<HTMLElement>(null)
   const scrollAnchor = useRef<HtmlScrollAnchor | null>(null)
-  const prevLayout = useRef({ zoom, width, feel })
+  const prevLayout = useRef({ zoom, width, feel, lineHeight })
   const reading = useRef<ReadingTracker | null>(null)
   const toolbarInset = data.toolbar ? 44 : 0
   const captureAnchor = (pivotY?: number) => {
@@ -131,11 +229,13 @@ export function DocumentShell({ data, content }: { data: ShellData; content: str
   const [hasGlobal, setHasGlobal] = useState(false)
   const [globalSaved, setGlobalSaved] = useState(false)
   const [footnote, setFootnote] = useState<{ id: string; html: string; dir: "rtl" | "ltr"; box: { top: number; left: number; width: number; height: number } } | null>(null)
+  const [tooltip, setTooltip] = useState<{ text: string; x: number; y: number; above: boolean; align: "start" | "center" | "end" } | null>(null)
   const zoomDirty = zoom !== defaultZoom
   const themeDirty = theme !== defaultTheme
   const feelDirty = feel !== defaultFeel
   const widthDirty = width !== defaultWidth
-  const appearanceDirty = feelDirty || widthDirty
+  const lineHeightDirty = lineHeight !== defaultLineHeight
+  const appearanceDirty = feelDirty || widthDirty || lineHeightDirty
   const anyDirty = zoomDirty || themeDirty || appearanceDirty
   const applySaved = (saved: Record<string, string> | null | undefined) => {
     if (!saved) return
@@ -144,10 +244,11 @@ export function DocumentShell({ data, content }: { data: ShellData; content: str
     if (saved.zoom && Number.isFinite(Number(saved.zoom))) setZoom(Math.max(40, Math.min(300, Number(saved.zoom))))
     if (saved.outline === "true" || saved.outline === "false") setOutline(saved.outline === "true")
     if (saved.width === "narrow" || saved.width === "standard" || saved.width === "wide") setWidth(saved.width)
+    if (saved.lineHeight && saved.lineHeight in LINE_HEIGHTS) setLineHeight(saved.lineHeight as LineHeightPreset)
   }
   const saveGlobal = () => {
     if (!data.toolbar || (window as unknown as { __fxPreviewToken?: string }).__fxPreviewToken) return
-    writeStorage(GLOBAL_STORAGE_KEY, { theme, feel, zoom: String(zoom), outline: String(outline), width })
+    writeStorage(GLOBAL_STORAGE_KEY, { theme, feel, zoom: String(zoom), outline: String(outline), width, lineHeight })
     setHasGlobal(true)
     setGlobalSaved(true)
     window.clearTimeout(savedTimer.current)
@@ -167,10 +268,55 @@ export function DocumentShell({ data, content }: { data: ShellData; content: str
     setTheme(defaultTheme)
     setFeel(defaultFeel)
     setWidth(defaultWidth)
+    setLineHeight(defaultLineHeight)
     setOutline(false)
     setMenu(null)
     if (data.toolbar && !(window as unknown as { __fxPreviewToken?: string }).__fxPreviewToken) clearStorage(fileStorageKey())
   }
+  useEffect(() => {
+    if (!data.toolbar) return
+    const measure = () => {
+      const w = toolbarRef.current?.clientWidth
+      setToolbarWidth(w && w > 0 ? w : (typeof window !== "undefined" ? window.innerWidth : 1024))
+    }
+    measure()
+    const observer = typeof ResizeObserver !== "undefined" && toolbarRef.current ? new ResizeObserver(measure) : null
+    if (observer && toolbarRef.current) observer.observe(toolbarRef.current)
+    window.addEventListener("resize", measure)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener("resize", measure)
+    }
+  }, [data.toolbar])
+  const overflowGroups = useMemo(() => {
+    const compact = toolbarWidth < 640
+    const btnW = compact ? 31 : 35
+    const divW = compact ? 5 : 11
+    const baseW = (data.outline ? btnW : 0) + (compact ? 48 : 88) + 22
+    const groupWidths: Record<ToolbarGroup, number> = {
+      search: btnW,
+      magnifier: data.magnifier !== false ? (btnW + (loupe ? divW + btnW * 2 + (compact ? 42 : 48) : 0)) : 0,
+      zoom: divW + btnW * 2 + (compact ? 42 : 52),
+      theme: divW + btnW,
+      feel: btnW,
+      storage: divW + btnW * 3,
+    }
+    let total = baseW + Object.values(groupWidths).reduce((sum, v) => sum + v, 0)
+    const hidden = new Set<ToolbarGroup>()
+    if (total <= toolbarWidth) return hidden
+    total += btnW + 4 // space for the "..." overflow button
+    for (const group of OVERFLOW_PRIORITY) {
+      if (total <= toolbarWidth) break
+      if (groupWidths[group] <= 0) continue
+      hidden.add(group)
+      total -= groupWidths[group]
+    }
+    return hidden
+  }, [toolbarWidth, data.outline, data.magnifier, loupe])
+  const overflowDirty =
+    (overflowGroups.has("zoom") && zoomDirty) ||
+    (overflowGroups.has("theme") && themeDirty) ||
+    (overflowGroups.has("feel") && appearanceDirty)
   useLayoutEffect(() => {
     const root = document.documentElement, palette = data.themes?.[theme], typography = data.feels?.[feel]
     if (palette) { for (const [key, value] of Object.entries(palette)) if (typeof value === "string") root.style.setProperty(`--${key}`, value); root.classList.toggle("dark", !!palette.dark) }
@@ -183,10 +329,11 @@ export function DocumentShell({ data, content }: { data: ShellData; content: str
       }
     }
     root.style.setProperty("--fx-doc-width", DOC_WIDTHS[width])
+    root.style.setProperty("--fx-line-height", String(LINE_HEIGHTS[lineHeight]))
     root.dataset.width = width
     root.dataset.feel = feel
-    const layoutChanged = prevLayout.current.zoom !== zoom || prevLayout.current.width !== width || prevLayout.current.feel !== feel
-    prevLayout.current = { zoom, width, feel }
+    const layoutChanged = prevLayout.current.zoom !== zoom || prevLayout.current.width !== width || prevLayout.current.feel !== feel || prevLayout.current.lineHeight !== lineHeight
+    prevLayout.current = { zoom, width, feel, lineHeight }
     const anchor = scrollAnchor.current
     if (layoutChanged && anchor) {
       scrollAnchor.current = null
@@ -201,17 +348,17 @@ export function DocumentShell({ data, content }: { data: ShellData; content: str
         if (scrollable > 0) window.scrollTo({ top: Math.max(0, anchor.progress * scrollable), behavior: "instant" })
       }
     }
-  }, [theme, feel, zoom, width, data])
+  }, [theme, feel, zoom, width, lineHeight, data])
   useEffect(() => {
-    const snapshot = { theme, feel, zoom: String(zoom), outline: String(outline), width }
+    const snapshot = { theme, feel, zoom: String(zoom), outline: String(outline), width, lineHeight }
     const token = (window as unknown as { __fxPreviewToken?: string }).__fxPreviewToken
     if (token) {
       for (const [key, value] of Object.entries(snapshot)) parent.postMessage({ fxToken: token, fxViewerState: { key, value } }, "*")
     } else if (data.toolbar && mounted.current) {
-      if (theme === defaultTheme && feel === defaultFeel && zoom === defaultZoom && width === defaultWidth && !outline) clearStorage(fileStorageKey())
+      if (theme === defaultTheme && feel === defaultFeel && zoom === defaultZoom && width === defaultWidth && lineHeight === defaultLineHeight && !outline) clearStorage(fileStorageKey())
       else writeStorage(fileStorageKey(), snapshot)
     }
-  }, [theme, feel, zoom, outline, width, defaultTheme, defaultFeel, defaultZoom, defaultWidth, data])
+  }, [theme, feel, zoom, outline, width, lineHeight, defaultTheme, defaultFeel, defaultZoom, defaultWidth, defaultLineHeight, data])
   useEffect(() => {
     const token = (window as unknown as { __fxPreviewToken?: string }).__fxPreviewToken
     if (token) {
@@ -231,6 +378,72 @@ export function DocumentShell({ data, content }: { data: ShellData; content: str
     }
     window.addEventListener("storage", onStorage)
     return () => { window.removeEventListener("storage", onStorage); window.clearTimeout(savedTimer.current) }
+  }, [data])
+  // Persist and restore per-file reading scroll position in standalone HTML exports.
+  useEffect(() => {
+    if ((window as unknown as { __fxPreviewToken?: string }).__fxPreviewToken) return
+    const key = scrollStorageKey()
+    let saveTimer = 0
+    let userScrolled = false
+    let restoring = false
+    let cancelled = false
+
+    const persistScroll = () => {
+      const y = Math.round(window.scrollY)
+      if (y <= 2) {
+        clearStorage(key)
+        return
+      }
+      const scrollable = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+      const p = scrollable > 0 ? Math.max(0, Math.min(1, y / scrollable)) : 0
+      writeScrollPosition(key, { y, p: Number(p.toFixed(5)) })
+    }
+
+    const saved = readScrollPosition(key)
+    const restore = () => {
+      if (cancelled || userScrolled || !saved) return
+      if (window.location?.hash) return
+      const scrollable = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+      const target = scrollable > 0 && saved.p > 0 ? Math.round(saved.p * scrollable) : saved.y
+      if (target <= 2) return
+      restoring = true
+      window.scrollTo({ top: Math.max(0, target), behavior: "instant" })
+      window.setTimeout(() => { restoring = false }, 0)
+    }
+
+    if (saved && !window.location?.hash && window.scrollY <= 2) {
+      restore()
+      const rafId = window.requestAnimationFrame(restore)
+      document.fonts?.ready?.then(() => { if (!cancelled && !userScrolled) restore() }).catch(() => {})
+      window.setTimeout(() => window.cancelAnimationFrame(rafId), 1000)
+    }
+
+    const onScroll = () => {
+      if (restoring) return
+      userScrolled = true
+      window.clearTimeout(saveTimer)
+      saveTimer = window.setTimeout(persistScroll, 180)
+    }
+    const onHide = () => {
+      window.clearTimeout(saveTimer)
+      persistScroll()
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") onHide()
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true })
+    window.addEventListener("pagehide", onHide)
+    window.addEventListener("beforeunload", onHide)
+    document.addEventListener("visibilitychange", onVisibility)
+    return () => {
+      cancelled = true
+      window.clearTimeout(saveTimer)
+      window.removeEventListener("scroll", onScroll)
+      window.removeEventListener("pagehide", onHide)
+      window.removeEventListener("beforeunload", onHide)
+      document.removeEventListener("visibilitychange", onVisibility)
+    }
   }, [data])
   useEffect(() => {
     const tracker = trackReading(data.headings, data.toolbar ? 44 : 0, state => { setProgress(state.progress); setActiveHeading(state.heading) })
@@ -356,19 +569,79 @@ export function DocumentShell({ data, content }: { data: ShellData; content: str
     document.addEventListener("click", onDocClick)
     return () => document.removeEventListener("click", onDocClick)
   }, [])
+  useEffect(() => {
+    let timer = 0
+    let activeEl: Element | null = null
+    const hide = () => {
+      window.clearTimeout(timer)
+      activeEl = null
+      setTooltip(null)
+    }
+    const showFor = (el: Element) => {
+      const text = el.getAttribute("data-fx-tip")?.trim()
+      if (!text || el.getAttribute("aria-expanded") === "true") { hide(); return }
+      const rect = el.getBoundingClientRect()
+      if (rect.width === 0 && rect.height === 0) return
+      const above = rect.bottom + 38 > window.innerHeight
+      const center = rect.left + rect.width / 2
+      const align: "start" | "center" | "end" = center < 96 ? "start" : center > window.innerWidth - 96 ? "end" : "center"
+      const x = align === "start" ? Math.max(8, rect.left) : align === "end" ? Math.min(window.innerWidth - 8, rect.right) : center
+      const y = above ? rect.top - 7 : rect.bottom + 7
+      setTooltip({ text, x, y, above, align })
+    }
+    const onOver = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return
+      const el = event.target instanceof Element ? event.target.closest("[data-fx-tip]") : null
+      if (!el || el === activeEl) return
+      window.clearTimeout(timer)
+      activeEl = el
+      timer = window.setTimeout(() => { if (activeEl === el && el.isConnected) showFor(el) }, 300)
+    }
+    const onOut = (event: PointerEvent) => {
+      if (!activeEl) return
+      const next = event.relatedTarget instanceof Element ? event.relatedTarget.closest("[data-fx-tip]") : null
+      if (next === activeEl) return
+      hide()
+    }
+    document.addEventListener("pointerover", onOver)
+    document.addEventListener("pointerout", onOut)
+    document.addEventListener("pointerdown", hide, true)
+    window.addEventListener("scroll", hide, true)
+    window.addEventListener("keydown", hide)
+    window.addEventListener("blur", hide)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener("pointerover", onOver)
+      document.removeEventListener("pointerout", onOut)
+      document.removeEventListener("pointerdown", hide, true)
+      window.removeEventListener("scroll", hide, true)
+      window.removeEventListener("keydown", hide)
+      window.removeEventListener("blur", hide)
+    }
+  }, [])
   return <>
-    {data.toolbar && <nav dir={direction} aria-label={words.toolbar} className={`fx-toolbar fx-chrome ${LAYERS.CHROME} select-none`}>
+    {data.toolbar && <nav ref={toolbarRef} dir={direction} aria-label={words.toolbar} className={`fx-toolbar fx-chrome ${LAYERS.CHROME} select-none`}>
       {data.outline && <IconButton label={words.contents} aria-expanded={outline} onClick={() => setOutline(!outline)}><List /></IconButton>}
       <span className="fx-reading-status" role="progressbar" aria-label={labels.readingProgress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}><bdi>{new Intl.NumberFormat(data.language, { style: "percent", maximumFractionDigits: 0 }).format(progress / 100)}</bdi><span>{labels.read}</span></span>
       <span className="fx-toolbar-spacer"/>
-      <IconButton label={words.search} aria-expanded={search} onClick={() => setSearch(!search)}><Search /></IconButton>
-      {data.magnifier !== false && <IconButton label={words.magnifier} aria-pressed={loupe} onClick={() => setLoupe(v => !v)}><ZoomIn /></IconButton>}
-      <span className="fx-toolbar-divider" role="separator"/>
-      <IconButton label={words.smaller} onClick={() => { captureAnchor(); setZoom(z => Math.max(60, z - 10)) }}><Minus /></IconButton>
-      <ToolButton className="fx-zoom-value" title={words.resetZoom} onClick={() => { captureAnchor(); setZoom(defaultZoom) }}><bdi>{zoom}%</bdi>{zoomDirty && <span className="fx-dirty-dot" aria-hidden="true" />}</ToolButton>
-      <IconButton label={words.larger} onClick={() => { captureAnchor(); setZoom(z => Math.min(200, z + 10)) }}><Plus /></IconButton>
-      <span className="fx-toolbar-divider" role="separator"/>
-      <Popover open={menu === "theme"} onOpenChange={open=>setMenu(open?"theme":null)}>
+      {!overflowGroups.has("search") && <IconButton label={words.search} aria-expanded={search} onClick={() => setSearch(!search)}><Search /></IconButton>}
+      {data.magnifier !== false && !overflowGroups.has("magnifier") && <>
+        <IconButton label={words.magnifier} aria-pressed={loupe} onClick={() => setLoupe(v => !v)}><ZoomIn /></IconButton>
+        {loupe && <>
+          <span className="fx-toolbar-divider" role="separator"/>
+          <IconButton label={data.language === "fa" ? "کاهش بزرگ‌نمایی ذره‌بین" : "Magnifier zoom out"} onClick={() => stepLoupeMag(-0.3)}><Minus /></IconButton>
+          <ToolButton className="fx-loupe-mag-val" title={words.resetZoom} onClick={() => setLoupeMag(DEFAULT_MAG)}><bdi>{loupeMag.toFixed(1)}×</bdi></ToolButton>
+          <IconButton label={data.language === "fa" ? "افزایش بزرگ‌نمایی ذره‌بین" : "Magnifier zoom in"} onClick={() => stepLoupeMag(0.3)}><Plus /></IconButton>
+        </>}
+      </>}
+      {!overflowGroups.has("zoom") && <>
+        <span className="fx-toolbar-divider" role="separator"/>
+        <IconButton label={words.smaller} onClick={() => { captureAnchor(); setZoom(z => Math.max(60, z - 10)) }}><Minus /></IconButton>
+        <ToolButton className="fx-zoom-value" title={words.resetZoom} onClick={() => { captureAnchor(); setZoom(defaultZoom) }}><bdi>{zoom}%</bdi>{zoomDirty && <span className="fx-dirty-dot" aria-hidden="true" />}</ToolButton>
+        <IconButton label={words.larger} onClick={() => { captureAnchor(); setZoom(z => Math.min(200, z + 10)) }}><Plus /></IconButton>
+      </>}
+      {(!overflowGroups.has("theme") || !overflowGroups.has("feel")) && <span className="fx-toolbar-divider" role="separator"/>}
+      {!overflowGroups.has("theme") && <Popover open={menu === "theme"} onOpenChange={open=>setMenu(open?"theme":null)}>
         <PopoverTrigger asChild><IconButton label={words.theme}><Palette />{themeDirty && <span className="fx-dirty-dot" aria-hidden="true" />}</IconButton></PopoverTrigger>
         <PopoverContent align="end" dir={direction} aria-label={words.theme} className="fx-theme-menu">
           <header className="fx-menu-heading"><Palette/><strong>{words.theme}</strong><span>{labels.themeHint}{themeDirty && <span className="fx-menu-dot" aria-hidden="true" />}</span></header>
@@ -377,8 +650,8 @@ export function DocumentShell({ data, content }: { data: ShellData; content: str
             <span>{labels.themes[name as keyof typeof labels.themes]??name}</span>
           </ToolButton>)}</div>
         </PopoverContent>
-      </Popover>
-      <Popover open={menu === "feel"} onOpenChange={open=>setMenu(open?"feel":null)}>
+      </Popover>}
+      {!overflowGroups.has("feel") && <Popover open={menu === "feel"} onOpenChange={open=>setMenu(open?"feel":null)}>
         <PopoverTrigger asChild><IconButton label={words.feel}><Shapes />{appearanceDirty && <span className="fx-dirty-dot" aria-hidden="true" />}</IconButton></PopoverTrigger>
         <PopoverContent align="end" dir={direction} aria-label={words.feel} className="fx-feel-menu">
           <header className="fx-menu-heading"><Shapes/><strong>{words.feel}</strong><span>{labels.feelHint}{feelDirty && <span className="fx-menu-dot" aria-hidden="true" />}</span></header>
@@ -386,12 +659,61 @@ export function DocumentShell({ data, content }: { data: ShellData; content: str
           <div className="fx-menu-divider" role="separator"/>
           <span className="fx-width-label">{labels.widthHint}{widthDirty && <span className="fx-menu-dot" aria-hidden="true" />}</span>
           <div className="fx-width-row">{(["narrow","standard","wide"] as const).map(option=><ToolButton key={option} className="fx-width-option" size="auto" aria-pressed={width===option} onClick={()=>{captureAnchor();setWidth(option)}}>{labels.widths[option]}</ToolButton>)}</div>
+          <div className="fx-menu-divider" role="separator"/>
+          <span className="fx-width-label">{labels.lineHeightHint}{lineHeightDirty && <span className="fx-menu-dot" aria-hidden="true" />}</span>
+          <div className="fx-line-height-row">{LINE_HEIGHT_ORDER.map(option=><ToolButton key={option} className="fx-width-option" size="auto" aria-pressed={lineHeight===option} onClick={()=>{captureAnchor();setLineHeight(option)}}>{labels.lineHeights[option]}</ToolButton>)}</div>
         </PopoverContent>
-      </Popover>
-      <span className="fx-toolbar-divider" role="separator"/>
-      <IconButton label={labels.saveGlobal} onClick={saveGlobal}>{globalSaved ? <Check /> : <Save />}</IconButton>
-      <IconButton label={labels.applyGlobal} disabled={!hasGlobal} onClick={applyGlobal}><Globe /></IconButton>
-      <IconButton label={labels.resetAll} disabled={!anyDirty} onClick={resetAll}><RotateCcw /></IconButton>
+      </Popover>}
+      {!overflowGroups.has("storage") && <>
+        <span className="fx-toolbar-divider" role="separator"/>
+        <IconButton label={labels.saveGlobal} onClick={saveGlobal}>{globalSaved ? <Check /> : <Save />}</IconButton>
+        <IconButton label={labels.applyGlobal} disabled={!hasGlobal} onClick={applyGlobal}><Globe /></IconButton>
+        <IconButton label={labels.resetAll} disabled={!anyDirty} onClick={resetAll}><RotateCcw /></IconButton>
+      </>}
+      {overflowGroups.size > 0 && <Popover open={menu === "more"} onOpenChange={open => setMenu(open ? "more" : null)}>
+        <PopoverTrigger asChild><IconButton label={words.more}><MoreHorizontal />{overflowDirty && <span className="fx-dirty-dot" aria-hidden="true" />}</IconButton></PopoverTrigger>
+        <PopoverContent align="end" dir={direction} aria-label={words.more} className="fx-more-menu">
+          {overflowGroups.has("search") && <button type="button" className="fx-more-action" aria-pressed={search} onClick={() => { setSearch(!search); setMenu(null) }}><Search /><span>{words.search}</span></button>}
+          {overflowGroups.has("magnifier") && data.magnifier !== false && <>
+            <button type="button" className="fx-more-action" aria-pressed={loupe} onClick={() => setLoupe(v => !v)}><ZoomIn /><span>{words.magnifier}</span></button>
+            {loupe && <div className="fx-more-row">
+              <span className="fx-more-row-label">{words.magnifier}</span>
+              <IconButton label={data.language === "fa" ? "کاهش بزرگ‌نمایی ذره‌بین" : "Magnifier zoom out"} onClick={() => stepLoupeMag(-0.3)}><Minus /></IconButton>
+              <ToolButton className="fx-loupe-mag-val" title={words.resetZoom} onClick={() => setLoupeMag(DEFAULT_MAG)}><bdi>{loupeMag.toFixed(1)}×</bdi></ToolButton>
+              <IconButton label={data.language === "fa" ? "افزایش بزرگ‌نمایی ذره‌بین" : "Magnifier zoom in"} onClick={() => stepLoupeMag(0.3)}><Plus /></IconButton>
+            </div>}
+          </>}
+          {overflowGroups.has("zoom") && <div className="fx-more-row">
+            <span className="fx-more-row-label">{words.resetZoom}</span>
+            <IconButton label={words.smaller} onClick={() => { captureAnchor(); setZoom(z => Math.max(60, z - 10)) }}><Minus /></IconButton>
+            <ToolButton className="fx-zoom-value" title={words.resetZoom} onClick={() => { captureAnchor(); setZoom(defaultZoom) }}><bdi>{zoom}%</bdi></ToolButton>
+            <IconButton label={words.larger} onClick={() => { captureAnchor(); setZoom(z => Math.min(200, z + 10)) }}><Plus /></IconButton>
+          </div>}
+          {overflowGroups.has("theme") && <>
+            <div className="fx-menu-divider" role="separator"/>
+            <span className="fx-width-label">{words.theme}{themeDirty && <span className="fx-menu-dot" aria-hidden="true" />}</span>
+            <div className="fx-theme-grid">{Object.entries(data.themes ?? {}).map(([name,palette])=><ToolButton key={name} className="fx-theme-option" size="auto" aria-pressed={theme===name} onClick={()=>{setTheme(name);setMenu(null)}}>
+              <span className="fx-theme-swatch" style={{background:String(palette.bg??"var(--bg)"),color:String(palette.fg??"var(--fg)"),borderColor:String(palette.rule??"var(--rule)")}}><span style={{background:String(palette.accent??"var(--accent)")}}/><i/><i/>{theme===name&&<Check/>}</span>
+              <span>{labels.themes[name as keyof typeof labels.themes]??name}</span>
+            </ToolButton>)}</div>
+          </>}
+          {overflowGroups.has("feel") && <>
+            <div className="fx-menu-divider" role="separator"/>
+            <span className="fx-width-label">{words.feel}{feelDirty && <span className="fx-menu-dot" aria-hidden="true" />}</span>
+            {[...FEEL_ORDER.filter(name => name in (data.feels ?? {})), ...Object.keys(data.feels ?? {}).filter(name => !FEEL_ORDER.includes(name))].map(name=>{const Icon=name==="formal"?BookOpen:name==="friendly"?Smile:AlignLeft;return <ToolButton key={name} className="fx-feel-option" aria-pressed={feel===name} onClick={()=>{captureAnchor();setFeel(name);setMenu(null)}}><Icon/><span className="fx-feel-label">{words.feels[name as keyof typeof words.feels]??name}</span><span className="fx-feel-check">{feel===name&&<Check/>}</span></ToolButton>})}
+            <span className="fx-width-label">{labels.widthHint}{widthDirty && <span className="fx-menu-dot" aria-hidden="true" />}</span>
+            <div className="fx-width-row">{(["narrow","standard","wide"] as const).map(option=><ToolButton key={option} className="fx-width-option" size="auto" aria-pressed={width===option} onClick={()=>{captureAnchor();setWidth(option)}}>{labels.widths[option]}</ToolButton>)}</div>
+            <span className="fx-width-label">{labels.lineHeightHint}{lineHeightDirty && <span className="fx-menu-dot" aria-hidden="true" />}</span>
+            <div className="fx-line-height-row">{LINE_HEIGHT_ORDER.map(option=><ToolButton key={option} className="fx-width-option" size="auto" aria-pressed={lineHeight===option} onClick={()=>{captureAnchor();setLineHeight(option)}}>{labels.lineHeights[option]}</ToolButton>)}</div>
+          </>}
+          {overflowGroups.has("storage") && <>
+            <div className="fx-menu-divider" role="separator"/>
+            <button type="button" className="fx-more-action" onClick={saveGlobal}>{globalSaved ? <Check /> : <Save />}<span>{labels.saveGlobal}</span></button>
+            <button type="button" className="fx-more-action" disabled={!hasGlobal} onClick={applyGlobal}><Globe /><span>{labels.applyGlobal}</span></button>
+            <button type="button" className="fx-more-action" disabled={!anyDirty} onClick={resetAll}><RotateCcw /><span>{labels.resetAll}</span></button>
+          </>}
+        </PopoverContent>
+      </Popover>}
     </nav>}
     <form hidden={!search} role="search" dir={direction} className={`fx-search fx-chrome ${LAYERS.FLOATING}`} onSubmit={e => { e.preventDefault(); find() }}>
       <Search aria-hidden="true"/>
@@ -402,12 +724,57 @@ export function DocumentShell({ data, content }: { data: ShellData; content: str
     </form>
     {data.progress && <div className={`fx-reading-progress ${LAYERS.FLOATING}`} style={{ width: `${progress}%` }} />}
     <main ref={docRef} className="fx-doc" style={{ fontSize: `${zoom}%` }} dangerouslySetInnerHTML={{ __html: content }} />
-    {data.outline && <aside hidden={!outline} className={`fx-outline fx-chrome ${LAYERS.DRAWERS}`} dir={direction}><header className="fx-outline-heading"><List/><strong>{words.contents}</strong><span>{data.headings.length}</span><IconButton label={words.close} onClick={()=>setOutline(false)}><X/></IconButton></header><nav aria-label={words.contents}>{data.headings.map(h => <a key={h.id} href={`#${h.id}`} aria-current={activeHeading===h.id?"location":undefined} style={{ paddingInlineStart: `${.75+Math.max(0,h.depth-1)*.75}rem` }} onClick={event => {if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;reading.current?.select(h.id);setActiveHeading(h.id);if(matchMedia("(max-width: 767px)").matches)setOutline(false)}}>{h.html ? <span className="fx-outline-label" dangerouslySetInnerHTML={{ __html: h.html }} /> : h.text}</a>)}</nav></aside>}
+    {data.outline && <aside ref={outlineRef} hidden={!outline} className={`fx-outline fx-chrome ${LAYERS.DRAWERS}${resizingOutline ? " is-resizing" : ""}`} style={outlineWidth ? { width: `${outlineWidth}px` } : undefined} dir={direction}><header className="fx-outline-heading"><List/><strong>{words.contents}</strong><span>{data.headings.length}</span><IconButton label={words.close} onClick={()=>setOutline(false)}><X/></IconButton></header><nav aria-label={words.contents}><ul className="fx-outline-tree">{(() => {
+      const renderNode = (node: OutlineNode) => {
+        const h = node.heading
+        const hasChildren = node.children.length > 0
+        const isCollapsed = hasChildren && collapsedOutline.has(h.id)
+        const depthClass = `fx-outline-d${Math.min(6, Math.max(1, h.depth))}`
+        return (
+          <li key={h.id} className={`fx-outline-item ${depthClass}${isCollapsed ? " is-collapsed" : ""}`}>
+            <div className="fx-outline-row">
+              {hasChildren ? (
+                <button
+                  type="button"
+                  className="fx-outline-toggle"
+                  aria-expanded={!isCollapsed}
+                  aria-label={isCollapsed ? (data.language === "fa" ? "باز کردن زیربخش‌ها" : "Expand section") : (data.language === "fa" ? "بستن زیربخش‌ها" : "Collapse section")}
+                  onClick={() => toggleOutlineNode(h.id)}
+                >
+                  <ChevronDown />
+                </button>
+              ) : (
+                <span className="fx-outline-leaf-spacer" aria-hidden="true" />
+              )}
+              <a
+                href={`#${h.id}`}
+                aria-current={activeHeading === h.id ? "location" : undefined}
+                onClick={event => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                  reading.current?.select(h.id)
+                  setActiveHeading(h.id)
+                  if (matchMedia("(max-width: 767px)").matches) setOutline(false)
+                }}
+              >
+                {h.html ? <span className="fx-outline-label" dangerouslySetInnerHTML={{ __html: h.html }} /> : h.text}
+              </a>
+            </div>
+            {hasChildren && !isCollapsed && (
+              <ul className="fx-outline-children">
+                {node.children.map(renderNode)}
+              </ul>
+            )}
+          </li>
+        )
+      }
+      return outlineTree.map(renderNode)
+    })()}</ul></nav><div className="fx-outline-resizer" role="separator" aria-orientation="vertical" aria-label={data.language === "fa" ? "تغییر عرض فهرست مطالب" : "Resize outline"} onPointerDown={startOutlineResize} onDoubleClick={() => setOutlineWidth(null)} /></aside>}
     {footnote && <Popover open onOpenChange={open => { if (!open) { pinnedNote.current = false; setFootnote(null) } }} modal={false}>
       <PopoverAnchor asChild><span aria-hidden="true" style={{ position: "fixed", top: footnote.box.top, left: footnote.box.left, width: footnote.box.width, height: footnote.box.height, pointerEvents: "none" }} /></PopoverAnchor>
       <PopoverContent side="top" align="center" dir={footnote.dir} className="fx-fn-popover" onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()} onInteractOutside={event => { if (event.target instanceof Element && event.target.closest(".fx-fn")) event.preventDefault() }} dangerouslySetInnerHTML={{ __html: footnote.html }} />
     </Popover>}
-    {data.toolbar && data.magnifier !== false && loupe && <Magnifier content={content} zoom={zoom} theme={theme} feel={feel} width={width} />}
+    {data.toolbar && data.magnifier !== false && loupe && <Magnifier content={content} zoom={zoom} theme={theme} feel={feel} width={width} language={data.language} mag={loupeMag} onMagChange={setLoupeMag} onClose={() => setLoupe(false)} />}
+    {tooltip && <div role="tooltip" dir={direction} className={`fx-tooltip fx-chrome is-${tooltip.align}${tooltip.above ? " is-above" : ""}`} style={{ left: `${tooltip.x}px`, top: `${tooltip.y}px` }}>{tooltip.text}</div>}
     {lightbox && <div role="dialog" aria-modal="true" aria-label={labels.enlarge} dir={direction} className="fx-lightbox fx-chrome" onClick={e => { if (e.target === e.currentTarget) setLightbox(null) }}>
       <div className="fx-lightbox-bar">
         <span className="fx-lightbox-title">{lightbox.kind === "img" ? lightbox.alt : lightbox.label}</span>

@@ -4,6 +4,17 @@ import { FA_ICONS } from "./fa-map"
 
 export { textOf }
 export { readNoteState, writeNoteState, subscribeNoteState, NOTE_STORAGE_PREFIX, readTaskState, writeTaskState, subscribeTaskState, TASK_STORAGE_PREFIX, documentStorageScope } from "./taskState"
+export {
+  emitEvent,
+  useDocState,
+  useDocStore,
+  useBoundState,
+  useEvent,
+  useEventValue,
+  fireClickAction,
+  getDocStateValue,
+  setDocState,
+} from "./reactiveStore"
 
 /** PDF body is 10pt, so a point length is 0.1em of the surrounding text. */
 export function lengthCss(value: unknown): string | undefined {
@@ -258,4 +269,163 @@ export function codeLanguageInfo(lang: unknown): { name: string; icon: string } 
 
 export function codeLanguage(lang: unknown): string | undefined {
   return codeLanguageInfo(lang)?.name
+}
+
+export interface TextFieldRules {
+  type?: string
+  filter?: boolean
+  allow?: string
+  pattern?: string
+  flags?: string
+  min?: number
+  max?: number
+  minLength?: number
+  maxLength?: number
+  required?: boolean
+  error?: string
+  rtl?: boolean
+}
+
+const PERSIAN_TO_ASCII: Record<string, string> = {
+  "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4",
+  "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9",
+  "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4",
+  "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
+  "٫": ".",
+}
+
+function toAsciiDigits(text: string): string {
+  return text.replace(/[۰-۹٠-٩٫]/g, ch => PERSIAN_TO_ASCII[ch] ?? ch)
+}
+
+function filterNumeric(raw: string, allowDecimal: boolean, allowNegative: boolean): string {
+  const norm = toAsciiDigits(raw)
+  let out = ""
+  let hasDot = false
+  for (let i = 0; i < norm.length; i++) {
+    const ch = norm[i]
+    if (ch >= "0" && ch <= "9") {
+      out += ch
+    } else if (ch === "-" && allowNegative && out.length === 0) {
+      out += ch
+    } else if (allowDecimal && ch === "." && !hasDot) {
+      out += ch
+      hasDot = true
+    }
+  }
+  return out
+}
+
+const CHAR_FILTER_RE: Record<string, RegExp> = {
+  tel: /^[+\d()\s-۰-۹٠-٩]$/,
+  alpha: /^[\p{L}\s\u200c]$/u,
+  alnum: /^[\p{L}\p{N}\s\u200c]$/u,
+  persian: /^[\p{Script=Arabic}\p{Script_Extensions=Arabic}\p{N}\s\u200c،؛؟«»\-_.!():٬٫٪]$/u,
+  latin: /^[\x20-\x7E\r\n]$/,
+}
+
+/** Filters typed or pasted text according to `type`, `allow` regex, and `maxLength`. */
+export function filterTextFieldInput(raw: string, rules: TextFieldRules): string {
+  let out = raw
+  if (rules.filter !== false) {
+    const type = String(rules.type ?? "text").toLowerCase()
+    const allowNeg = rules.min === undefined || rules.min < 0
+    if (type === "int") {
+      out = filterNumeric(out, false, allowNeg)
+    } else if (type === "number") {
+      out = filterNumeric(out, true, allowNeg)
+    } else if (CHAR_FILTER_RE[type]) {
+      const re = CHAR_FILTER_RE[type]
+      out = Array.from(out).filter(ch => re.test(ch)).join("")
+    }
+    if (rules.allow) {
+      try {
+        const allowFlags = (rules.flags ?? "u").replace(/g/g, "")
+        const re = new RegExp(rules.allow, allowFlags)
+        out = Array.from(out).filter(ch => re.test(ch)).join("")
+      } catch {}
+    }
+  }
+  if (rules.maxLength !== undefined && Number.isFinite(rules.maxLength) && rules.maxLength >= 0) {
+    out = out.slice(0, Math.trunc(rules.maxLength))
+  }
+  return out
+}
+
+/** Validates the current text field value against type, length, numeric bounds, and `pattern` regex. */
+export function validateTextFieldValue(val: string, rules: TextFieldRules): string | null {
+  const rtl = Boolean(rules.rtl)
+  const custom = rules.error?.trim()
+  const fail = (fa: string, en: string) => custom || (rtl ? fa : en)
+
+  if (rules.required && val.trim() === "") {
+    return fail("پر کردن این فیلد الزامی است.", "This field is required.")
+  }
+  if (val === "") return null
+
+  if (rules.minLength !== undefined && Number.isFinite(rules.minLength) && val.length < rules.minLength) {
+    return fail(`حداقل ${digits(rules.minLength, true)} کاراکتر وارد کنید.`, `Enter at least ${rules.minLength} characters.`)
+  }
+  if (rules.maxLength !== undefined && Number.isFinite(rules.maxLength) && val.length > rules.maxLength) {
+    return fail(`حداکثر ${digits(rules.maxLength, true)} کاراکتر مجاز است.`, `Maximum ${rules.maxLength} characters allowed.`)
+  }
+
+  const type = String(rules.type ?? "text").toLowerCase()
+  const ascii = toAsciiDigits(val.trim())
+  if (type === "int") {
+    if (!/^-?\d+$/.test(ascii)) return fail("فقط عدد صحیح مجاز است.", "Enter a valid integer.")
+    const num = Number(ascii)
+    if (rules.min !== undefined && Number.isFinite(rules.min) && num < rules.min) {
+      return fail(`مقدار نباید کمتر از ${digits(rules.min, true)} باشد.`, `Value must be at least ${rules.min}.`)
+    }
+    if (rules.max !== undefined && Number.isFinite(rules.max) && num > rules.max) {
+      return fail(`مقدار نباید بیشتر از ${digits(rules.max, true)} باشد.`, `Value must be at most ${rules.max}.`)
+    }
+  } else if (type === "number") {
+    if (!/^-?(\d+(\.\d+)?|\.\d+)$/.test(ascii) || !Number.isFinite(Number(ascii))) {
+      return fail("فقط مقدار عددی معتبر مجاز است.", "Enter a valid number.")
+    }
+    const num = Number(ascii)
+    if (rules.min !== undefined && Number.isFinite(rules.min) && num < rules.min) {
+      return fail(`مقدار نباید کمتر از ${digits(rules.min, true)} باشد.`, `Value must be at least ${rules.min}.`)
+    }
+    if (rules.max !== undefined && Number.isFinite(rules.max) && num > rules.max) {
+      return fail(`مقدار نباید بیشتر از ${digits(rules.max, true)} باشد.`, `Value must be at most ${rules.max}.`)
+    }
+  } else if (type === "email") {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim())) {
+      return fail("نشانی ایمیل معتبر نیست.", "Enter a valid email address.")
+    }
+  } else if (type === "url") {
+    try {
+      const parsed = new URL(val.trim())
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("scheme")
+    } catch {
+      return fail("نشانی اینترنتی (http/https) معتبر نیست.", "Enter a valid http/https URL.")
+    }
+  } else if (type === "tel") {
+    if (!/^[+\d()\s-]{5,}$/.test(ascii)) return fail("شماره تماس معتبر نیست.", "Enter a valid phone number.")
+  } else if (type === "alpha") {
+    if (!/^[\p{L}\s\u200c]+$/u.test(val)) return fail("فقط حروف مجاز است.", "Letters only.")
+  } else if (type === "alnum") {
+    if (!/^[\p{L}\p{N}\s\u200c]+$/u.test(val)) return fail("فقط حروف و اعداد مجاز است.", "Letters and digits only.")
+  } else if (type === "persian") {
+    if (!/^[\p{Script=Arabic}\p{Script_Extensions=Arabic}\p{N}\s\u200c،؛؟«»\-_.!():٬٫٪]+$/u.test(val)) {
+      return fail("فقط متن فارسی و اعداد مجاز است.", "Persian characters only.")
+    }
+  } else if (type === "latin") {
+    if (!/^[\x20-\x7E\r\n]+$/.test(val)) return fail("فقط کاراکترهای انگلیسی/لاتین مجاز است.", "Latin ASCII characters only.")
+  }
+
+  if (rules.pattern) {
+    try {
+      const patFlags = (rules.flags ?? "u").replace(/g/g, "")
+      const re = new RegExp(rules.pattern, patFlags)
+      if (!re.test(val)) {
+        return fail("مقدار با الگوی تعریف‌شده مطابقت ندارد.", "Value does not match the required pattern.")
+      }
+    } catch {}
+  }
+
+  return null
 }

@@ -1,0 +1,12 @@
+{
+  "en": {
+    "about": "An inline tinted pill label with an optional icon."
+  },
+  "fa": {
+    "about": "یک برچسب کپسولی درون‌خطی رنگی با آیکون اختیاری."
+  },
+  "example": {
+    "en": "Release status: <pill color=\"green\" icon=\"check\">Ready</pill>",
+    "fa": "وضعیت انتشار: <pill color=\"green\" icon=\"check\">آماده</pill>"
+  }
+}

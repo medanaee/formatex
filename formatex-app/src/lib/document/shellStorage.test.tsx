@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { act } from "react"
 import { createRoot } from "react-dom/client"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { DocumentShell, FILE_STORAGE_PREFIX, GLOBAL_STORAGE_KEY, TASK_STORAGE_PREFIX, type ShellData } from "../../../../formatex-html/src/shell"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { DocumentShell, FILE_STORAGE_PREFIX, GLOBAL_STORAGE_KEY, SCROLL_STORAGE_PREFIX, TASK_STORAGE_PREFIX, type ShellData } from "../../../../formatex-html/src/shell"
 import { renderHtml } from "@formatex/html"
 import { hydrateIslands, unmountIslands } from "../../../../formatex-html/src/islands"
 import { documentStorageScope, NOTE_STORAGE_PREFIX } from "../../../../formatex-html/src/taskState"
@@ -209,5 +209,208 @@ describe("DocumentShell per-file & global localStorage config", () => {
     expect(remountedItems[1].getAttribute("data-checked")).toBe("false")
     expect(document.querySelector(".fx-task-progress-text")?.textContent).toBe("1 of 2 (50%)")
     expect(NOTE_STORAGE_PREFIX).toBe("fx-notes:v1:")
+  })
+
+  it("saves and restores per-file reading scroll position independently in localStorage", () => {
+    const scrollToSpy = vi.spyOn(window, "scrollTo").mockImplementation(() => {})
+    const origScrollHeight = Object.getOwnPropertyDescriptor(document.documentElement, "scrollHeight")
+    Object.defineProperty(document.documentElement, "scrollHeight", { configurable: true, value: 2000 })
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 1000 })
+    Object.defineProperty(window, "scrollY", { configurable: true, writable: true, value: 0 })
+
+    try {
+      setPath("/docs/book-a.html")
+      const hostA = document.createElement("div")
+      document.body.appendChild(hostA)
+      const rootA = createRoot(hostA)
+      act(() => { rootA.render(<DocumentShell data={baseData()} content="<p>Book A</p>" />) })
+
+      // Simulate scrolling Book A and leaving the page
+      ;(window as unknown as { scrollY: number }).scrollY = 420
+      act(() => {
+        window.dispatchEvent(new Event("scroll"))
+        window.dispatchEvent(new Event("pagehide"))
+      })
+      const savedA = JSON.parse(window.localStorage.getItem(`${SCROLL_STORAGE_PREFIX}/docs/book-a.html`) ?? "null")
+      expect(savedA).toEqual({ y: 420, p: 0.42 })
+      act(() => { rootA.unmount() })
+
+      // Opening a different file (/docs/book-b.html) must NOT inherit Book A's scroll position
+      ;(window as unknown as { scrollY: number }).scrollY = 0
+      scrollToSpy.mockClear()
+      setPath("/docs/book-b.html")
+      const hostB = document.createElement("div")
+      document.body.appendChild(hostB)
+      const rootB = createRoot(hostB)
+      act(() => { rootB.render(<DocumentShell data={baseData()} content="<p>Book B</p>" />) })
+      expect(scrollToSpy).not.toHaveBeenCalled()
+      act(() => { rootB.unmount() })
+
+      // Re-opening Book A restores its saved reading position
+      ;(window as unknown as { scrollY: number }).scrollY = 0
+      scrollToSpy.mockClear()
+      setPath("/docs/book-a.html")
+      const hostA2 = document.createElement("div")
+      document.body.appendChild(hostA2)
+      const rootA2 = createRoot(hostA2)
+      act(() => { rootA2.render(<DocumentShell data={baseData()} content="<p>Book A</p>" />) })
+      expect(scrollToSpy).toHaveBeenCalledWith({ top: 420, behavior: "instant" })
+      act(() => { rootA2.unmount() })
+    } finally {
+      scrollToSpy.mockRestore()
+      if (origScrollHeight) Object.defineProperty(document.documentElement, "scrollHeight", origScrollHeight)
+    }
+  })
+
+  it("supports touch dragging, zoom controls, and close button on mobile Magnifier", () => {
+    setPath("/docs/mobile-loupe.html")
+    const host = document.createElement("div")
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    act(() => { root.render(<DocumentShell data={baseData({ magnifier: true })} content="<p>Hello magnifier</p>" />) })
+
+    const toggleBtn = document.querySelector<HTMLButtonElement>('button[aria-label="Magnifier"]')!
+    expect(toggleBtn).toBeTruthy()
+    act(() => { toggleBtn.click() })
+
+    const loupe = document.querySelector<HTMLDivElement>(".fx-loupe")!
+    expect(loupe).toBeTruthy()
+
+    // Switch into touch mode via touch pointerdown on the ring and drag smoothly
+    const ring = loupe.querySelector<HTMLDivElement>(".fx-loupe-ring")!
+    const makeTouch = (type: string, x: number, y: number, id = 1) =>
+      new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, pointerType: "touch", clientX: x, clientY: y })
+
+    act(() => { ring.dispatchEvent(makeTouch("pointerdown", 180, 220)) })
+    expect(loupe.classList.contains("is-touch")).toBe(true)
+    expect(loupe.classList.contains("is-dragging")).toBe(true)
+
+    act(() => { ring.dispatchEvent(makeTouch("pointermove", 240, 300)) })
+    act(() => { ring.dispatchEvent(makeTouch("pointerup", 240, 300)) })
+    expect(loupe.classList.contains("is-dragging")).toBe(false)
+
+    // Touch zoom controls (+ / -) and close button work cleanly
+    const valEl = loupe.querySelector<HTMLElement>(".fx-loupe-ctrl-val")!
+    expect(valEl.textContent).toBe("2.0×")
+    act(() => { loupe.querySelector<HTMLButtonElement>('button[aria-label="Zoom in"]')!.click() })
+    expect(valEl.textContent).toBe("2.3×")
+    act(() => { loupe.querySelector<HTMLButtonElement>('button[aria-label="Zoom out"]')!.click() })
+    expect(valEl.textContent).toBe("2.0×")
+
+    act(() => { loupe.querySelector<HTMLButtonElement>('button[aria-label="Close magnifier"]')!.click() })
+    expect(document.querySelector(".fx-loupe")).toBeNull()
+
+    act(() => { root.unmount() })
+  })
+
+  it("shows magnifier zoom controls in the top toolbar when active and renders a collapsible hierarchical outline", () => {
+    setPath("/docs/outline-and-loupe.html")
+    const host = document.createElement("div")
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    act(() => {
+      root.render(
+        <DocumentShell
+          data={baseData({
+            magnifier: true,
+            outline: true,
+            headings: [
+              { id: "h-1", text: "Chapter 1", depth: 1 },
+              { id: "h-1-1", text: "Section 1.1", depth: 2 },
+              { id: "h-1-1-1", text: "Detail 1.1.1", depth: 3 },
+              { id: "h-2", text: "Chapter 2", depth: 1 },
+            ],
+          })}
+          content="<h1 id='h-1'>Chapter 1</h1><h2 id='h-1-1'>Section 1.1</h2><h3 id='h-1-1-1'>Detail 1.1.1</h3><h1 id='h-2'>Chapter 2</h1>"
+        />,
+      )
+    })
+
+    // Toolbar magnifier zoom controls appear only when magnifier is active (borderless, inline in toolbar)
+    expect(document.querySelector(".fx-loupe-mag-val")).toBeNull()
+    const loupeToggle = document.querySelector<HTMLButtonElement>('button[aria-label="Magnifier"]')!
+    act(() => { loupeToggle.click() })
+    const magVal = document.querySelector<HTMLElement>(".fx-loupe-mag-val")!
+    expect(magVal).toBeTruthy()
+    expect(magVal.textContent).toBe("2.0×")
+
+    act(() => { document.querySelector<HTMLButtonElement>('button[aria-label="Magnifier zoom in"]')!.click() })
+    expect(document.querySelector<HTMLElement>(".fx-loupe-mag-val")?.textContent).toBe("2.3×")
+    act(() => { document.querySelector<HTMLButtonElement>('button[aria-label="Magnifier zoom out"]')!.click() })
+    expect(document.querySelector<HTMLElement>(".fx-loupe-mag-val")?.textContent).toBe("2.0×")
+
+    // Turn off magnifier -> toolbar zoom controls hide
+    act(() => { loupeToggle.click() })
+    expect(document.querySelector(".fx-loupe-mag-val")).toBeNull()
+
+    // Default HTML line-height is 1.56 (10% higher than 1.42) and changeable from Appearance menu
+    expect(document.documentElement.style.getPropertyValue("--fx-line-height")).toBe("1.56")
+    act(() => { document.querySelector<HTMLButtonElement>('button[aria-label="Appearance"]')!.click() })
+    const relaxedBtn = Array.from(document.querySelectorAll<HTMLButtonElement>(".fx-line-height-row button")).find(b => b.textContent === "Relaxed")!
+    expect(relaxedBtn).toBeTruthy()
+    act(() => { relaxedBtn.click() })
+    expect(document.documentElement.style.getPropertyValue("--fx-line-height")).toBe("1.78")
+    act(() => { document.querySelector<HTMLButtonElement>('button[aria-label="Appearance"]')!.click() })
+
+    // Progressive toolbar overflow into "..." menu as viewport narrows
+    const origInnerWidth = window.innerWidth
+    try {
+      expect(document.querySelector('button[aria-label="More tools"]')).toBeNull()
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 })
+      act(() => { window.dispatchEvent(new Event("resize")) })
+      expect(document.querySelector('button[aria-label="More tools"]')).toBeTruthy()
+      expect(document.querySelector('button[aria-label="Save as global settings"]')).toBeNull()
+      expect(document.querySelector('button[aria-label="Smaller text"]')).toBeTruthy()
+
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 230 })
+      act(() => { window.dispatchEvent(new Event("resize")) })
+      expect(document.querySelector('button[aria-label="Smaller text"]')).toBeNull()
+      act(() => { document.querySelector<HTMLButtonElement>('button[aria-label="More tools"]')!.click() })
+      expect(document.querySelector(".fx-more-menu")).toBeTruthy()
+      expect(document.querySelector('.fx-more-menu button[aria-label="Smaller text"]')).toBeTruthy()
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: origInnerWidth })
+      act(() => { window.dispatchEvent(new Event("resize")) })
+    }
+
+    // Open outline and verify hierarchical tree + collapse/expand
+    const contentsBtn = document.querySelector<HTMLButtonElement>('button[aria-label="Contents"]')!
+    act(() => { contentsBtn.click() })
+    const outlineAside = document.querySelector<HTMLElement>(".fx-outline")!
+    expect(outlineAside.hidden).toBe(false)
+    expect(outlineAside.querySelector(".fx-outline-d1")).toBeTruthy()
+    expect(outlineAside.querySelector(".fx-outline-d2")).toBeTruthy()
+    expect(outlineAside.querySelector(".fx-outline-d3")).toBeTruthy()
+    expect(outlineAside.querySelectorAll(".fx-outline-children").length).toBe(2)
+    expect(outlineAside.textContent).toContain("Detail 1.1.1")
+
+    // Collapse Chapter 1 -> hides Section 1.1 and Detail 1.1.1, keeps Chapter 2
+    const chapter1Toggle = outlineAside.querySelector<HTMLButtonElement>(".fx-outline-d1 > .fx-outline-row > .fx-outline-toggle")!
+    act(() => { chapter1Toggle.click() })
+    expect(outlineAside.textContent).not.toContain("Section 1.1")
+    expect(outlineAside.textContent).not.toContain("Detail 1.1.1")
+    expect(outlineAside.textContent).toContain("Chapter 2")
+
+    // Re-expand Chapter 1 -> children return
+    act(() => { chapter1Toggle.click() })
+    expect(outlineAside.textContent).toContain("Section 1.1")
+    expect(outlineAside.textContent).toContain("Detail 1.1.1")
+
+    // Drag-resize outline via edge handle (LTR: dragging right widens it; double-click resets)
+    const resizer = outlineAside.querySelector<HTMLDivElement>(".fx-outline-resizer")!
+    expect(resizer).toBeTruthy()
+    vi.spyOn(outlineAside, "getBoundingClientRect").mockReturnValue({
+      x: 0, y: 44, top: 44, left: 0, bottom: 700, right: 280, width: 280, height: 656, toJSON: () => ({}),
+    })
+    act(() => {
+      resizer.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, clientX: 280 }))
+      window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 360 }))
+      window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: 360 }))
+    })
+    expect(outlineAside.style.width).toBe("360px")
+    act(() => { resizer.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })) })
+    expect(outlineAside.style.width).toBe("")
+
+    act(() => { root.unmount() })
   })
 })

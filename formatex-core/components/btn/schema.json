@@ -1,0 +1,19 @@
+{
+  "btn": {
+    "kind": "inline",
+    "description": {
+      "en": "Interactive button supporting onclick expressions and event emissions (HTML only)",
+      "fa": "دکمهٔ تعاملی با پشتیبانی از `onclick` و ارسال رویداد `emit` (فقط HTML)"
+    },
+    "attrs": {
+      "label": { "type": "string", "doc": { "en": "Button label text.", "fa": "متن دکمه." } },
+      "icon": { "type": "string", "doc": { "en": "Optional Font Awesome icon name.", "fa": "نام آیکون دلخواه." } },
+      "color": { "type": "color", "default": "accent", "doc": { "en": "Accent color preset or hex.", "fa": "رنگ تأکید." } },
+      "variant": { "type": "enum", "values": ["solid", "soft", "outline", "ghost"], "default": "soft", "doc": { "en": "Button style variant.", "fa": "سبک نمایش دکمه." } },
+      "size": { "type": "enum", "values": ["sm", "md", "lg"], "default": "md", "doc": { "en": "Button size.", "fa": "اندازه دکمه." } },
+      "disabled": { "type": "bool", "default": "false", "doc": { "en": "Disable interaction.", "fa": "غیرفعال کردن دکمه." } },
+      "emit": { "type": "string", "doc": { "en": "Event name to emit on click.", "fa": "نام رویدادی که با کلیک ارسال می‌شود." } },
+      "payload": { "type": "string", "doc": { "en": "Payload sent when emitting `emit`.", "fa": "دادهٔ همراه رویداد `emit`." } }
+    }
+  }
+}

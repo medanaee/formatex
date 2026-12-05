@@ -1,0 +1,12 @@
+{
+  "en": {
+    "about": "A highlighted pull-quote block with optional author and source attribution."
+  },
+  "fa": {
+    "about": "بلوک نقل‌قول برجسته با نام نویسنده و منبع اختیاری."
+  },
+  "example": {
+    "en": "<pullquote author=\"Alan Kay\" color=\"blue\">\n\nThe best way to predict the future is to invent it.\n\n</pullquote>",
+    "fa": "<pullquote author=\"سعدی\" source=\"گلستان\" color=\"purple\">\n\nبنی‌آدم اعضای یک پیکرند.\n\n</pullquote>"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "slider": {
+    "kind": "block",
+    "description": {
+      "en": "Interactive range slider with two-way `bind`, live badge, and event emission (HTML only)",
+      "fa": "اسلایدر تعاملی با اتصال دوطرفه `bind`، نمایش زنده مقدار و ارسال رویداد (فقط HTML)"
+    },
+    "attrs": {
+      "bind": { "type": "string", "doc": { "en": "Document state variable name.", "fa": "نام متغیر وضعیت برای همگام‌سازی خودکار." } },
+      "value": { "type": "number", "doc": { "en": "Controlled numeric value.", "fa": "مقدار عددی کنترل‌شده." } },
+      "default": { "type": "number", "doc": { "en": "Initial fallback numeric value.", "fa": "مقدار اولیه پیش‌فرض." } },
+      "min": { "type": "number", "default": "0", "doc": { "en": "Minimum value (default `0`).", "fa": "حداقل مقدار (پیش‌فرض `0`)." } },
+      "max": { "type": "number", "default": "100", "doc": { "en": "Maximum value (default `100`).", "fa": "حداکثر مقدار (پیش‌فرض `100`)." } },
+      "step": { "type": "number", "default": "1", "doc": { "en": "Step increment (default `1`).", "fa": "گام تغییر (پیش‌فرض `1`)." } },
+      "label": { "type": "string", "doc": { "en": "Descriptive label above the slider.", "fa": "برچسب بالای اسلایدر." } },
+      "unit": { "type": "string", "doc": { "en": "Unit displayed beside the live value.", "fa": "واحد نمایش داده‌شده کنار مقدار." } },
+      "icon": { "type": "string", "doc": { "en": "Optional Font Awesome icon.", "fa": "نام آیکون دلخواه." } },
+      "color": { "type": "color", "default": "accent", "doc": { "en": "Accent color preset or hex.", "fa": "رنگ تأکید." } },
+      "show-value": { "type": "bool", "default": "true", "doc": { "en": "Show live value pill (default `true`).", "fa": "نمایش عدد فعلی (پیش‌فرض `true`)." } },
+      "emit": { "type": "string", "doc": { "en": "Event name emitted with value on change.", "fa": "نام رویدادی که با تغییر مقدار ارسال می‌شود." } }
+    }
+  }
+}

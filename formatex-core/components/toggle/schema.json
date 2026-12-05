@@ -1,0 +1,20 @@
+{
+  "toggle": {
+    "kind": "block",
+    "description": {
+      "en": "Interactive switch or tick checkbox with two-way `bind` and event emission (HTML only)",
+      "fa": "سوییچ یا تیک چک‌باکس تعاملی با اتصال دوطرفه `bind` و ارسال رویداد (فقط HTML)"
+    },
+    "attrs": {
+      "variant": { "type": "enum", "values": ["switch", "checkbox"], "default": "switch", "doc": { "en": "Control style (`switch` pill or `checkbox` tick).", "fa": "نوع نمایش (`switch` سوییچ یا `checkbox` تیک)." } },
+      "bind": { "type": "string", "doc": { "en": "Document boolean state variable name.", "fa": "نام متغیر بولی وضعیت برای همگام‌سازی خودکار." } },
+      "value": { "type": "bool", "doc": { "en": "Controlled boolean value.", "fa": "مقدار بولی کنترل‌شده." } },
+      "default": { "type": "bool", "default": "false", "doc": { "en": "Initial boolean fallback (default `false`).", "fa": "مقدار اولیه پیش‌فرض (`false`)." } },
+      "label": { "type": "string", "doc": { "en": "Main toggle label.", "fa": "عنوان کنار سوییچ یا تیک." } },
+      "description": { "type": "string", "doc": { "en": "Optional helper subtitle.", "fa": "توضیح کوتاه زیر عنوان." } },
+      "color": { "type": "color", "default": "accent", "doc": { "en": "Active accent color.", "fa": "رنگ حالت فعال." } },
+      "disabled": { "type": "bool", "default": "false", "doc": { "en": "Disable toggle interaction.", "fa": "غیرفعال کردن." } },
+      "emit": { "type": "string", "doc": { "en": "Event name emitted with new boolean value.", "fa": "نام رویدادی که با تغییر وضعیت ارسال می‌شود." } }
+    }
+  }
+}

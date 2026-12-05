@@ -3,7 +3,7 @@
 #import "/src/themes.typ": themes
 #import "@preview/fontawesome:0.6.2": fa-icon, fa-use-pro
 #import "/src/lib/option-schema.typ": option-schemas, option-keys
-#import "/src/lib/vars.typ": make-env
+#import "/src/lib/vars.typ": make-env, make-state-env
 #import "/src/preprocess/evaluate.typ": resolve-strings
 
 // Code-block badge: lowercase fence language → display name + Font Awesome icon.
@@ -171,6 +171,17 @@
 #let config = resolve-strings(raw-config, make-var-env(raw-config), setting-prefix)
 // What `{{ }}` in the text sees: the variables, and the settings as they are shown (with their own `{{ }}` put in)
 #let var-env = make-var-env(resolve-strings(document-config, make-var-env(document-config), setting-prefix))
+// Reactive document state (`state` + `state-types`) for `{% %}` expressions and interactive components
+#let state-env = make-state-env(
+  base-config.at("state", default: (:)),
+  front-matter.at("state", default: (:)),
+  base-config.at("state-types", default: (:)),
+  front-matter.at("state-types", default: (:)),
+  var-env.values.keys(),
+  sys.inputs,
+  setting-prefix,
+  from: source-path,
+)
 // Themes of the user: `[themes.<name>]` in config.toml, with hex colors (`bg = "#ffffff"`). `base` names the theme to start from;
 // a color left out comes from it (paper, or midnight when `dark = true`).
 #let theme-color-keys = ("bg", "fg", "heading", "muted", "accent", "secondary", "rule", "code-bg", "code-stroke")

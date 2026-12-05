@@ -1,0 +1,68 @@
+{
+  "reveal": {
+    "kind": "block",
+    "description": {
+      "en": "Smooth toggleable spoiler, hint, or solution drawer (HTML only)",
+      "fa": "کشوی نمایش/مخفی نکته، راهنما یا پاسخ تمرین (فقط HTML)"
+    },
+    "attrs": {
+      "title": {
+        "type": "string",
+        "doc": {
+          "en": "Optional label shown inside the revealed box header",
+          "fa": "عنوان اختیاری بالای کادر بازشده"
+        }
+      },
+      "show-label": {
+        "type": "string",
+        "doc": {
+          "en": "Toggle button label when closed",
+          "fa": "متن دکمه در حالت بسته"
+        }
+      },
+      "hide-label": {
+        "type": "string",
+        "doc": {
+          "en": "Toggle button label when open",
+          "fa": "متن دکمه در حالت باز"
+        }
+      },
+      "icon": {
+        "type": "string",
+        "doc": {
+          "en": "Optional icon name",
+          "fa": "نام آیکون اختیاری"
+        }
+      },
+      "open": {
+        "type": "bool",
+        "default": "false",
+        "doc": {
+          "en": "Start revealed",
+          "fa": "نمایش در شروع"
+        }
+      },
+      "color": {
+        "type": "color",
+        "default": "amber",
+        "doc": {
+          "en": "Accent color preset or hex",
+          "fa": "رنگ تأکید"
+        }
+      },
+      "dir": {
+        "type": "enum",
+        "values": [
+          "auto",
+          "rtl",
+          "ltr"
+        ],
+        "default": "auto",
+        "doc": {
+          "en": "Direction",
+          "fa": "جهت"
+        }
+      }
+    }
+  }
+}

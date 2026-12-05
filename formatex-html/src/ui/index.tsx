@@ -5,10 +5,10 @@ export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./popove
 
 /** Document chrome shares shadcn primitives without importing the app shell. */
 export function IconButton({ label, children, className = "", ...props }: ComponentProps<"button"> & { label: string }) {
-  return <Button type="button" variant="ghost" size="icon" title={label} aria-label={label} className={`size-8 rounded-md ${className}`} {...props}>{children}</Button>
+  return <Button type="button" variant="ghost" size="icon" data-fx-tip={label} aria-label={label} className={`size-8 rounded-md ${className}`} {...props}>{children}</Button>
 }
-export function ToolButton({ children, ...props }: ComponentProps<typeof Button>) {
-  return <Button type="button" variant="ghost" className="h-8 px-2 text-xs" {...props}>{children}</Button>
+export function ToolButton({ children, title, ...props }: ComponentProps<typeof Button>) {
+  return <Button type="button" variant="ghost" data-fx-tip={title} className="h-8 px-2 text-xs" {...props}>{children}</Button>
 }
 export function SearchInput(props: ComponentProps<typeof Input>) {
   return <Input type="search" className="h-8 min-w-0 text-sm" {...props} />

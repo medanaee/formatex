@@ -35,8 +35,16 @@
     "مقدارهایی برای متن، خط‌های `name: value`: با {{ name }} چاپ می‌شود، یا در کد می‌آید: {{ if draft { \"پیش‌نویس\" } else { \"نهایی\" } }}. قاعده‌های هر متغیر در `var-types` است.",
   )),
   "var-types": (type: "string", doc: d(
-    "The rules of the variables of `vars`: a list is the values a variable may have (`audience: [student, teacher]`), `{ min: 1, max: 3 }` the range of a number, and a name its type: bool, number, length, color, markdown, json (a file or an object).",
-    "قاعده‌های متغیرهای `vars`: فهرست مقدارهای مجاز یک متغیر است (`audience: [student, teacher]`)، `{ min: 1, max: 3 }` بازهٔ یک عدد، و یک نام نوعش: bool، number، length، color، markdown، json (یک فایل یا یک شیء).",
+    "The rules of the variables of `vars` (same unified syntax as `state-types`): `int`, `int(min)`, `int(, max)`, `int(min, max)`, `number(min, max)`, `bool`, `string`, `length`, `color`, `json`, `enum[a, b, c]` (or `[a, b, c]`), and `arr(T)` / `arr(any)`.",
+    "قاعده‌های متغیرهای `vars` (دقیقاً هم‌شکل `state-types`): `int`، `int(min)`، `int(, max)`، `int(min, max)`، `number(min, max)`، `bool`، `string`، `length`، `color`، `json`، `enum[a, b, c]` (یا `[a, b, c]`) و `arr(T)` / `arr(any)`.",
+  )),
+  "state": (type: "string", doc: d(
+    "Initial values for reactive runtime state variables (`name: value`), readable and updatable in HTML via `{% ... %}` expressions, `set(...)`, `emit(...)`, `on(...)`, and interactive components (`bind=\"name\"`). In PDF, fixed initial values are used.",
+    "مقدارهای اولیهٔ متغیرهای وضعیت واکنش‌گرا (`name: value`) که در HTML با عبارت‌های `{% ... %}`، توابع `set(...)`، `emit(...)`، `on(...)` و کامپوننت‌های تعاملی (`bind=\"name\"`) خوانده و به‌روزرسانی می‌شوند. در PDF مقدار اولیهٔ ثابت اعمال می‌شود.",
+  )),
+  "state-types": (type: "string", doc: d(
+    "Rules for `state` variables (same unified types as `var-types`: `int(min, max)`, `bool`, `enum[a, b]`, `length`, `json`, `arr(int)`, `arr(any)`, etc.). Use `{ type: int(0, 10), persist: true }` to also enable `localStorage` persistence per variable (`persist` defaults to `false`).",
+    "قاعده‌های متغیرهای `state` (با همان نحو یکسان `var-types`: `int(min, max)`، `bool`، `enum[a, b]`، `length`، `json`، `arr(int)`، `arr(any)` و ...). برای ذخیره در `localStorage` به‌صورت `{ type: int(0, 10), persist: true }` بنویسید (پیش‌فرض `persist: false` است).",
   )),
   "page": (type: "enum", values: ("desktop-a4", "desktop-a3", "desktop-a4-landscape", "desktop-a5", "desktop-a6", "desktop-b4", "desktop-b5", "desktop-letter", "desktop-legal", "desktop-tabloid", "desktop-square", "mobile-16-9", "mobile-18-9", "mobile-20-9", "mobile-21-9", "custom"), default: "desktop-a4", doc: d(
     "Page size. desktop-* are for print and screen (desktop-a4, desktop-a5, desktop-letter, ...); mobile-* are narrow pages for phones (110 mm wide, small margins, one column, no header center item). custom uses page-width and page-height; a custom page narrower than 120 mm gets the phone rules too. The old names a4 and mobile still work.",

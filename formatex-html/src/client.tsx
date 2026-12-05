@@ -11,6 +11,7 @@ if (shell && settings) {
   hydrateRoot(shell, <DocumentShell data={data} content={content} />)
 }
 hydrateIslands()
+window.requestAnimationFrame(() => hydrateIslands())
 document.addEventListener("fx-before-content-update", () => unmountIslands())
 document.addEventListener("fx-content-updated", () => hydrateIslands())
 installPreviewBridge()

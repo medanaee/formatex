@@ -28,7 +28,7 @@ typ:
 
 Write in Markdown, get a typeset PDF. The template handles Persian (RTL) and English (LTR) side by side: every paragraph, heading, list, table, label and figure picks its own direction from its first letter, so you never set it by hand.
 
-On top of standard Markdown it adds HTML-like tags for figures, drawings, file trees, data charts, alerts, boxes, grid layouts, alignment, steps, progress bars and ratings, pros and cons, draft notes, official letters, exercises and quizzes, AI chats, interactive tabs and sticky notes (HTML only), code listings, diff comparisons, keys and badges, footnotes, lists of figures, tables and code, numbered equations, citations, cross-references and theorem blocks. It also adds a configurable cover page, page header, eight color themes and three overall "feels".
+On top of standard Markdown it adds HTML-like tags for figures, drawings, file trees, data charts, alerts, boxes, pull quotes, KPI stat cards, grid layouts, alignment, steps, progress bars and ratings, pros and cons, draft notes, official letters, exercises and quizzes, AI chats, interactive HTML-only components (tabs, accordions, reveals, flashcards, interactive quizzes, copy boxes, sticky notes, buttons, toggles, segmented controls, sliders, validated inputs/textboxes, toast notifications, and inline React TSX components), code listings, diff comparisons, keys, badges and pills, footnotes, lists of figures, tables and code, numbered equations, citations, cross-references and theorem blocks. It also adds a configurable cover page, page header, eight color themes and three overall "feels".
 
 ```text
 doc_en.md -> Typst preparation -> Rust/WASM parser -> shared IR -> PDF renderer -> main.pdf
@@ -708,6 +708,33 @@ An unmatched bracket in the text is written `\[` or `\]`. A `{{ }}` alone on its
 **Local variables and changing variables.** `let x = ...` makes a variable that lives in that `{{ }}`. `n += 1` or `level = 3` on a variable of `vars` changes it for the `{{ }}`s that follow, in the order of the document (the rules are checked again after it), and prints nothing. The header and footer are set before the text and see the values as they were written. A `<cover>` is body content at its written position, and its `{{ }}` attributes and body use the normal document evaluation order.
 
 **Values of the page.** `PAGE`, `PAGES`, `SECTION` and `SECTION_NUMBER` are known only when the pages are made. A `{{ }}` that names one runs then, not when the text is read: `Page {{ PAGE }} of {{ PAGES }}`, `{{ if PAGE == 1 [ **first page** ] else [ later ] }}`. Because of that it cannot change variables, cannot stand in the attribute of a tag, and should give text (a heading made there is not numbered or listed). A name in capitals is for these values, so a variable cannot be named that way. The `<typ>` tag sees `vars` and `setting` as they are written.
+
+### Reactive runtime state, events and `{% ... %}` {#reactive-section}
+
+For interactive HTML documents, declare dynamic global state in front matter (`state:` + `state-types:`) and write runtime TS/JS expressions in `{% ... %}`:
+
+```yaml
+state:
+  count: 3
+  view: Table
+  tags: [reactive, local]
+state-types:
+  count:
+    type: int(0, 10)
+    persist: true      # save in localStorage (default false)
+  view:
+    type: enum[Table, Chart, Card]
+    persist: true
+  tags: arr(string)    # persist omitted => false
+```
+
+Both `var-types` and `state-types` share the exact same type syntax: `int` / `int(min)` / `int(, max)` / `int(min, max)`, `number(...)`, `bool`, `string`, `length`, `color`, `enum[a, b, c]`, `json`, `arr(T)`, and `arr(any)`.
+
+- **Document body `{% ... %}`**: supports JS/TS expressions, `if`/`else`, `for` loops, `.map(...)`, `code(expr)` for dynamic inline code (`<code class="fx-inline-code">`), and nested `#[Markdown]` blocks (`{% if (count > 0) #[ **Count: {% count %}** ] %}`). Plain `[ ... ]` inside `{% ... %}` always stays standard TS/JS array literal or indexing syntax, and backticks `` `{% ... %}` `` stay literal.
+- **Component props**: pass dynamic expressions (`color="{% active ? 'green' : 'blue' %}"`) or event handlers (`onclick="{% () => { set('count', count + 1); emit('notify', 'Saved'); } %}"`). Any component using `{% ... %}` props updates live without rewriting its TSX.
+- **Cross-component events**: `emit('name', payload)` broadcasts events and `on('name', (payload, prev) => ...)` listens reactively (with fallback via `??`). TSX components can also use `bind="varName"`, `emit="..."`, `listen="..."`, and hooks from `"formatex"` (`useDocState`, `useBoundState`, `useEvent`, `useEventValue`, `emitEvent`).
+- **Persistence**: each variable in `state-types` defaults to `persist: false`; set `persist: true` to store it in browser `localStorage` keyed by the document ID hash.
+- **PDF output**: `{% ... %}` expressions and dynamic props are evaluated once using the fixed initial `state` values (`on(...)` returns its fallback, and runtime handlers like `onclick` / `emit` / `listen` / `bind` are omitted).
 
 ---
 
@@ -1831,6 +1858,33 @@ A paragraph with airy lines and an indented first line.
 - Spacing: `line-spacing`, `letter-spacing` and `word-spacing`, in percent, like `[paragraph]` in `config.toml`; each overrides it for this paragraph.
 - What is left out comes from the document. In the app's visual view every paragraph has a gear: the first setting wraps the paragraph in a `<p>`.
 
+### `<pullquote>`: highlighted pull quote {#pullquote-section}
+
+A stylized pull-quote block with optional author and source attribution (renders in both PDF and HTML):
+
+```markdown
+<pullquote author="Alan Kay" color="blue">
+
+The best way to predict the future is to invent it.
+
+</pullquote>
+
+<pullquote author="سعدی" source="گلستان" color="purple">
+
+بنی‌آدم اعضای یک پیکرند.
+
+</pullquote>
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `author` | Quote author name | none |
+| `source` | Optional book, paper, or source title | none |
+| `color` | A <a href="#color-presets">color preset</a> or hex color | `purple` |
+| `dir` | `auto`, `rtl`, `ltr` | `auto` |
+
+- Leave blank lines after `<pullquote ...>` and before `</pullquote>` so Markdown inside the quote body is parsed.
+
 ### `<align>`: horizontal alignment
 
 Aligns everything inside it. Without an attribute it centers:
@@ -2132,6 +2186,21 @@ Upgraded from <del>v1.4 (legacy)</del> to <ins>v2.0 (optimized)</ins>.
   - `size` is the text size: `1em` by default (the same as the surrounding text); `size="0.8em"` makes it a little smaller.
 - Both follow the theme and the feel's corner rounding.
 
+### `<pill>`: inline pill label {#pill-section}
+
+A compact tinted inline pill label with an optional icon (renders in both PDF and HTML):
+
+```markdown
+Release status: <pill color="green" icon="check">Ready</pill> <pill color="blue">v2.0</pill>
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `color` | A <a href="#color-presets">color preset</a>, `accent`, or hex color | `accent` |
+| `icon` | Optional Font Awesome icon name | none |
+
+- Automatically detects text direction from its body content and follows the active theme and feel.
+
 ### `<counter>`: numbers of your own
 
 ```markdown
@@ -2289,6 +2358,35 @@ Rendered:
 - **Fill:** grows from the start side, right in Persian and left in English. Stars are solid; empty ones are a pale tint of the color.
 - **Look follows the feel:** `formal` thin square bars with an outlined track and square dots, `standard` slightly rounded, `friendly` thicker pill-shaped bars and round dots.
 - A list item without `label: value`, a negative value or a `max` of zero is a compile error.
+
+### `<stat>`: KPI and metric card {#stat-section}
+
+Displays a compact highlighted metric card with a value, label, and optional trend badge (renders in both PDF and HTML; pairs nicely with `<grid>`):
+
+```markdown
+<grid cols="2">
+<item>
+
+<stat value="98.4%" label="Model accuracy" trend="+3.1%" color="green" />
+
+</item>
+<item>
+
+<stat value="14 ms" label="Median latency" trend="-18%" color="blue" />
+
+</item>
+</grid>
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `value` | Main metric value (required, e.g. `98.4%`) | — |
+| `label` | Short description below the value (required) | — |
+| `trend` | Optional change indicator (e.g. `+4.2%`) | none |
+| `color` | A <a href="#color-presets">color preset</a>, `accent`, or hex color | `accent` |
+| `dir` | `auto`, `rtl`, `ltr` | `auto` |
+
+- Self-closing void tag (`<stat ... />`).
 
 ### `<compare>` + `<pros>` + `<cons>`: pros and cons {#compare-section}
 
@@ -2655,6 +2753,346 @@ Initial prompt or starter text.
 - **Persistence:** edits save automatically per note and document hash (`fx-notes:v1:<docHash>`), so saved `<note>` contents (and interactive `[ ]` task checkboxes) persist even when the exported HTML file is copied, renamed, or moved. Set `id: "..."` in the document front matter to pin a custom document storage scope.
 - **Controls & defaults:** optional body text inside `<note>...</note>` provides the initial default text; action buttons let readers copy the note or reset/clear saved edits.
 - **HTML only:** because the package sets `typ = false`, `<note>` renders only in HTML output and is omitted in PDF.
+
+### `<accordion>` + `<accitem>`: collapsible panels (HTML only) {#accordion-section}
+
+Smooth animated collapsible panels for HTML output (`typ = false`, `interactive = true`):
+
+````markdown
+<accordion single="true" variant="separated" color="blue">
+<accitem title="Overview" open="true" icon="sparkles" badge="New">
+
+Content here, with full Markdown, math, or code.
+
+</accitem>
+<accitem title="Details">
+
+Second collapsible panel.
+
+</accitem>
+</accordion>
+````
+
+| Attribute | On | Values | Default |
+|-----------|----|--------|---------|
+| `single` | accordion | `bool`: allow only one open panel at a time | `false` |
+| `variant` | accordion | `bordered`, `separated`, or `minimal` | `bordered` |
+| `color` | accordion | A <a href="#color-presets">color preset</a> or hex | `accent` |
+| `dir` | accordion | `auto`, `rtl`, or `ltr` | `auto` |
+| `title` | accitem | `string` (required): header title | — |
+| `open` | accitem | `bool`: start expanded | `false` |
+| `icon` | accitem | `string`: optional Font Awesome icon name | none |
+| `badge` | accitem | `string`: optional trailing short badge text | none |
+
+- **Inside panels:** leave blank lines after `<accitem ...>` and before `</accitem>` so Markdown, math, and fenced code blocks inside are parsed.
+- **HTML only:** because `typ = false`, `<accordion>` renders only in HTML output and is omitted in PDF.
+
+### `<reveal>`: collapsible hint or solution (HTML only) {#reveal-section}
+
+Smooth toggleable spoiler, hint, or solution drawer (`typ = false`, `interactive = true`):
+
+```markdown
+<reveal title="Detailed Proof" show-label="Show Solution" hide-label="Hide Solution" color="teal">
+
+Here is the full proof.
+
+</reveal>
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `title` | `string`: optional label shown inside the revealed box header | none |
+| `show-label` | `string`: toggle button label when closed | localized default |
+| `hide-label` | `string`: toggle button label when open | localized default |
+| `icon` | `string`: optional Font Awesome icon name | none |
+| `open` | `bool`: start revealed | `false` |
+| `color` | A <a href="#color-presets">color preset</a> or hex | `amber` |
+| `dir` | `auto`, `rtl`, or `ltr` | `auto` |
+
+- Leave blank lines inside `<reveal> ... </reveal>` for Markdown inside the drawer. Omitted in PDF (`typ = false`).
+
+### `<flashcard>`: two-sided study flashcard (HTML only) {#flashcard-section}
+
+Interactive two-sided study flashcard (`typ = false`, `interactive = true`) with a front prompt and a back side supporting full Markdown and math:
+
+```markdown
+<flashcard front="What is Typst?" tag="Engine" hint="Think compilation speed" color="purple">
+
+A modern programmable typesetting system.
+
+</flashcard>
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `front` | `string` (required): question or prompt on the front face | — |
+| `tag` | `string`: optional category chip (e.g. Concept / Vocabulary) | none |
+| `hint` | `string`: optional subtitle shown under the front prompt | none |
+| `color` | A <a href="#color-presets">color preset</a> or hex | `purple` |
+| `dir` | `auto`, `rtl`, or `ltr` | `auto` |
+
+- Leave blank lines inside `<flashcard> ... </flashcard>` for the back-side Markdown content. Omitted in PDF (`typ = false`).
+
+### `<quiz>` + `<question>` + `<qopt>` + `<explanation>`: interactive quiz (HTML only) {#quiz-section}
+
+Interactive multiple-choice self-check quiz (`typ = false`, `interactive = true`) with rich Markdown `<question>`, `<qopt>`, and `<explanation>` child tags, option markers, points badge, and `localStorage` persistence:
+
+```markdown
+<quiz points="2" persist="quiz-1">
+<question>
+
+Which file marks an HTML-only package?
+
+</question>
+<qopt>`schema.json`</qopt>
+<qopt correct="true">`manifest.toml` with `typ = false`</qopt>
+<explanation>
+
+Setting `typ = false` in `manifest.toml` omits the tag cleanly in PDF.
+
+</explanation>
+</quiz>
+```
+
+| Attribute | On | Values | Default |
+|-----------|----|--------|---------|
+| `markers` | quiz | `letters` (ا-د / A-D) or `numbers` | `letters` |
+| `points` | quiz | `number`: optional point value badge | none |
+| `persist` | quiz | `string`: storage key (`localStorage`) to remember chosen answer | none |
+| `color` | quiz | A <a href="#color-presets">color preset</a> or hex | `indigo` |
+| `dir` | quiz | `auto`, `rtl`, or `ltr` | `auto` |
+| `question` | quiz | `string`: optional plain-text fallback when `<question>` child tag is omitted | none |
+| `explanation` | quiz | `string`: optional plain-text fallback when `<explanation>` child tag is omitted | none |
+| `correct` | qopt | `bool`: mark this option as correct | `false` |
+
+- Leave blank lines inside `<question>` and `<explanation>` for Markdown, math, or code blocks. Omitted in PDF (`typ = false`).
+
+### `<copybox>`: copyable command bar (HTML only) {#copybox-section}
+
+Command, token, or URL bar with one-click copy confirmation (`typ = false`, `interactive = true`):
+
+```markdown
+<copybox label="Install" prompt="$" icon="terminal" text="pnpm install formatex" color="sky" />
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `text` | `string` (required): exact text copied to clipboard | — |
+| `label` | `string`: optional tag label | none |
+| `prompt` | `string`: optional terminal prompt prefix (e.g. `$` or `>`) | none |
+| `icon` | `string`: optional Font Awesome icon beside label | none |
+| `color` | A <a href="#color-presets">color preset</a> or hex | `sky` |
+| `dir` | `auto`, `rtl`, or `ltr` (direction of surrounding label/button) | `auto` |
+
+- Self-closing void tag (`<copybox ... />`). Omitted in PDF (`typ = false`).
+
+### `<stickynote>`: local hashed sticky note (HTML only) {#stickynote-section}
+
+Local persistent sticky note saved per document hash and note ID in `localStorage` using Formatex's storage helpers (`readNoteState`, `writeNoteState`, `subscribeNoteState`; `typ = false`, `interactive = true`):
+
+```markdown
+<stickynote id="local-scratch" title="Local Scratchpad" color="teal" rows="4" />
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `id` | `string`: stable unique identifier preserving saved text across edits | auto-generated |
+| `title` | `string`: header title for the sticky note card | localized default |
+| `placeholder` | `string`: placeholder text shown when empty | localized default |
+| `color` | A <a href="#color-presets">color preset</a> or hex | `teal` |
+| `rows` | `int`: minimum visible rows | `3` |
+| `dir` | `auto`, `rtl`, or `ltr` | `auto` |
+
+- Omitted in PDF (`typ = false`).
+
+### `<btn>`: interactive button (HTML only) {#btn-section}
+
+Inline interactive button supporting variants, icons, reactive `onclick` expressions, and event emissions (`typ = false`, `interactive = true`):
+
+```markdown
+<btn label="Save" variant="solid" icon="floppy-disk" emit="notify" payload="Saved!" />
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `label` | `string`: button label text (falls back to inner text `<btn>...</btn>`) | none |
+| `icon` | `string`: optional Font Awesome icon name | none |
+| `color` | A <a href="#color-presets">color preset</a> or hex | `accent` |
+| `variant` | `solid`, `soft`, `outline`, or `ghost` | `soft` |
+| `size` | `sm`, `md`, or `lg` | `md` |
+| `disabled` | `bool`: disable interaction | `false` |
+| `emit` | `string`: event name to emit on click | none |
+| `payload` | `string`: payload sent when emitting `emit` | none |
+
+- Pairs with `<toast>` via `emit`/`payload` or with document state via `onclick="{% () => ... %}"`. Omitted in PDF (`typ = false`).
+
+### `<toggle>`: interactive switch or checkbox (HTML only) {#toggle-section}
+
+Interactive switch or tick checkbox synchronized via two-way `bind`, controlled `value`, or `emit` (`typ = false`, `interactive = true`):
+
+```markdown
+<toggle variant="switch" bind="agreed" label="Enable details" description="Show extra diagnostics" />
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `variant` | `switch` (pill) or `checkbox` (tick) | `switch` |
+| `bind` | `string`: document boolean state variable name | none |
+| `value` | `bool`: controlled boolean value | none |
+| `default` | `bool`: initial boolean fallback | `false` |
+| `label` | `string`: main toggle label | none |
+| `description` | `string`: optional helper subtitle | none |
+| `color` | A <a href="#color-presets">color preset</a> or hex | `accent` |
+| `disabled` | `bool`: disable toggle interaction | `false` |
+| `emit` | `string`: event name emitted with new boolean value | none |
+
+- Omitted in PDF (`typ = false`).
+
+### `<segmented>`: segmented single-choice control (HTML only) {#segmented-section}
+
+Segmented control bar for single-choice switching bound directly to document state or events (`typ = false`, `interactive = true`):
+
+```markdown
+<segmented bind="view" options="Table, Chart, Card" label="Display mode" />
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `options` | `string` (required): comma-separated option labels | — |
+| `bind` | `string`: document state variable name | none |
+| `value` | `string`: controlled active option | none |
+| `default` | `string`: initial option when uncontrolled | none |
+| `label` | `string`: optional label beside/above the control | none |
+| `color` | A <a href="#color-presets">color preset</a> or hex | `accent` |
+| `full` | `bool`: stretch across the full line width | `false` |
+| `size` | `sm` or `md` | `md` |
+| `emit` | `string`: event name emitted with selected option | none |
+
+- Omitted in PDF (`typ = false`).
+
+### `<slider>`: interactive range slider (HTML only) {#slider-section}
+
+Interactive range slider with live value pill, two-way `bind`, and event emission (`typ = false`, `interactive = true`):
+
+```markdown
+<slider bind="volume" label="Volume" min="0" max="100" step="5" unit="%" />
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `bind` | `string`: document state variable name | none |
+| `value` | `number`: controlled numeric value | none |
+| `default` | `number`: initial fallback numeric value | none |
+| `min` | `number`: minimum value | `0` |
+| `max` | `number`: maximum value | `100` |
+| `step` | `number`: step increment | `1` |
+| `label` | `string`: descriptive label above the slider | none |
+| `unit` | `string`: unit displayed beside the live value | none |
+| `icon` | `string`: optional Font Awesome icon name | none |
+| `color` | A <a href="#color-presets">color preset</a> or hex | `accent` |
+| `show-value` | `bool`: show live value pill | `true` |
+| `emit` | `string`: event name emitted with value on change | none |
+
+- Omitted in PDF (`typ = false`).
+
+### `<inputbox>`: single-line validated input (HTML only) {#inputbox-section}
+
+Compact single-line interactive input box with two-way `bind`, type/range/length/regex filtering, prefix/suffix, and live validation (`typ = false`, `interactive = true`):
+
+```markdown
+<inputbox bind="username" label="Username" type="alnum" allow="[a-zA-Z0-9_]" min-length="3" max-length="16" prefix="@" placeholder="ali_dev" color="blue" />
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `bind`, `value`, `default` | `string`: state key, controlled value, or initial fallback | `""` |
+| `label`, `placeholder`, `description` | `string`: label above, empty hint, helper caption below | none |
+| `type` | `text`, `int`, `number`, `email`, `url`, `tel`, `alpha`, `alnum`, `persian`, `latin`, `password` | `text` |
+| `filter` | `bool`: strip disallowed characters automatically while typing | `true` |
+| `allow`, `pattern` (`regex`), `flags` | `string`: char-level regex filter, full-value validation regex, regex flags | `flags`: `"u"` |
+| `min`, `max` | `number`: numeric bounds for `int` / `number` | none |
+| `min-length`, `max-length` | `int`: character count limits | none |
+| `required`, `trim`, `error` | `bool`, `bool`, `string`: non-empty requirement, blur trim, custom error | `false`, `false`, none |
+| `icon`, `prefix`, `suffix` | `string`: leading Font Awesome icon, leading chip, trailing chip/unit | none |
+| `size`, `clearable`, `color` | `sm`\|`md`\|`lg`, `bool`, <a href="#color-presets">color preset</a> or hex | `md`, `true`, `accent` |
+| `disabled`, `readonly` | `bool`: disable editing / read-only | `false` |
+| `emit`, `dir` | `string` event name, `auto`\|`rtl`\|`ltr` | none, `auto` |
+
+- Omitted in PDF (`typ = false`).
+
+### `<textbox>`: multi-line validated text box (HTML only) {#textbox-section}
+
+Large multi-line interactive text box with two-way `bind`, type/length/regex filtering, auto-grow height, live character counter, and validation (`typ = false`, `interactive = true`):
+
+```markdown
+<textbox bind="summary" label="Executive Summary" rows="5" min-length="20" max-length="500" placeholder="Write a concise summary..." color="teal" />
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `bind`, `value`, `default` | `string`: state key, controlled value, or initial fallback | `""` |
+| `label`, `placeholder`, `description` | `string`: label above, empty hint, helper caption below | none |
+| `type` | `text`, `alpha`, `alnum`, `persian`, `latin`, `int`, `number` | `text` |
+| `filter` | `bool`: strip disallowed characters while typing | `true` |
+| `allow`, `pattern` (`regex`), `flags` | `string`: char-level regex filter, full-value validation regex, regex flags | `flags`: `"u"` |
+| `min-length`, `max-length` | `int`: character count limits | none |
+| `required`, `trim`, `error` | `bool`, `bool`, `string`: non-empty requirement, blur trim, custom error | `false`, `false`, none |
+| `rows`, `auto-grow`, `show-count` | `int`, `bool`, `bool`: minimum lines, auto-grow height, live character counter | `4`, `true`, `true` |
+| `color`, `disabled`, `readonly` | <a href="#color-presets">color preset</a> or hex, `bool`, `bool` | `accent`, `false`, `false` |
+| `emit`, `dir` | `string` event name, `auto`\|`rtl`\|`ltr` | none, `auto` |
+
+- Omitted in PDF (`typ = false`).
+
+### `<toast>`: floating event notification (HTML only) {#toast-section}
+
+Floating notification toast stack listening to event bus messages triggered by `emitEvent` or `<btn emit="notify" ... />` (`typ = false`, `interactive = true`):
+
+```markdown
+<toast listen="notify" position="top" duration="3500" />
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `listen` | `string`: event name to listen for | `notify` |
+| `position` | `top` or `bottom` | `top` |
+| `color` | A <a href="#color-presets">color preset</a> or hex | `teal` |
+| `icon` | `string`: default Font Awesome icon name | `bell` |
+| `duration` | `int`: auto-dismiss delay in milliseconds (`0` keeps open) | `3500` |
+| `max` | `int`: maximum visible simultaneous notifications | `3` |
+
+- Accepts a plain string payload or an object (`{ title, message, color, icon }`). Omitted in PDF (`typ = false`).
+
+### `<react>`: inline React (TSX) component (HTML only) {#react-section}
+
+Raw-body interactive React (`TSX`) component for HTML output (`typ = false`, `interactive = true`): write TypeScript + JSX directly inside `<react>...</react>` or load an external `.tsx` file via `src`.
+
+```markdown
+<react start="0">
+import { useState } from "react"
+
+export default function Counter({ start = 0 }) {
+  const [n, setN] = useState(Number(start))
+  return (
+    <button onClick={() => setN(n + 1)} className="px-3 py-1.5 rounded-lg border">
+      Clicks: {n}
+    </button>
+  )
+}
+</react>
+
+<react src="widgets/MyWidget.tsx" label="{% title %}" />
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `src` | `path`: load the TSX component from a project file (e.g. `src="widgets/MyWidget.tsx"`) instead of an inline body | none |
+| `inline` | `bool`: render inline (`<span>`) instead of block (`<div>`) | `false` |
+| *(custom)* | Any other attributes (including reactive `{% ... %}` attributes) are passed directly as React `props` | — |
+
+- **Supported body forms:** a full component (`export default function MyComp(props) { ... }`), a shorthand function body ending with `return (...)`, or a pure JSX expression.
+- **Props:** custom attributes on `<react>` (including reactive `{% ... %}` values) are forwarded as standard React `props`, alongside `node` and `context`.
+- **Imports:** supports importing from `"react"` (`useState`, `useEffect`, `useRef`, `useMemo`, `useCallback`, ...) and `"formatex"` (`useDocState`, `emitEvent`, `subscribeEvent`, `Icon`, ...).
+- Omitted in PDF (`typ = false`).
 
 ### Theorem blocks
 

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react"
 import type { DocumentIR, Node, Settings } from "@formatex/core"
 
+import type { ReactiveBlockSpec, ReactivePropSpec } from "./reactiveStore"
+
 export interface RenderContext {
   document: DocumentIR
   props(node: Node): Settings
@@ -14,7 +16,7 @@ export interface RenderContext {
   targets: Map<string, Node>
   language: "fa" | "en"
   renderIsland?: (spec: {
-    kind: "builtin" | "component"
+    kind: "builtin" | "component" | "reactive"
     name: string
     node: Node
     component: (props: { node: Node; context: RenderContext }) => ReactNode
@@ -22,6 +24,8 @@ export interface RenderContext {
     inline?: boolean
     slots?: Record<string, string>
     context?: RenderContext
+    rtProps?: Record<string, ReactivePropSpec>
+    rtSpec?: ReactiveBlockSpec
   }) => ReactNode
 }
 export function cssLength(value: unknown): string | undefined {

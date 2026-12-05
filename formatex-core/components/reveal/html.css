@@ -1,0 +1,74 @@
+.lc-reveal {
+  --lc-rv: var(--fx-paint, var(--accent));
+  --lc-radius: var(--fx-radius-box, 0px);
+  margin-block: calc(0.85em * var(--fx-space, 1));
+}
+.lc-reveal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.45em 0.9em;
+  border-radius: var(--fx-radius-badge, 0px);
+  border: 1px solid color-mix(in srgb, var(--lc-rv) 38%, var(--code-stroke, var(--rule)));
+  background: color-mix(in srgb, var(--lc-rv) 10%, var(--bg));
+  color: var(--fx-icon, var(--lc-rv));
+  font: inherit;
+  font-size: 0.92em;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease, transform .12s ease;
+}
+.lc-reveal.lc-feel-friendly .lc-reveal-btn {
+  border-radius: 999px;
+}
+.lc-reveal-btn:hover {
+  background: color-mix(in srgb, var(--lc-rv) 16%, var(--bg));
+  border-color: var(--lc-rv);
+}
+.lc-reveal-btn:active {
+  transform: scale(0.985);
+}
+.lc-reveal-btn:focus-visible {
+  outline: 2px solid var(--lc-rv);
+  outline-offset: 2px;
+}
+.lc-reveal-arrow {
+  font-size: 0.78em;
+  opacity: 0.78;
+  transition: transform .22s cubic-bezier(.22, 1, .36, 1);
+}
+.lc-reveal.is-open .lc-reveal-arrow {
+  transform: rotate(180deg);
+}
+.lc-reveal-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows .24s cubic-bezier(.22, 1, .36, 1), opacity .18s ease;
+}
+.lc-reveal.is-open > .lc-reveal-collapse {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.lc-reveal-collapse-inner {
+  overflow: hidden;
+}
+.lc-reveal-card {
+  margin-top: 0.6em;
+  border: 1px solid color-mix(in srgb, var(--lc-rv) 32%, var(--code-stroke, var(--rule)));
+  border-inline-start: 3px solid var(--lc-rv);
+  border-radius: var(--lc-radius);
+  background: color-mix(in srgb, var(--lc-rv) 5%, var(--bg));
+  padding: 0.85em 1.05em;
+}
+.lc-reveal-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  font-weight: 700;
+  font-size: 0.92em;
+  color: var(--fx-icon, var(--lc-rv));
+  margin-bottom: 0.45em;
+}
+.lc-reveal-body > .fx-slot > :first-child { margin-top: 0; }
+.lc-reveal-body > .fx-slot > :last-child { margin-bottom: 0; }

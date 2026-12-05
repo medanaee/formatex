@@ -1,0 +1,12 @@
+{
+  "en": {
+    "about": "Local sticky note component using Formatex's per-document hashed storage helpers (`readNoteState`, `writeNoteState`, `subscribeNoteState`)."
+  },
+  "fa": {
+    "about": "نسخهٔ لوکال دفترچه یادداشت تعاملی که مستقیماً از توابع ذخیره‌سازی یکتای Formatex (`readNoteState`, `writeNoteState`, `subscribeNoteState`) استفاده می‌کند."
+  },
+  "example": {
+    "en": "<stickynote id=\"local-scratch\" title=\"Local Scratchpad\" color=\"teal\" />",
+    "fa": "<stickynote id=\"local-scratch\" title=\"یادداشت لوکال\" color=\"teal\" />"
+  }
+}

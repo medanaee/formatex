@@ -46,12 +46,30 @@ export default function Component({ node, context }) {
     }
   }, [noteId, initialBody])
 
-  useLayoutEffect(() => {
+  const syncHeight = () => {
     const el = areaRef.current
     if (!el) return
     el.style.height = "auto"
-    el.style.height = `${el.scrollHeight}px`
-  }, [value])
+    if (el.scrollHeight > 0) {
+      el.style.height = `${el.scrollHeight}px`
+    } else {
+      el.style.removeProperty("height")
+    }
+  }
+
+  useLayoutEffect(() => {
+    syncHeight()
+  }, [value, minRows])
+
+  useEffect(() => {
+    const el = areaRef.current
+    if (!el || typeof ResizeObserver === "undefined") return
+    const ro = new ResizeObserver(entries => {
+      if (entries[0]?.contentRect.width > 0) syncHeight()
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [minRows])
 
   const persist = (next: string) => {
     setValue(next)
@@ -121,6 +139,7 @@ export default function Component({ node, context }) {
         rows={minRows}
         dir="auto"
         className="fx-note-input"
+        style={{ minHeight: `calc(${minRows} * 1.6em + 1.5em)` }}
         value={value}
         placeholder={placeholder}
         onChange={e => persist(e.target.value)}

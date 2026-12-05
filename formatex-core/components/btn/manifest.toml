@@ -1,0 +1,8 @@
+name = "btn"
+version = "1.0.0"
+typ = false
+html = "html.tsx"
+css = "html.css"
+schema = "schema.json"
+docs = "docs.json"
+interactive = true

@@ -55,3 +55,5 @@
 }
 #let local-components = local-packages.pairs().map(((name, package)) => (name, (tags: package.schemas.keys(), file: package.folder + "/manifest.toml"))).to-dict()
 #let local-docs = local-packages.pairs().map(((name, package)) => (name, package.docs)).to-dict()
+#let local-html-only-tags = local-packages.values().filter(p => p.typ == none or toml(rooted-path(p.folder + "/manifest.toml")).at("interactive", default: false)).map(p => p.schemas.keys()).flatten()
+#let local-interactive-tags = local-packages.values().filter(p => toml(rooted-path(p.folder + "/manifest.toml")).at("interactive", default: false)).map(p => p.schemas.keys()).flatten()

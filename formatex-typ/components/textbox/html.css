@@ -1,0 +1,76 @@
+.fx-textbox {
+  --fx-tb-accent: var(--fx-paint, var(--accent));
+  --fx-tb-border: var(--code-stroke, var(--rule));
+  --fx-tb-radius: var(--fx-radius-box, 6px);
+  margin-block: calc(0.85em * var(--fx-space, 1));
+  display: flex;
+  flex-direction: column;
+  gap: 0.36em;
+}
+.fx-textbox-feel-formal { --fx-tb-radius: 0px; }
+.fx-textbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  font-size: 0.9em;
+  font-weight: 600;
+  color: var(--fg);
+}
+.fx-textbox-req {
+  color: #dc2626;
+  font-weight: 700;
+}
+.fx-textbox-shell {
+  border: 1px solid var(--fx-tb-border);
+  border-radius: var(--fx-tb-radius);
+  background: var(--bg);
+  transition: border-color .16s ease, box-shadow .16s ease;
+  overflow: hidden;
+}
+.fx-textbox-shell:focus-within {
+  border-color: var(--fx-tb-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--fx-tb-accent) 16%, transparent);
+}
+.fx-textbox.is-invalid .fx-textbox-shell {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 2px color-mix(in srgb, #dc2626 15%, transparent);
+}
+.fx-textbox.is-disabled .fx-textbox-shell {
+  opacity: 0.58;
+  background: var(--code-bg);
+}
+.fx-textbox-control {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.7em 0.88em;
+  border: 0;
+  outline: 0;
+  resize: vertical;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.94em;
+  line-height: 1.6;
+}
+.fx-textbox-control::placeholder { color: var(--muted); opacity: 0.75; }
+.fx-textbox-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6em;
+  font-size: 0.78em;
+}
+.fx-textbox-desc { color: var(--muted); }
+.fx-textbox-err {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  color: #dc2626;
+  font-weight: 600;
+}
+.fx-textbox-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: auto;
+}

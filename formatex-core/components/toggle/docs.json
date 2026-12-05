@@ -1,0 +1,5 @@
+{
+  "en": { "about": "Switch and tick checkbox component synchronized via `bind`, controlled props, or events." },
+  "fa": { "about": "کامپوننت سوییچ و تیک چک‌باکس با همگام‌سازی دوطرفه با استیت سند." },
+  "example": { "en": "<toggle variant=\"switch\" bind=\"agreed\" label=\"Enable details\" />", "fa": "<toggle variant=\"checkbox\" bind=\"agreed\" label=\"تأیید قوانین\" />" }
+}

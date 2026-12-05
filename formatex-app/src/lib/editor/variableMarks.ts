@@ -24,9 +24,13 @@ function build(view: EditorView): DecorationSet {
     const end = expr.to ?? text.length
     if (!seen(expr.from, end)) continue
     const mark = expr.inTag ? (expr.plain ? attributePrintMark : attributeCodeMark) : expr.plain ? printMark : codeMark
-    marks.push({ from: expr.from, to: expr.from + 2, mark })
-    if (expr.to !== null) marks.push({ from: expr.to - 2, to: expr.to, mark })
-    for (const [from, to] of expr.code) if (to > from) marks.push({ from, to, mark })
+    if (expr.markdown.length === 0) {
+      marks.push({ from: expr.from, to: end, mark })
+    } else {
+      marks.push({ from: expr.from, to: expr.from + 2, mark })
+      if (expr.to !== null) marks.push({ from: expr.to - 2, to: expr.to, mark })
+      for (const [from, to] of expr.code) if (to > from) marks.push({ from, to, mark })
+    }
     for (const [from, to] of expr.page) marks.push({ from, to, mark: pageMark })
   }
   // Marks may overlap (a name of the page inside code) but have to be added in the order they start

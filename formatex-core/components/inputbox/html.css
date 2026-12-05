@@ -1,0 +1,113 @@
+.fx-field {
+  --fx-field-accent: var(--fx-paint, var(--accent));
+  --fx-field-border: var(--code-stroke, var(--rule));
+  --fx-field-radius: var(--fx-radius-badge, 4px);
+  margin-block: calc(0.75em * var(--fx-space, 1));
+  display: flex;
+  flex-direction: column;
+  gap: 0.34em;
+}
+.fx-field-feel-formal { --fx-field-radius: 0px; }
+.fx-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  font-size: 0.88em;
+  font-weight: 600;
+  color: var(--fg);
+}
+.fx-field-req {
+  color: #dc2626;
+  font-weight: 700;
+}
+.fx-inputbox-shell {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--fx-field-border);
+  border-radius: var(--fx-field-radius);
+  background: var(--bg);
+  transition: border-color .16s ease, box-shadow .16s ease;
+  overflow: hidden;
+}
+.fx-inputbox-shell:focus-within {
+  border-color: var(--fx-field-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--fx-field-accent) 16%, transparent);
+}
+.fx-field.is-invalid .fx-inputbox-shell {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 2px color-mix(in srgb, #dc2626 15%, transparent);
+}
+.fx-field.is-disabled .fx-inputbox-shell {
+  opacity: 0.58;
+  background: var(--code-bg);
+}
+.fx-inputbox-control {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  line-height: 1.4;
+}
+.fx-field-sm .fx-inputbox-control { font-size: 0.84em; padding: 0.36em 0.65em; }
+.fx-field-md .fx-inputbox-control { font-size: 0.92em; padding: 0.48em 0.78em; }
+.fx-field-lg .fx-inputbox-control { font-size: 1em; padding: 0.6em 0.9em; }
+.fx-inputbox-control::placeholder { color: var(--muted); opacity: 0.75; }
+.fx-field-adorn {
+  display: inline-flex;
+  align-items: center;
+  padding-inline-start: 0.7em;
+  color: var(--fx-icon, var(--muted));
+  font-size: 0.88em;
+}
+.fx-field-chip {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  padding: 0 0.65em;
+  font-size: 0.8em;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--code-bg);
+}
+.fx-field-chip.is-prefix { border-inline-end: 1px solid var(--fx-field-border); }
+.fx-field-chip.is-suffix { border-inline-start: 1px solid var(--fx-field-border); }
+.fx-field-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9em;
+  height: 1.9em;
+  margin-inline-end: 0.25em;
+  border: 0;
+  border-radius: var(--fx-field-radius);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.fx-field-action:hover:not(:disabled) {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+}
+.fx-field-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6em;
+  font-size: 0.78em;
+}
+.fx-field-desc { color: var(--muted); }
+.fx-field-err {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  color: #dc2626;
+  font-weight: 600;
+}
+.fx-field-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: auto;
+}

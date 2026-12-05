@@ -63,4 +63,18 @@ describe("math syntax colors", () => {
   it("does not color a percent in prose", () => {
     expect(mathMarks("50% of it")).toEqual([])
   })
+
+  it("ignores {% ... %} reactive expressions and unit=\"%\" while keeping real math inside #[ ]", () => {
+    const text = [
+      '<stat value="{% pct + \'%\' %}" label="A" />',
+      '<slider unit="%" bind="tax" />',
+      '{% if (show) #[',
+      '  Formula $x^2$ stays math.',
+      '] %}',
+    ].join("\n")
+    const regions = mathRegions(text)
+    expect(regions).toHaveLength(1)
+    expect(regions[0].kind).toBe("latex")
+    expect(text.slice(regions[0].innerFrom, regions[0].innerTo)).toBe("x^2")
+  })
 })

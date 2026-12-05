@@ -19,6 +19,19 @@ pub fn dotted(values: &Map<String, Value>) -> Map<String, Value> {
     out
 }
 
+fn is_reactive_prop(name: &str) -> bool {
+    matches!(name, "bind" | "emit" | "listen")
+        || (name.starts_with("on")
+            && name.len() > 2
+            && (name.as_bytes()[2] == b'-'
+                || name.as_bytes()[2].is_ascii_uppercase()
+                || matches!(name, "onclick" | "onchange" | "oninput" | "onsubmit")))
+}
+
+fn is_reactive_value(value: &Value) -> bool {
+    value.as_str().is_some_and(|s| (s.contains("{%") && s.contains("%}")) || s.starts_with("__fx_hole:"))
+}
+
 /// Each layer applies common values then its backend override, before the next layer.
 pub fn resolve(backend: &str, specs: &Map<String, Value>, layers: &[Map<String, Value>]) -> Result<Map<String, Value>, (String, String)> {
     let mut out = Map::new();
@@ -31,6 +44,9 @@ pub fn resolve(backend: &str, specs: &Map<String, Value>, layers: &[Map<String, 
         for (name, value) in &expanded {
             if name == "html" || name == "typ" || name.starts_with('_') { continue; }
             let Some(spec) = specs.get(name) else {
+                if is_reactive_prop(name) {
+                    out.insert(name.clone(), value.clone()); continue;
+                }
                 if value == &Value::Bool(true) {
                     if let Some((property, _)) = specs.iter().find(|(_, spec)| spec.get("bare").and_then(Value::as_bool) == Some(true) && spec.get("values").and_then(Value::as_array).is_some_and(|values| values.iter().any(|value| value.as_str() == Some(name)))) {
                         out.insert(property.clone(), name.clone().into()); continue;
@@ -43,7 +59,10 @@ pub fn resolve(backend: &str, specs: &Map<String, Value>, layers: &[Map<String, 
         }
         if let Some(Value::Object(overrides)) = expanded.get(backend) {
             for (name, value) in overrides {
-                let Some(spec) = specs.get(name) else { return Err((format!("{backend}.{name}"), format!("Unknown property {backend}.{name}"))); };
+                let Some(spec) = specs.get(name) else {
+                    if is_reactive_prop(name) { out.insert(name.clone(), value.clone()); continue; }
+                    return Err((format!("{backend}.{name}"), format!("Unknown property {backend}.{name}")));
+                };
                 if spec.get("domain").and_then(Value::as_str).is_some_and(|domain| domain != "shared" && domain != backend) { return Err((format!("{backend}.{name}"), format!("{name} is not supported by {backend}"))); }
                 out.insert(name.clone(), value.clone());
             }
@@ -55,6 +74,7 @@ pub fn resolve(backend: &str, specs: &Map<String, Value>, layers: &[Map<String, 
             if spec.get("required").and_then(Value::as_bool) == Some(true) { return Err((name.clone(), format!("Missing required property {name}"))); }
             continue;
         };
+        if is_reactive_value(value) { continue; }
         let raw = value.as_str().map(str::to_owned);
         match spec.get("type").and_then(Value::as_str).unwrap_or("string") {
             "bool" => if !value.is_boolean() {

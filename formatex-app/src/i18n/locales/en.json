@@ -299,7 +299,10 @@
   "tags": {
     "title": "Tags",
     "search": "Search tags",
-    "empty": "No tags"
+    "empty": "No tags",
+    "all": "All",
+    "interactive": "Interactive",
+    "interactiveHint": "Interactive (HTML)"
   },
   "options": {
     "condition": "Condition",

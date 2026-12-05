@@ -1,0 +1,45 @@
+{
+  "inputbox": {
+    "kind": "block",
+    "description": {
+      "en": "Compact single-line interactive input field with state binding, type/value/regex filtering and live validation (HTML only)",
+      "fa": "فیلد ورودی تک‌خطی جمع‌وجور با اتصال به `state`، فیلتر روی نوع داده، محدودهٔ مقدار/طول و ریجکس (فقط HTML)"
+    },
+    "attrs": {
+      "bind": { "type": "string", "doc": { "en": "Document state key for two-way binding.", "fa": "نام کلید `state` برای اتصال دوطرفه." } },
+      "value": { "type": "string", "doc": { "en": "Controlled input value.", "fa": "مقدار کنترل‌شدهٔ فیلد." } },
+      "default": { "type": "string", "default": "", "doc": { "en": "Initial fallback text.", "fa": "مقدار اولیه پیش‌فرض." } },
+      "label": { "type": "string", "doc": { "en": "Label shown above the input.", "fa": "برچسب بالای فیلد." } },
+      "placeholder": { "type": "string", "doc": { "en": "Hint text inside empty input.", "fa": "متن راهنمای داخل فیلد." } },
+      "description": { "type": "string", "doc": { "en": "Helper caption below the input.", "fa": "توضیح کوتاه زیر فیلد." } },
+      "type": {
+        "type": "enum",
+        "values": ["text", "int", "number", "email", "url", "tel", "alpha", "alnum", "persian", "latin", "password"],
+        "default": "text",
+        "doc": { "en": "Data type preset for filtering and validation.", "fa": "نوع داده برای فیلتر تایپ و اعتبارسنجی." }
+      },
+      "filter": { "type": "bool", "default": "true", "doc": { "en": "Strip disallowed characters automatically while typing (default `true`).", "fa": "حذف خودکار کاراکترهای غیرمجاز هنگام تایپ (پیش‌فرض `true`)." } },
+      "allow": { "type": "string", "doc": { "en": "Character-level regex filter kept while typing (e.g. `[0-9a-fA-F]`).", "fa": "ریجکس فیلتر کاراکتری هنگام تایپ (مثلاً `[0-9a-fA-F]`)." } },
+      "pattern": { "type": "string", "doc": { "en": "Full-value validation regex pattern (e.g. `^[A-Z]{2}-\\d{4}$`).", "fa": "الگوی ریجکس برای اعتبارسنجی کل مقدار." } },
+      "regex": { "type": "string", "doc": { "en": "Alias for `pattern`.", "fa": "نام جایگزین برای `pattern`." } },
+      "flags": { "type": "string", "default": "u", "doc": { "en": "Regex flags used for `allow` and `pattern`.", "fa": "پرچم‌های ریجکس برای `allow` و `pattern`." } },
+      "min": { "type": "number", "doc": { "en": "Minimum allowed numeric value (for `int` / `number`).", "fa": "حداقل مقدار عددی مجاز (برای `int` و `number`)." } },
+      "max": { "type": "number", "doc": { "en": "Maximum allowed numeric value (for `int` / `number`).", "fa": "حداکثر مقدار عددی مجاز (برای `int` و `number`)." } },
+      "min-length": { "type": "int", "doc": { "en": "Minimum character count.", "fa": "حداقل تعداد کاراکتر." } },
+      "max-length": { "type": "int", "doc": { "en": "Maximum character count.", "fa": "حداکثر تعداد کاراکتر." } },
+      "required": { "type": "bool", "default": "false", "doc": { "en": "Require a non-empty value.", "fa": "الزامی کردن پر بودن فیلد." } },
+      "trim": { "type": "bool", "default": "false", "doc": { "en": "Trim whitespace on blur.", "fa": "حذف فاصله‌های ابتدا و انتها هنگام خروج." } },
+      "error": { "type": "string", "doc": { "en": "Custom validation error message.", "fa": "پیام خطای دلخواه در صورت نامعتبر بودن." } },
+      "icon": { "type": "string", "doc": { "en": "Optional leading Font Awesome icon name.", "fa": "نام آیکون دلخواه در ابتدای فیلد." } },
+      "prefix": { "type": "string", "doc": { "en": "Optional leading text chip (e.g. `@` or `https://`).", "fa": "پیشوند متنی کنار ورودی." } },
+      "suffix": { "type": "string", "doc": { "en": "Optional trailing unit or chip (e.g. `تومان` or `%`).", "fa": "پسوند یا واحد انتهای ورودی." } },
+      "size": { "type": "enum", "values": ["sm", "md", "lg"], "default": "md", "doc": { "en": "Input height size (`sm`, `md`, `lg`).", "fa": "اندازهٔ ارتفاع فیلد (`sm`، `md`، `lg`)." } },
+      "clearable": { "type": "bool", "default": "true", "doc": { "en": "Show quick clear button when non-empty.", "fa": "نمایش دکمهٔ پاک کردن سریع هنگام وجود متن." } },
+      "color": { "type": "color", "default": "accent", "doc": { "en": "Focus accent color preset or hex.", "fa": "رنگ تأکید کادر فعال." } },
+      "disabled": { "type": "bool", "default": "false", "doc": { "en": "Disable editing.", "fa": "غیرفعال کردن فیلد." } },
+      "readonly": { "type": "bool", "default": "false", "doc": { "en": "Read-only field.", "fa": "حالت فقط‌خواندنی." } },
+      "emit": { "type": "string", "doc": { "en": "Event name emitted when value changes.", "fa": "نام رویدادی که با تغییر مقدار ارسال می‌شود." } },
+      "dir": { "type": "enum", "values": ["auto", "rtl", "ltr"], "default": "auto", "doc": { "en": "Direction (`auto`, `rtl`, `ltr`).", "fa": "جهت متن (`auto`، `rtl`، `ltr`)." } }
+    }
+  }
+}

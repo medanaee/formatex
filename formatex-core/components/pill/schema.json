@@ -1,0 +1,26 @@
+{
+  "pill": {
+    "kind": "inline",
+    "description": {
+      "en": "Compact tinted inline pill label with optional icon",
+      "fa": "برچسب کپسولی درون‌خطی رنگی با آیکون اختیاری"
+    },
+    "attrs": {
+      "color": {
+        "type": "color",
+        "default": "accent",
+        "doc": {
+          "en": "Color preset, `accent`, or hex color.",
+          "fa": "رنگ آماده، `accent` یا کد hex."
+        }
+      },
+      "icon": {
+        "type": "string",
+        "doc": {
+          "en": "Optional Font Awesome icon name.",
+          "fa": "نام اختیاری آیکون Font Awesome."
+        }
+      }
+    }
+  }
+}

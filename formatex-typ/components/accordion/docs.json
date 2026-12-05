@@ -1,0 +1,12 @@
+{
+  "en": {
+    "about": "Smooth animated collapsible accordion (`bordered`, `separated`, `minimal`) with RTL support and `feel`-matched corners."
+  },
+  "fa": {
+    "about": "آکاردئون باز و بسته شونده با انیمیشن نرم در سه سبک `bordered`، `separated` و `minimal`، سازگار با RTL و تم‌ها."
+  },
+  "example": {
+    "en": "<accordion single=\"true\" variant=\"separated\" color=\"blue\">\n<accitem title=\"Overview\" open=\"true\" icon=\"sparkles\">\n\nContent here.\n\n</accitem>\n</accordion>",
+    "fa": "<accordion single=\"true\" variant=\"separated\" color=\"blue\">\n<accitem title=\"معرفی\" open=\"true\" icon=\"sparkles\">\n\nمحتوای بخش اول.\n\n</accitem>\n</accordion>"
+  }
+}

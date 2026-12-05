@@ -991,3 +991,85 @@ it("applies per-column widths from table cols option as colgroup columns", async
   expect(html).toContain('<colgroup><col style="width:20%"/><col style="width:50%"/><col style="width:30%"/></colgroup>')
   expect(html).toContain('<colgroup><col style="width:3cm"/><col style="width:calc((100% - 3cm) * 1 / 3)"/><col style="width:calc((100% - 3cm) * 2 / 3)"/></colgroup>')
 })
+
+it("zeros direct paragraph margins inside flex <div> containers so items-center aligns every child", async () => {
+  const divDir = path.resolve("../formatex-core/components/div")
+  const catalog = componentCatalog({ div: Object.fromEntries(fs.readdirSync(divDir).map(file => [file, fs.readFileSync(path.join(divDir, file), "utf8")])) })
+  const input = document()
+  const at = { file: "main.md", line: 1, column: 1 }
+  input.children = [
+    {
+      type: "component",
+      name: "div",
+      key: "flex-row",
+      at,
+      props: { tailwind: "flex flex-wrap items-center gap-2" },
+      children: [
+        { type: "paragraph", key: "p1", at, children: [{ type: "text", key: "t1", at, value: "one" }] },
+        { type: "paragraph", key: "p2", at, children: [{ type: "text", key: "t2", at, value: "two" }] },
+      ],
+    },
+  ]
+  const html = await renderHtml(input, { html: { ...DEFAULT_HTML_OPTIONS, toolbar: false, outline: false, progress: false }, ...catalog })
+  expect(html).toContain(".fx-div:is(.flex, .inline-flex) > p")
+  expect(html).toContain("margin-block: 0")
+})
+
+it("collects Font Awesome glyphs from inactive reactive slots and child reactive props into fx-icon-glyphs", async () => {
+  const localRoot = "C:/Users/medanaee/Documents/formatex-local-components-test/my-components"
+  const loadPkg = (dir: string) => Object.fromEntries(fs.readdirSync(dir).map(file => [file, fs.readFileSync(path.join(dir, file), "utf8")]))
+  const catalog = componentCatalog({
+    pill: loadPkg(path.join(localRoot, "pill")),
+    accordion: loadPkg(path.join(localRoot, "accordion")),
+  })
+  const input = document()
+  const at = { file: "main.md", line: 1, column: 1 }
+  input.tokens = {
+    ...input.tokens,
+    state: { initial: { count: 2, approved: false }, persist: { count: false, approved: false }, rules: {} },
+  }
+  input.children = [
+    {
+      type: "reactive",
+      key: "cond-pill",
+      at,
+      props: { _block: false },
+      value: JSON.stringify({
+        code: "count > 5 ? __slot(0, []) : __slot(1, [])",
+        block: false,
+        slots: [
+          { markdown: "<pill icon=\"fire\">high</pill>", inline: true, holes: [] },
+          { markdown: "<pill icon=\"check\">ok</pill>", inline: true, holes: [] },
+        ],
+      }),
+      children: [
+        { type: "group", key: "g0", at, children: [{ type: "component", name: "pill", key: "p-fire", at, props: { icon: "fire" }, children: [{ type: "text", key: "t0", at, value: "high" }] }] },
+        { type: "group", key: "g1", at, children: [{ type: "component", name: "pill", key: "p-ok", at, props: { icon: "check" }, children: [{ type: "text", key: "t1", at, value: "ok" }] }] },
+      ],
+    },
+    {
+      type: "component",
+      name: "accordion",
+      key: "acc-icons",
+      at,
+      props: {},
+      children: [
+        {
+          type: "component",
+          name: "accitem",
+          key: "acc-item-1",
+          at,
+          props: { title: "Panel", icon: "{% approved ? 'trophy' : 'sparkles' %}" },
+          children: [{ type: "paragraph", key: "ap", at, children: [{ type: "text", key: "atx", at, value: "body" }] }],
+        },
+      ],
+    },
+  ]
+  const html = await renderHtml(input, { html: { ...DEFAULT_HTML_OPTIONS, toolbar: false, outline: false, progress: false }, ...catalog })
+  const metaMatch = html.match(/<meta name="fx-icon-glyphs" data-fa="([^"]+)"/)
+  expect(metaMatch).toBeTruthy()
+  const glyphs = metaMatch![1]
+  // fire glyph from inactive s:0 slot and trophy glyph from inactive rtChildProps ternary
+  expect(glyphs).toContain("\uF06D")
+  expect(glyphs).toContain("\uF091")
+})

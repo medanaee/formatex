@@ -1,11 +1,14 @@
 mod grammar;
 mod model;
 mod parse;
+mod reactive;
 mod resolve;
+mod rt_eval;
 mod source;
 
 pub use model::*;
 pub use resolve::{resolve, layers, merge_settings};
+pub use rt_eval::{eval_rt_value, EvalRtInput, EvalRtOutput};
 
 /// The exact same parser runs in native tests and inside the Typst WASM plugin.
 pub fn parse_document(mut input: Input) -> Result<Document, Diagnostic> {
@@ -40,4 +43,12 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<u8>, String> {
         Err(diagnostic) => serde_json::json!({ "ok": false, "diagnostics": [diagnostic] }),
     };
     serde_json::to_vec(&result).map_err(|error| error.to_string())
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_minimal_protocol::wasm_func]
+pub fn eval_rt(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let input: EvalRtInput = serde_json::from_slice(bytes).map_err(|error| error.to_string())?;
+    let output = eval_rt_value(input);
+    serde_json::to_vec(&output).map_err(|error| error.to_string())
 }

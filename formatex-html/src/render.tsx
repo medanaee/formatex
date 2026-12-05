@@ -15,6 +15,21 @@ import { prepareMath } from "./math"
 import { MissingAssetsError, type AssetRequest } from "./assets"
 import { FA_ICONS } from "./fa-map"
 import { isInteractiveSource, StaticSlot, type IslandModuleEntry, type IslandPayload, type IslandsBundle } from "./islandCore"
+import {
+  type DocumentStateMeta,
+  type OnEventCacheEntry,
+  type ReactiveBlockSpec,
+  type ReactivePropSpec,
+  type SlotRenderValue,
+  hasReactiveProps,
+  initDocumentStore,
+  isCodeValue,
+  isReactivePropName,
+  isReactiveStringValue,
+  isSlotValue,
+  resetReactiveRuntimeForTests,
+  runCompiledReactive,
+} from "./reactiveStore"
 
 type ComponentFn = (props: { node: Node; context: RenderContext }) => ReactNode
 interface CompiledEntry {
@@ -83,6 +98,53 @@ export function compileComponent(source: string, tagName?: string): ComponentFn 
   return compileEntry(source, tagName).fn
 }
 
+function prepareInlineReactSource(raw: string): string {
+  const trimmed = unfence(raw).trim()
+  if (!trimmed) return `export default function EmptyReact() { return null }`
+  if (/\bexport\s+default\b/.test(trimmed)) return trimmed
+  const hasReturn = /\breturn\b/.test(trimmed)
+  const body = hasReturn ? trimmed : `return (<>\n${trimmed}\n</>)`
+  return [
+    `import React, { useState, useEffect, useRef, useMemo, useCallback, useReducer, useId } from "react"`,
+    `import { useDocState, emitEvent, subscribeEvent, Icon } from "formatex"`,
+    `export default function InlineReact(props: Record<string, any>) {`,
+    body,
+    `}`,
+  ].join("\n")
+}
+
+function compileInlineReactEntry(rawSource: string): { fn: ComponentFn; code: string; key: string } {
+  const normalized = prepareInlineReactSource(rawSource)
+  const cacheKey = `__react__:${normalized}`
+  let cached = compiled.get(cacheKey)
+  if (!cached) {
+    const transformed = transform(normalized, { transforms: ["typescript", "jsx", "imports"], jsxRuntime: "automatic", production: true }).code
+    const wrappedCode = [
+      transformed,
+      `const __fxReactUserComp = exports.default;`,
+      `if (typeof __fxReactUserComp !== "function") throw new Error("<react> must export a default React component function");`,
+      `exports.default = function __FxReactHost({ node, context }) {`,
+      `  const p = context.props(node);`,
+      `  return require("react").createElement(__fxReactUserComp, { ...p, node, context });`,
+      `};`,
+    ].join("\n")
+    const exports: Record<string, unknown> = {}
+    const require = (name: string) => {
+      if (name === "react") return React
+      if (name === "react/jsx-runtime") return JsxRuntime
+      if (name === "formatex") return { renderBuiltin, ...DocumentUI, ...Kit }
+      if (name === "formatex/ui") return DocumentUI
+      throw new Error(`Unsupported component import: ${name}`)
+    }
+    new Function("require", "exports", "module", wrappedCode)(require, exports, { exports })
+    const def = exports.default
+    cached = { entry: def as ComponentFn, code: wrappedCode, key: hashSource(cacheKey) }
+    if (compiled.size >= 64) compiled.delete(compiled.keys().next().value!)
+    compiled.set(cacheKey, cached)
+  }
+  return { fn: cached.entry as ComponentFn, code: cached.code, key: cached.key }
+}
+
 function LocatedComponent({component: Component,node,context}:{component:ReturnType<typeof compileComponent>;node:Node;context:RenderContext}) {
   try { return Component({node,context}) }
   catch (error) { throw new DocumentError(error instanceof Error ? error.message : String(error),node.at) }
@@ -130,7 +192,7 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
     const local = Object.fromEntries(Object.entries(node.props ?? {}).filter(([k]) => !k.startsWith("_") && !(k === "id" && node.props?._generatedId)))
     const layers = componentLayers(document.settings, name, local)
     if (options.operationProps?.[name]) layers.splice(layers.length - 1, 0, options.operationProps[name])
-    const resolved = resolve("html", specs, layers, !!options.schemas?.[name])
+    const resolved = resolve("html", specs, layers, !!options.schemas?.[name] && name !== "react")
     if (node.props?._generatedId) resolved.id = node.props.id
     if (node.props?._dir !== undefined && local.dir === undefined && local["html.dir"] === undefined) resolved.dir = node.props._dir
     return resolved
@@ -276,10 +338,105 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
   const docHash = explicitDocId
     ? `fx-doc-${hashId(explicitDocId)}`
     : `fx-doc-${hashId(`${document.file}|${docTitle}`)}`
+  const rawTokenState = (document.tokens.state && typeof document.tokens.state === "object" && !Array.isArray(document.tokens.state))
+    ? (document.tokens.state as DocumentStateMeta)
+    : undefined
+  const rawTokenVars = (document.tokens.vars && typeof document.tokens.vars === "object" && !Array.isArray(document.tokens.vars))
+    ? (document.tokens.vars as Record<string, unknown>)
+    : {}
+  const initialStateValues = (rawTokenState?.initial ?? {}) as Record<string, unknown>
+  initDocumentStore({ docHash, state: rawTokenState, vars: rawTokenVars, reset: true, deferPersist: true })
+
+  const stripTs = (src: string, at?: { file: string; line: number; column: number }): { code: string; isExpr: boolean } => {
+    try {
+      const js = transform(src, { transforms: ["typescript"], disableESTransforms: true }).code.trim()
+      const noSemi = js.replace(/;+\s*$/, "")
+      let isExpr = false
+      if (noSemi) {
+        try {
+          new Function(`return (\n${noSemi}\n)`)
+          isExpr = true
+        } catch {}
+      }
+      return { code: isExpr ? noSemi : js, isExpr }
+    } catch (error) {
+      throw new DocumentError(error instanceof Error ? error.message : String(error), at ?? { file: document.file, line: 1, column: 1 })
+    }
+  }
+
+  const compilePropExpr = (raw: string, at?: { file: string; line: number; column: number }): ReactivePropSpec => {
+    if (raw.startsWith("__fx_hole:")) {
+      return { code: "", isExpr: true, holeIndex: Number(raw.slice(10)), raw }
+    }
+    const trimmed = raw.trim()
+    if (trimmed.startsWith("{%") && trimmed.endsWith("%}")) {
+      // Check if a single {% ... %} spans the whole attribute value.
+      const firstEnd = trimmed.indexOf("%}")
+      if (firstEnd === trimmed.length - 2) {
+        const compiledExpr = stripTs(trimmed.slice(2, -2), at)
+        return { code: compiledExpr.code, isExpr: compiledExpr.isExpr, raw }
+      }
+    }
+    // Mixed interpolation template: "prefix {% expr %} suffix"
+    let tpl = "`"
+    let p = 0
+    while (p < raw.length) {
+      if (raw.startsWith("\\{%", p)) { tpl += "{%"; p += 3; continue }
+      const open = raw.indexOf("{%", p)
+      if (open === -1) {
+        tpl += raw.slice(p).replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/g, "\\${")
+        break
+      }
+      tpl += raw.slice(p, open).replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/g, "\\${")
+      const close = raw.indexOf("%}", open + 2)
+      if (close === -1) throw new DocumentError("Unclosed `{%` in attribute", at ?? { file: document.file, line: 1, column: 1 })
+      const inner = stripTs(raw.slice(open + 2, close), at)
+      tpl += inner.isExpr ? `\${${inner.code}}` : `\${(() => { ${inner.code} })()}`
+      p = close + 2
+    }
+    tpl += "`"
+    return { code: tpl, isExpr: true, raw }
+  }
+
+  const compileNodeRtProps = (node: Node, props: Settings): Record<string, ReactivePropSpec> | undefined => {
+    const out: Record<string, ReactivePropSpec> = {}
+    let count = 0
+    for (const [k, v] of Object.entries(props)) {
+      if (k.startsWith("_")) continue
+      if (isReactiveStringValue(v)) {
+        out[k] = compilePropExpr(String(v), node.at)
+        count++
+      }
+    }
+    return count > 0 ? out : undefined
+  }
+
+  const evaluateInitialProps = (base: Settings, rtProps?: Record<string, ReactivePropSpec>): Settings => {
+    if (!rtProps) return base
+    const out: Settings = { ...base }
+    for (const [k, spec] of Object.entries(rtProps)) {
+      if (spec.holeIndex !== undefined) {
+        if (isReactivePropName(k)) delete out[k]
+        else out[k] = ""
+        continue
+      }
+      try {
+        const res = runCompiledReactive(spec, new Map<string, OnEventCacheEntry>(), initialStateValues, rawTokenVars, false).value
+        if (typeof res === "function" || res === undefined) delete out[k]
+        else out[k] = res as never
+      } catch {
+        delete out[k]
+      }
+    }
+    return out
+  }
+
   const islandsBundle: IslandsBundle = {
     meta: {
       language,
       docHash,
+      ...(rawTokenState ? { state: rawTokenState } : {}),
+      ...(Object.keys(rawTokenVars).length > 0 ? { vars: rawTokenVars } : {}),
       document: {
         version: document.version,
         file: document.file,
@@ -291,6 +448,12 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
   }
   const islandModules: Record<string, IslandModuleEntry> = {}
   let islandSerial = 0
+  let inlineDepth = 0
+  const withInline = <T,>(active: boolean, fn: () => T): T => {
+    if (!active) return fn()
+    inlineDepth++
+    try { return fn() } finally { inlineDepth-- }
+  }
 
   const c: RenderContext = {
     document, assets: options.assets ?? {}, numbers, targets, language,
@@ -312,6 +475,7 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
       const outer = spec.context ?? c
       const islandId = `fx-isl-${++islandSerial}`
       const capturedProps: Record<string, Settings> = {}
+      const capturedRtChildProps: Record<string, Record<string, ReactivePropSpec>> = {}
       const capturedSlots: Record<string, string> = { ...(spec.slots ?? {}) }
       const capturedAssets: Record<string, string> = {}
       const capturedBackgrounds: Record<string, string> = {}
@@ -331,12 +495,12 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
       })
       const ensureChildSlot = (n: Node) => {
         const key = `c:${n.key}`
-        if (capturedSlots[key] === undefined) capturedSlots[key] = renderToStaticMarkup(<>{c.children(n)}</>)
+        if (capturedSlots[key] === undefined) capturedSlots[key] = withInline(Boolean(spec.inline), () => renderToStaticMarkup(<>{c.children(n)}</>))
         return capturedSlots[key]
       }
       const ensureRenderSlot = (n: Node) => {
         const key = `r:${n.key}`
-        if (capturedSlots[key] === undefined) capturedSlots[key] = renderToStaticMarkup(<>{c.render(n)}</>)
+        if (capturedSlots[key] === undefined) capturedSlots[key] = withInline(Boolean(spec.inline), () => renderToStaticMarkup(<>{c.render(n)}</>))
         return capturedSlots[key]
       }
       const ensureGraphicSlot = (n: Node, gOpts?: { bodyOnly?: boolean; inline?: boolean }) => {
@@ -349,10 +513,18 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
         props(n) {
           const resolved = effective(n)
           capturedProps[n.key] = resolved
+          if (n.key === spec.node.key) {
+            return spec.rtProps ? evaluateInitialProps(resolved, spec.rtProps) : resolved
+          }
+          const childRt = compileNodeRtProps(n, resolved)
+          if (childRt) {
+            capturedRtChildProps[n.key] = childRt
+            return evaluateInitialProps(resolved, childRt)
+          }
           return resolved
         },
-        children(n) { return <StaticSlot html={ensureChildSlot(n)} /> },
-        render(n) { return <StaticSlot html={ensureRenderSlot(n)} /> },
+        children(n) { return <StaticSlot html={ensureChildSlot(n)} inline={spec.inline} /> },
+        render(n) { return <StaticSlot html={ensureRenderSlot(n)} inline={spec.inline} /> },
         graphic(n, gOpts) { return <StaticSlot html={ensureGraphicSlot(n, gOpts)} inline={gOpts?.inline} /> },
         assets: outer.assets,
         asset(path, text = false) {
@@ -373,15 +545,25 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
       const rendered = <LocatedComponent component={spec.component} node={spec.node} context={trackedContext} />
       // Render SSR markup immediately so trackedContext captures dynamic slots, assets & props during execution.
       const ssrHtml = renderToStaticMarkup(rendered)
-      // Pre-capture props and children slots of descendant component items (e.g. inactive conditional <tab> children).
-      for (const child of spec.node.children ?? []) {
-        if (child.type === "component") {
-          capturedProps[child.key] ??= effective(child)
-          if (capturedSlots[`c:${child.key}`] === undefined && child.children?.length) {
-            capturedSlots[`c:${child.key}`] = renderToStaticMarkup(<>{c.children(child)}</>)
+      // Pre-capture conditional root children slots (e.g. closed <flashcard> back face) and direct child slots.
+      withInline(Boolean(spec.inline), () => {
+        if (capturedSlots[`c:${spec.node.key}`] === undefined && spec.node.children?.length) {
+          capturedSlots[`c:${spec.node.key}`] = renderToStaticMarkup(<>{c.children(spec.node)}</>)
+        }
+        for (const child of spec.node.children ?? []) {
+          if (child.type === "component") {
+            const childResolved = capturedProps[child.key] ?? effective(child)
+            capturedProps[child.key] = childResolved
+            if (!capturedRtChildProps[child.key]) {
+              const childRt = compileNodeRtProps(child, childResolved)
+              if (childRt) capturedRtChildProps[child.key] = childRt
+            }
+            if (capturedSlots[`c:${child.key}`] === undefined && child.children?.length) {
+              capturedSlots[`c:${child.key}`] = renderToStaticMarkup(<>{c.children(child)}</>)
+            }
           }
         }
-      }
+      })
       const payload: IslandPayload = {
         kind: spec.kind,
         name: spec.name,
@@ -393,6 +575,9 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
         backgrounds: capturedBackgrounds,
         numbers: capturedNumbers,
         ...(spec.inline ? { inline: true } : {}),
+        ...(spec.rtProps ? { rtProps: spec.rtProps } : {}),
+        ...(Object.keys(capturedRtChildProps).length > 0 ? { rtChildProps: capturedRtChildProps } : {}),
+        ...(spec.rtSpec ? { rtSpec: spec.rtSpec } : {}),
       }
       islandsBundle.islands[islandId] = payload
       const HostTag = spec.inline ? "span" : "div"
@@ -410,12 +595,12 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
       const children = () => c.children(node)
       const raw = () => { switch (node.type) {
         case "text": return node.value
-        case "paragraph": return renderParagraph(node, c, effective(node))
-        case "strong": return <strong>{children()}</strong>
-        case "emphasis": return <em>{children()}</em>
-        case "delete": return <del>{children()}</del>
-        case "heading": return renderHeading(node, c, effective(node), headingTop)
-        case "link": return <a href={safeUrl(node.url)} title={node.title ?? undefined}>{children()}</a>
+        case "paragraph": return withInline(true, () => renderParagraph(node, c, effective(node)))
+        case "strong": return withInline(true, () => <strong>{children()}</strong>)
+        case "emphasis": return withInline(true, () => <em>{children()}</em>)
+        case "delete": return withInline(true, () => <del>{children()}</del>)
+        case "heading": return withInline(true, () => renderHeading(node, c, effective(node), headingTop))
+        case "link": return withInline(true, () => <a href={safeUrl(node.url)} title={node.title ?? undefined}>{children()}</a>)
         case "image": return <img src={assetFor(node.url ?? "", false, node.at?.file || document.file)} alt={node.alt ?? ""} title={node.title ?? undefined} />
         case "inlineCode": return <code className="fx-inline-code" dir="ltr">{node.value}</code>
         case "code": return node.lang === "mermaid" ? c.graphic(node) : renderFence(node, c, effective(node))
@@ -431,21 +616,113 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
           const persian = node.props?._flow === "rtl"
           const value = c.numbers.get(node.key)
           const sample = note ? textOf(note) : ""
-          const body = note ? (note.children ?? []).map(child => child.type === "paragraph" ? <span key={child.key} className="fx-fn-line">{c.children(child)}</span> : c.render(child)) : node.identifier
+          const body = withInline(true, () => note ? (note.children ?? []).map(child => child.type === "paragraph" ? <span key={child.key} className="fx-fn-line">{c.children(child)}</span> : c.render(child)) : node.identifier)
           return renderFootnote(`note-ref-${node.key}`, value === undefined ? "*" : Kit.digits(value, persian), body, sample && Kit.arabicScript(sample) ? "rtl" : "ltr")
         }
         case "footnoteDefinition": return null
         case "definition": return null
-        case "linkReference": { const target = find(document.children, n => n.type === "definition" && n.identifier === node.identifier); return <a href={safeUrl(target?.url)}>{children()}</a> }
+        case "linkReference": { const target = find(document.children, n => n.type === "definition" && n.identifier === node.identifier); return withInline(true, () => <a href={safeUrl(target?.url)}>{children()}</a>) }
+        case "slotHole": return <span data-fx-slot-hole={node.value ?? "0"} />
+        case "reactive": {
+          const record = JSON.parse(node.value ?? "{}") as { code?: string; block?: boolean; slots?: { inline?: boolean }[] }
+          const compiledBody = stripTs(record.code ?? "", node.at)
+          const rtSpec: ReactiveBlockSpec = {
+            code: compiledBody.code,
+            isExpr: compiledBody.isExpr,
+            block: inlineDepth > 0 ? false : Boolean(record.block),
+            slotInline: (record.slots ?? []).map(s => Boolean(s.inline)),
+          }
+          const slots: Record<string, string> = {}
+          const slotGroups = node.children ?? []
+          for (let i = 0; i < slotGroups.length; i++) {
+            slots[`s:${i}`] = renderToStaticMarkup(<>{c.children(slotGroups[i])}</>)
+          }
+          const renderSsrPieces = (val: unknown): string => {
+            if (val === null || val === undefined || val === false) return ""
+            if (Array.isArray(val)) return val.map(renderSsrPieces).join("")
+            if (isCodeValue(val)) {
+              const escaped = val.value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+              return `<code class="fx-inline-code" dir="ltr">${escaped}</code>`
+            }
+            if (isSlotValue(val)) {
+              let html = slots[`s:${val.index}`] ?? ""
+              html = html.replace(/<span data-fx-slot-hole="(\d+)"><\/span>/g, (_m, idxStr) => {
+                return renderSsrPieces((val as SlotRenderValue).args[Number(idxStr)])
+              })
+              return html
+            }
+            const str = String(val)
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+          }
+          const ReactiveSsr: ComponentFn = () => {
+            try {
+              const res = runCompiledReactive(rtSpec, new Map<string, OnEventCacheEntry>(), initialStateValues, rawTokenVars, false).value
+              const WrapTag = rtSpec.block ? "div" : "span"
+              return <WrapTag style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: renderSsrPieces(res) }} />
+            } catch (error) {
+              throw new DocumentError(error instanceof Error ? error.message : String(error), node.at)
+            }
+          }
+          if (c.renderIsland) {
+            return c.renderIsland({
+              kind: "reactive",
+              name: "__reactive",
+              node,
+              component: ReactiveSsr,
+              inline: !rtSpec.block,
+              slots,
+              rtSpec,
+              context: c,
+            })
+          }
+          return <ReactiveSsr node={node} context={c} />
+        }
         case "component": {
           if (node.name === "br") return <br />
+          const resolvedProps = effective(node)
+          const rtProps = compileNodeRtProps(node, resolvedProps)
+          const needsReactiveWrap = hasReactiveProps(resolvedProps) || (node.children ?? []).some(ch => ch.type === "component" && hasReactiveProps(effective(ch)))
+          if (node.name === "react") {
+            const rawTsx = resolvedProps.src
+              ? assetFor(String(resolvedProps.src), true, node.at?.file || document.file)
+              : (node.value ?? textOf(node))
+            try {
+              const entry = compileInlineReactEntry(rawTsx)
+              const isInlineReact = Boolean(resolvedProps.inline) || inlineDepth > 0
+              const nodeContext = contextFor(node.at?.file)
+              if (c.renderIsland) {
+                islandModules[entry.key] ??= { code: entry.code }
+                return c.renderIsland({
+                  kind: "component",
+                  name: "react",
+                  node,
+                  component: entry.fn,
+                  moduleKey: entry.key,
+                  inline: isInlineReact,
+                  rtProps,
+                  context: nodeContext,
+                })
+              }
+              return <LocatedComponent component={entry.fn} node={node} context={nodeContext} />
+            } catch (error) {
+              throw new DocumentError(error instanceof Error ? error.message : String(error), node.at)
+            }
+          }
           const source = options.components?.[node.name!]
-          const nodeContext = contextFor(node.at?.file)
+          const isInlineComponent = options.schemas?.[node.name!]?.kind === "inline"
+          const baseNodeContext = contextFor(node.at?.file)
+          const nodeContext: RenderContext = isInlineComponent || inlineDepth > 0
+            ? {
+                ...baseNodeContext,
+                children(n) { return withInline(true, () => baseNodeContext.children(n)) },
+                render(n) { return withInline(true, () => baseNodeContext.render(n)) },
+              }
+            : baseNodeContext
           if (source) {
             try {
               const entry = compileEntry(source, node.name!)
               const forceStatic = options.staticOnly?.includes(node.name!)
-              const interactive = !forceStatic && (options.interactive?.includes(node.name!) || isInteractiveSource(source))
+              const interactive = (!forceStatic && (options.interactive?.includes(node.name!) || isInteractiveSource(source))) || needsReactiveWrap
               if (interactive && c.renderIsland) {
                 islandModules[entry.key] ??= { code: entry.code }
                 return c.renderIsland({
@@ -454,7 +731,8 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
                   node,
                   component: entry.fn,
                   moduleKey: entry.key,
-                  inline: options.schemas?.[node.name!]?.kind === "inline",
+                  inline: isInlineComponent,
+                  rtProps,
                   context: nodeContext,
                 })
               }
@@ -462,9 +740,20 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
             }
             catch (error) { throw new DocumentError(error instanceof Error ? error.message : String(error),node.at) }
           }
-          if (options.typOnly?.includes(node.name!)) { const Tag = options.schemas?.[node.name!]?.kind === "inline" ? "span" : "div"; return <Tag id={String(effective(node).id ?? "") || undefined}>{c.graphic(node)}</Tag> }
+          if (options.typOnly?.includes(node.name!)) { const Tag = isInlineComponent ? "span" : "div"; return <Tag id={String(resolvedProps.id ?? "") || undefined}>{c.graphic(node)}</Tag> }
           if (c.assets[node.key]) return <div className="fx-graphic" dangerouslySetInnerHTML={{ __html: c.assets[node.key] }} />
-          return renderBuiltin(node, nodeContext)
+          if (needsReactiveWrap && c.renderIsland) {
+            return c.renderIsland({
+              kind: "builtin",
+              name: node.name!,
+              node,
+              component: ({ node: n, context: ctx }) => renderBuiltin(n, ctx),
+              inline: isInlineComponent,
+              rtProps,
+              context: nodeContext,
+            })
+          }
+          return withInline(isInlineComponent, () => renderBuiltin(node, nodeContext))
         }
         case "html": return null
         default: return children()
@@ -554,7 +843,12 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
         depth: n.depth ?? 1,
       })),
   }
-  const content = renderToStaticMarkup(<>{document.children.map(n => <React.Fragment key={n.key}>{c.render(n)}</React.Fragment>)}</>)
+  let content: string
+  try {
+    content = renderToStaticMarkup(<>{document.children.map(n => <React.Fragment key={n.key}>{c.render(n)}</React.Fragment>)}</>)
+  } finally {
+    resetReactiveRuntimeForTests()
+  }
   if (requests.size) throw new MissingAssetsError([...requests.values()])
   // Background images may recur in several headers. Embed each once, not once per element.
   const backgroundCss=backgrounds.size?`:root{${[...backgrounds].map(([asset,name])=>`${name}:url(${JSON.stringify(asset)})`).join(";")}}`:""
@@ -564,15 +858,50 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
     ...(options.html.toolbar ? Object.values(data.feels ?? {}).flatMap(feel => [feel.latin, feel.persian, feel.code]) : []),
   ]
   const dynamicGlyphs = new Set<string>()
-  for (const mod of Object.values(islandModules)) {
-    for (const m of mod.code.matchAll(/(["'])([a-z0-9][a-z0-9-]{1,})\1/g)) {
-      const glyph = FA_ICONS[m[2]]
-      if (glyph && glyph.codePointAt(0)! >= 0xE000) dynamicGlyphs.add(glyph)
+  const addGlyph = (glyph: string | undefined) => {
+    if (!glyph) return
+    for (const ch of glyph) {
+      if ((ch.codePointAt(0) ?? 0) >= 0xE000) dynamicGlyphs.add(ch)
+    }
+  }
+  const scanIconsInCode = (code: string) => {
+    for (const m of code.matchAll(/(["'])([a-z0-9][a-z0-9-]{1,})\1/g)) {
+      addGlyph(FA_ICONS[m[2]])
+    }
+  }
+  const scanIconsInHtml = (htmlStr: string) => {
+    for (const m of htmlStr.matchAll(/data-fa="([^"]+)"/g)) {
+      addGlyph(m[1])
+    }
+  }
+  const scanIconsInProps = (propsMap: Record<string, unknown> | undefined) => {
+    if (!propsMap) return
+    for (const val of Object.values(propsMap)) {
+      if (typeof val === "string") addGlyph(FA_ICONS[val.trim()])
+      else if (val && typeof val === "object" && !Array.isArray(val)) scanIconsInProps(val as Record<string, unknown>)
+    }
+  }
+  for (const mod of Object.values(islandModules)) scanIconsInCode(mod.code)
+  let hasSolidInSlots = false
+  for (const isl of Object.values(islandsBundle.islands)) {
+    if (isl.rtSpec) scanIconsInCode(isl.rtSpec.code)
+    if (isl.rtProps) for (const rp of Object.values(isl.rtProps)) scanIconsInCode(rp.code)
+    if (isl.rtChildProps) {
+      for (const childMap of Object.values(isl.rtChildProps)) {
+        for (const rp of Object.values(childMap)) scanIconsInCode(rp.code)
+      }
+    }
+    if (isl.props) scanIconsInProps(isl.props)
+    if (isl.slots) {
+      for (const slotHtml of Object.values(isl.slots)) {
+        scanIconsInHtml(slotHtml)
+        if (slotHtml.includes("fx-icon-solid")) hasSolidInSlots = true
+      }
     }
   }
   const dynamicGlyphAttr = Array.from(dynamicGlyphs).join("")
   const iconFonts = (content.includes("fx-icon-svg") || dynamicGlyphs.size > 0)
-    ? ["Font Awesome 7 Pro", "Font Awesome 7 Brands", ...(content.includes("fx-icon-solid") ? ["Font Awesome 7 Pro Solid"] : [])]
+    ? ["Font Awesome 7 Pro", "Font Awesome 7 Brands", ...(content.includes("fx-icon-solid") || hasSolidInSlots ? ["Font Awesome 7 Pro Solid"] : [])]
     : []
   // The shell is hydrated: preserve React's text boundaries and useId markers.
   // Document components above remain static and independently patchable.

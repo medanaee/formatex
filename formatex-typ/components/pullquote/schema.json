@@ -1,0 +1,42 @@
+{
+  "pullquote": {
+    "kind": "block",
+    "description": {
+      "en": "Stylized pull-quote block with author and optional source",
+      "fa": "نقل‌قول برجسته با نام نویسنده و منبع اختیاری"
+    },
+    "attrs": {
+      "author": {
+        "type": "string",
+        "doc": {
+          "en": "Quote author name.",
+          "fa": "نام گوینده یا نویسنده."
+        }
+      },
+      "source": {
+        "type": "string",
+        "doc": {
+          "en": "Optional book, paper, or source title.",
+          "fa": "نام کتاب یا منبع (اختیاری)."
+        }
+      },
+      "color": {
+        "type": "color",
+        "default": "purple",
+        "doc": {
+          "en": "Accent color preset or hex.",
+          "fa": "رنگ آماده یا hex."
+        }
+      },
+      "dir": {
+        "type": "enum",
+        "values": ["auto", "rtl", "ltr"],
+        "default": "auto",
+        "doc": {
+          "en": "Text direction.",
+          "fa": "جهت متن."
+        }
+      }
+    }
+  }
+}

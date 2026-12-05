@@ -1,0 +1,25 @@
+.lc-pullquote {
+  margin-block: var(--fx-gap-block, 0.8em);
+  margin-inline: 0;
+  padding: 0.75em 1.05em;
+  background: var(--fx-fill);
+  border-inline-start: 0.22em solid var(--fx-icon);
+  border-radius: var(--fx-radius-alert);
+}
+.lc-pullquote-body {
+  font-size: 1.05em;
+  font-style: italic;
+}
+.lc-pullquote-body > :last-child,
+.lc-pullquote-body p:last-child {
+  margin-block-end: 0;
+}
+.lc-pullquote-meta {
+  margin-block-start: 0.45em;
+  text-align: end;
+  font-size: 0.85em;
+  color: var(--muted);
+}
+.lc-pullquote-meta strong {
+  color: var(--fg);
+}

@@ -110,6 +110,42 @@
     found
   }
   let footnotes = collect(document.children)
+  let rt-state = {
+    let toks = document.at("tokens", default: (:))
+    let st = toks.at("state", default: (:)).at("initial", default: (:))
+    let vs = toks.at("vars", default: (:))
+    vs + st
+  }
+  let rt-is-reactive-prop-name(k) = k in ("bind", "emit", "listen", "onclick", "onClick", "onchange", "on-change", "onChange", "oninput", "on-input", "onInput", "onsubmit") or k.starts-with("on-")
+  let rt-has-expr(v) = type(v) == str and v.contains("{%") and v.contains("%}")
+  let eval-rt-js(code, state, prop: false, at: none) = {
+    let res = json(plugin("/src/parser.wasm").eval_rt(bytes(json.encode((code: code, state: state, prop: prop)))))
+    assert(res.ok, message: (if at != none { at } else { "" }) + "Invalid {% %} expression: " + res.at("error", default: "error"))
+    res
+  }
+  let rt-eval-prop(raw, holes, state, at: none) = {
+    if type(raw) == str and raw.starts-with("__fx_hole:") {
+      let idx = int(raw.slice(10))
+      return (ok: true, isFunction: false, value: holes.at(idx, default: none))
+    }
+    let t = raw.trim()
+    let single = t.starts-with("{%") and t.ends-with("%}") and t.matches("{%").len() == 1
+    let code = if single { t.slice(2, -2) } else {
+      let out = raw
+      while out.contains("{%") and out.contains("%}") {
+        let m = out.match(regex("\\{%([\\s\\S]*?)%\\}"))
+        if m == none { break }
+        let res = eval-rt-js(m.captures.first(), state, prop: true, at: at)
+        let piece = if res.at("isFunction", default: false) { "" } else {
+          let v = res.at("value", default: none)
+          if v == none { "" } else if type(v) == str { v } else { str(v) }
+        }
+        out = out.slice(0, m.start) + piece + out.slice(m.end)
+      }
+      return (ok: true, isFunction: false, value: out)
+    }
+    eval-rt-js(code, state, prop: true, at: at)
+  }
   let source(node, body) = {
     if sys.inputs.at("markers", default: "0") == "1" { fx-mark(node.at.file + ":" + str(node.at.line)) }
     body
@@ -130,7 +166,7 @@
     }
     (done: done, total: total)
   }
-  let render-node(node, parent: none, scope-dir: doc-dir, map-text: true, task-accent: none, task-strike: true) = {
+  let render-node(node, parent: none, scope-dir: doc-dir, map-text: true, task-accent: none, task-strike: true, rt-holes: ()) = {
     let child-dir = if node.type == "component" and node.name == "dir" {
       let opts = pdf-options(node, group: "dir")
       let bare = opts.keys().filter(key => key in ("rtl", "ltr", "auto"))
@@ -143,7 +179,7 @@
     // Nested PDF links override the outer destination. Preserve real links and let
     // their labels use the bounded fallback instead of stealing their hit areas.
     let child-mapping = map-text and node.type != "link" and not (node.type == "component" and (node.name in ("a", "ref", "def") or node.name in pdf-local-tags))
-    let render-nodes(nodes, accent: task-accent, strike-done: task-strike) = nodes.map(child => render-node(child, parent: node.at("name", default: node.type), scope-dir: child-dir, map-text: child-mapping, task-accent: accent, task-strike: strike-done)).join()
+    let render-nodes(nodes, accent: task-accent, strike-done: task-strike, holes: rt-holes) = nodes.map(child => render-node(child, parent: node.at("name", default: node.type), scope-dir: child-dir, map-text: child-mapping, task-accent: accent, task-strike: strike-done, rt-holes: holes)).join()
     let kind = node.type
     if kind == "sourceMarker" { return if sys.inputs.at("markers", default: "0") == "1" { fx-mark(node.at.file + ":" + str(node.at.line)) } }
     let children() = render-nodes(node.at("children", default: ()))
@@ -248,7 +284,20 @@
     if kind == "component" {
       if node.name == "br" { return linebreak() }
       if node.name in pdf-html-only { return }
-      let attrs = pdf-options(node, group: node.name)
+      let raw-props = node.at("props", default: (:))
+      let eval-props = (:)
+      for (k, v) in raw-props {
+        if rt-is-reactive-prop-name(k) { continue }
+        if rt-has-expr(v) or (type(v) == str and v.starts-with("__fx_hole:")) {
+          let evaluated = rt-eval-prop(v, rt-holes, rt-state, at: pdf-at(node))
+          if evaluated.at("isFunction", default: false) { continue }
+          eval-props.insert(k, evaluated.at("value", default: none))
+        } else {
+          eval-props.insert(k, v)
+        }
+      }
+      let eval-node = node + (props: eval-props)
+      let attrs = pdf-options(eval-node, group: node.name)
       attrs.insert("_at", node.at.file + ":" + str(node.at.line))
       // Inline labels need their own paragraph's lexical direction, not the previous
       // paragraph's state or a state update inside a measurement pass.
@@ -260,7 +309,7 @@
       let rendered = if type(handler) == array { (handler.at(1))(attrs) } else { handler(attrs, body) }
       // A figure consumes drawing metadata; a standalone drawing displays its intrinsic canvas.
       if parent != "fig" and type(rendered) == content and rendered.func() == metadata and type(rendered.value) == dictionary and rendered.value.at("component-tag", default: none) == "drawing" { rendered = rendered.value.body }
-      let box-align = node.at("props", default: (:)).at("_align", default: none)
+      let box-align = eval-props.at("_align", default: none)
       if box-align != none and box-align in align-names {
         rendered = {
           align-stack.update(s => s + (box-align,))
@@ -269,6 +318,28 @@
         }
       }
       return source(node, rendered)
+    }
+    if kind == "slotHole" {
+      let idx = int(node.value)
+      let v = rt-holes.at(idx, default: none)
+      return if v == none { [] } else if type(v) == dictionary and v.at("__fxCode", default: false) == true { raw(str(v.at("value", default: ""))) } else if type(v) == str { [#v] } else if type(v) in (int, float) { [#str(v)] } else if type(v) == bool { [#{ if v { "true" } else { "false" } }] } else { [#repr(v)] }
+    }
+    if kind == "reactive" {
+      let record = json(bytes(node.value))
+      let res = eval-rt-js(record.code, rt-state, prop: false, at: pdf-at(node))
+      let slots = node.at("children", default: ())
+      let pieces = res.at("pieces", default: ())
+      return source(node, pieces.map(piece => {
+        if piece.kind == "text" { [#piece.at("value", default: "")] }
+        else if piece.kind == "code" { raw(str(piece.at("value", default: ""))) }
+        else if piece.kind == "slot" {
+          let idx = int(piece.at("index", default: 0))
+          let slot-node = slots.at(idx, default: none)
+          if slot-node != none {
+            render-nodes(slot-node.at("children", default: ()), holes: piece.at("holes", default: ()))
+          }
+        }
+      }).join())
     }
     if kind == "deferred" {
       return context {

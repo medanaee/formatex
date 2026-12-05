@@ -1,0 +1,12 @@
+{
+  "en": {
+    "about": "Displays a highlighted metric card; pairs nicely with `<grid>`."
+  },
+  "fa": {
+    "about": "نمایش یک کارت شاخص عددی برجسته؛ همراه با `<grid>` بسیار زیبا می‌شود."
+  },
+  "example": {
+    "en": "<stat value=\"98.4%\" label=\"Model accuracy\" trend=\"+3.1%\" color=\"green\" />",
+    "fa": "<stat value=\"۹۸.۴٪\" label=\"دقت مدل\" trend=\"+۳.۱٪\" color=\"green\" />"
+  }
+}

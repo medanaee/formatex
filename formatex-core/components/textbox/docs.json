@@ -1,0 +1,12 @@
+{
+  "en": {
+    "about": "Large multi-line interactive text box with two-way `bind`, type/length/regex filtering, auto-grow height, character counter, and live validation."
+  },
+  "fa": {
+    "about": "کادر متن بزرگ چندخطی با اتصال دوطرفه (`bind`)، فیلتر نوع داده و ریجکس (`allow`/`pattern`)، تغییر ارتفاع خودکار، شمارنده و خطایابی زنده."
+  },
+  "example": {
+    "en": "<textbox bind=\"summary\" label=\"Executive Summary\" rows=\"5\" min-length=\"20\" max-length=\"500\" placeholder=\"Write a concise summary...\" color=\"teal\" />",
+    "fa": "<textbox bind=\"essay\" label=\"پاسخ تشریحی\" type=\"persian\" rows=\"5\" min-length=\"20\" max-length=\"400\" placeholder=\"پاسخ خود را به فارسی بنویسید...\" color=\"teal\" />"
+  }
+}

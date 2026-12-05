@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use pulldown_cmark::{Alignment, CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag};
 use serde_json::Value;
-use crate::{grammar::{self, Attributes}, model::*, resolve, source};
+use crate::{grammar::{self, Attributes}, model::*, reactive, resolve, source};
 
 struct Anchor { start: usize, end: usize, previous: bool, math: bool, applied: bool, attrs: Attributes }
 
@@ -113,7 +113,12 @@ impl<'a> DocumentParser<'a> {
                     let raw = &text[p + "<!--fx-deferred:".len()..end - 3];
                     let mut node = self.node("deferred", base + p, base + end);
                     node.value = Some(raw.to_string());
-                    self.placeholder(&mut bytes, p, end, node, &mut components)?;
+                    self.placeholder(&mut bytes, p, end, node, &mut components, None)?;
+                } else if text[p..].starts_with("<!--fx-hole:") {
+                    let raw = &text[p + "<!--fx-hole:".len()..end - 3];
+                    let mut node = self.node("slotHole", base + p, base + end);
+                    node.value = Some(raw.trim().to_string());
+                    self.placeholder(&mut bytes, p, end, node, &mut components, Some(&mut strip_ranges))?;
                 } else { grammar::blank(&mut bytes, p, end); }
                 p = end; continue;
             }
@@ -188,6 +193,7 @@ impl<'a> DocumentParser<'a> {
                     if matches!(open.name.as_str(), "docheader" | "def") {
                         for property in ["title", "subtitle", "subtitle2"] {
                             if let Some(value) = node.props.get(property).and_then(Value::as_str).map(str::to_owned) {
+                                if (value.contains("{%") && value.contains("%}")) || value.starts_with("__fx_hole:") { continue; }
                                 let at = open.attrs.value_spans.get(property).unwrap_or(&open.attrs.spans[property])[0];
                                 let rich = inline_children(self.parse(&value, at)?);
                                 node.rich.insert(property.into(), rich);
@@ -201,7 +207,7 @@ impl<'a> DocumentParser<'a> {
                             if self.input.schemas.get(&open.name).and_then(|schema| schema.get("kind")).and_then(Value::as_str) == Some("inline") { node.children = inline_children(node.children); }
                         }
                     }
-                    self.placeholder(&mut bytes, p, end, node, &mut components)?;
+                    self.placeholder(&mut bytes, p, end, node, &mut components, None)?;
                     p = end; continue;
                 }
             }
@@ -217,7 +223,7 @@ impl<'a> DocumentParser<'a> {
                             let mut node = self.node("component", base+p, base+end);
                             node.name = Some("cite".into()); node.props.insert("key".into(), keys.into());
                             node.prop_spans.insert("key".into(), serde_json::to_value(self.source.ranges(base+p+2,base+end-1)).unwrap());
-                            self.placeholder(&mut bytes,p,end,node,&mut components)?;
+                            self.placeholder(&mut bytes,p,end,node,&mut components, None)?;
                             p = end; continue;
                         }
                     }
@@ -235,7 +241,7 @@ impl<'a> DocumentParser<'a> {
                     self.apply(&mut node, &attrs)?;
                     node.children = self.parse(&text[p+1..q-1], base + p + 1)?;
                     node.children = inline_children(node.children);
-                    self.placeholder(&mut bytes, p, end, node, &mut components)?;
+                    self.placeholder(&mut bytes, p, end, node, &mut components, None)?;
                     p = end; continue;
                 }
             }
@@ -245,10 +251,35 @@ impl<'a> DocumentParser<'a> {
                     let mut node = self.node(if display { "math" } else { "inlineMath" }, base + p, base + end);
                     node.value = Some(value);
                     node.lang = Some("typst".into());
-                    self.placeholder(&mut bytes, p, end, node, &mut components)?;
+                    self.placeholder(&mut bytes, p, end, node, &mut components, None)?;
                     p = end;
                     continue;
                 }
+            }
+            if text[p..].starts_with("{%") && !delim_escaped(text, p) {
+                let scanned = reactive::scan_rt(text, p, base, false).map_err(|(at, err)| self.error(at, err))?;
+                let mut node = self.node("reactive", base + p, base + scanned.end);
+                let has_block_slot = scanned.slots.iter().any(|s| !s.inline);
+                let block = scanned.is_block || has_block_slot;
+                node.props.insert("_block".into(), block.into());
+                node.value = Some(serde_json::to_string(&serde_json::json!({
+                    "code": scanned.code,
+                    "slots": scanned.slots,
+                    "block": block,
+                })).unwrap());
+                for slot in &scanned.slots {
+                    let mut children = self.parse(&slot.markdown, slot.markdown_base)?;
+                    if slot.inline && children.len() == 1 && children[0].kind == "paragraph" {
+                        children = std::mem::take(&mut children[0].children);
+                    }
+                    let mut group = self.node("group", slot.markdown_base, slot.markdown_base + slot.markdown.len());
+                    group.children = children;
+                    node.children.push(group);
+                }
+                let end = scanned.end;
+                self.placeholder(&mut bytes, p, end, node, &mut components, Some(&mut strip_ranges))?;
+                p = end;
+                continue;
             }
             p += text[p..].chars().next().unwrap().len_utf8();
         }
@@ -278,16 +309,24 @@ impl<'a> DocumentParser<'a> {
         Ok((String::from_utf8(bytes).expect("byte-preserving masks"), components, anchors, strip_ranges))
     }
 
-    fn placeholder(&self, bytes: &mut [u8], start: usize, end: usize, node: Node, components: &mut BTreeMap<char, Node>) -> Result<(), Diagnostic> {
+    fn placeholder(&self, bytes: &mut [u8], start: usize, end: usize, node: Node, components: &mut BTreeMap<char, Node>, strip_ranges: Option<&mut Vec<std::ops::Range<usize>>>) -> Result<(), Diagnostic> {
         let marker = char::from_u32(0xE000 + components.len() as u32).filter(|&ch| ch <= '\u{F8FF}').ok_or_else(|| self.error(start, "Too many sibling extensions in a single parse scope"))?;
         if end - start < marker.len_utf8() { return Err(self.error(start, "Extension boundary is too short")); }
         let mut delim = start;
         while delim > 0 && matches!(bytes[delim - 1], b'*' | b'_' | b'~') { delim -= 1; }
-        let pad_left = delim < start && delim > 0 && !bytes[delim - 1].is_ascii_whitespace() && end - start > marker.len_utf8();
+        let is_inline_reactive = strip_ranges.is_some();
+        let pad_left = !is_inline_reactive && delim < start && delim > 0 && !bytes[delim - 1].is_ascii_whitespace() && end - start > marker.len_utf8();
+        let single_line = !bytes[start..end].contains(&b'\n') && !bytes[start..end].contains(&b'\r');
         grammar::blank(bytes, start, end);
         let mut encoded = [0; 4]; let encoded = marker.encode_utf8(&mut encoded);
         let at = start + usize::from(pad_left);
         bytes[at..at + encoded.len()].copy_from_slice(encoded.as_bytes());
+        let is_block = node.props.get("_block").and_then(Value::as_bool) == Some(true);
+        if let Some(ranges) = strip_ranges {
+            if (single_line || !is_block) && at + encoded.len() < end {
+                ranges.push((at + encoded.len())..end);
+            }
+        }
         components.insert(marker, node);
         Ok(())
     }
@@ -394,7 +433,10 @@ impl<'a> DocumentParser<'a> {
                         if let Some(component) = components.get(&ch).filter(|node| node.span[1] > start && node.span[0] < end) {
                             if component.span[0] < base + source_cursor && chunk.ends_with(' ') { chunk.pop(); }
                             if !chunk.is_empty() { let mut node = self.node("text", begin, component.span[0]); node.value = Some(std::mem::take(&mut chunk)); stack.last_mut().unwrap().children.push(node); }
-                            stack.last_mut().unwrap().children.push(component.clone()); begin = component.span[1]; source_cursor = component.span[0] - base + usize::from(component.span[0] < base + source_cursor) + ch.len_utf8(); skip_until = component.span[1] - base;
+                            stack.last_mut().unwrap().children.push(component.clone()); begin = component.span[1];
+                            let stripped_tail = component.span[1] > component.span[0] + ch.len_utf8() && in_ranges(&strip_ranges, (component.span[1] - base).saturating_sub(1));
+                            source_cursor = if stripped_tail { component.span[1] - base } else { component.span[0] - base + usize::from(component.span[0] < base + source_cursor) + ch.len_utf8() };
+                            skip_until = component.span[1] - base;
                         } else {
                             // Spaces masking an extension are not part of its text siblings.
                             if source_cursor >= skip_until { chunk.push(ch); }
@@ -435,6 +477,7 @@ impl<'a> DocumentParser<'a> {
     }
 
     fn is_block_component(&self, node: &Node) -> bool {
+        if node.kind == "reactive" { return node.props.get("_block").and_then(Value::as_bool) == Some(true); }
         if node.kind != "component" { return false; }
         let name = node.name.as_deref().unwrap_or("");
         match self.input.schemas.get(name).and_then(|schema| schema.get("kind")).and_then(Value::as_str) {
@@ -465,7 +508,7 @@ impl<'a> DocumentParser<'a> {
                             if !allowed { return Err(parser.error(node.span[0], format!("<{name}> is not valid inside this parent"))); }
                         }
                         if let Some(specs) = schema.get("attrs").and_then(Value::as_object) {
-                            let local = node.props.iter().filter(|(key, _)| !key.starts_with('_')).map(|(key, value)| (key.clone(), value.clone())).collect();
+                            let local = node.props.iter().filter(|(key, _)| !key.starts_with('_') && (name != "react" || specs.contains_key(key.as_str()))).map(|(key, value)| (key.clone(), value.clone())).collect();
                             let layers = resolve::layers(&parser.input.settings, name, &local);
                             for backend in ["html", "typ"] {
                                 if let Err((property, message)) = resolve::resolve(backend, specs, &layers) {
@@ -835,6 +878,67 @@ mod tests {
         assert_eq!(p.children[0].kind, "strong");
         assert_eq!(text_of(&p.children[0]), "Scripted UI Tests (کدنویسی سناریوی UI مثل سلنیوم):");
         assert_eq!(p.children.iter().filter(|n| n.name.as_deref() == Some("br")).count(), 2);
+    }
+    #[test]
+    fn bold_around_reactive_expression_renders_as_strong() {
+        fn has_star_text(nodes: &[Node]) -> bool {
+            nodes.iter().any(|n| {
+                n.kind == "text" && n.value.as_deref().is_some_and(|v| v.contains('*'))
+                    || has_star_text(&n.children)
+            })
+        }
+        fn has_strong_node(nodes: &[Node]) -> bool {
+            nodes.iter().any(|n| n.kind == "strong" || has_strong_node(&n.children))
+        }
+        for sample in [
+            "**{% a %}**",
+            "**{% a %}**\r\n",
+            "**{%\n  a\n%}**\n",
+            "**{% #[a] %}**\n",
+            "**{% [course] %}**\n",
+            "**{% a %} متن**\n",
+            "**متن {% a %}**\n",
+            "خواندن هم‌زمان متغیر استاتیک درون `{% %}`: **{% #[course] %}** | شمارنده: **{% count %}** از سقف **{% meta.maxPoints %}**.\n",
+            "**نمای فعلی: {% view %} | شمارنده: {% count %}**\n",
+            "آخرین رنگ: **{% on('color-picked', (p) => p) ?? activeColor %}** (تأیید: **{% approved ? 'تأیید شده' : 'در انتظار' %}**).\n",
+            "سلام\u{200C}**{% a %}**\n",
+            "**{% a %}**\u{200C}سلام\n",
+            "سلام **{% a %}**!\n",
+            "**{% a %}**:\n",
+            "«**{% a %}**»\n",
+            "**{% a %}**؛\n",
+            "| **{% a %}** | b |\n| --- | --- |\n| c | d |\n",
+            "## **{% a %}**\n",
+            "> **{% a %}**\n",
+            "[**{% a %}**](https://example.com)\n",
+            "***{% a %}***\n",
+            "**{% a %}** **{% b %}**\n",
+            "<alert>\n\n**{% a %}**\n\n</alert>\n",
+            "{% ok ? #[**{% a %}**] : #[**{% b %}**] %}\n",
+        ] {
+            let doc = parse(sample);
+            assert!(has_strong_node(&doc.children), "expected strong for `{sample}`, got: {:?}", doc.children);
+            assert!(!has_star_text(&doc.children), "unexpected literal `*` in `{sample}`, got: {:?}", doc.children);
+        }
+    }
+    #[test]
+    fn reactive_hash_bracket_slots_and_plain_js_arrays() {
+        let doc = parse("{% [course] %} / {% ['a', 'b'] %} / {% arr[0] %} / {% const [x, y] = pair; x %} / {% if (ok) #[ **بله** ] else #[ خیر ] %} / {% items.map(i => #[ - {% i %} ]) %}\n");
+        let p = &doc.children[0];
+        let reactives: Vec<_> = p.children.iter().filter(|n| n.kind == "reactive").collect();
+        assert_eq!(reactives.len(), 6);
+        // First 4 are pure JS arrays/indexing/destructuring with zero Markdown slots
+        for idx in 0..4 {
+            let v: Value = serde_json::from_str(reactives[idx].value.as_deref().unwrap()).unwrap();
+            assert_eq!(v["slots"].as_array().unwrap().len(), 0, "expected 0 slots for index {idx}: {v}");
+        }
+        assert!(reactives[0].value.as_deref().unwrap().contains("[course]"));
+        // Last 2 have #[ ... ] Markdown slots
+        let cond_v: Value = serde_json::from_str(reactives[4].value.as_deref().unwrap()).unwrap();
+        assert_eq!(cond_v["slots"].as_array().unwrap().len(), 2);
+        assert_eq!(reactives[4].children[0].children[0].kind, "strong");
+        let map_v: Value = serde_json::from_str(reactives[5].value.as_deref().unwrap()).unwrap();
+        assert_eq!(map_v["slots"].as_array().unwrap().len(), 1);
     }
 }
 

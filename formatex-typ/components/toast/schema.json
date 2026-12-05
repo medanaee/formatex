@@ -1,0 +1,17 @@
+{
+  "toast": {
+    "kind": "block",
+    "description": {
+      "en": "Floating top notification toast listening to event bus messages (HTML only)",
+      "fa": "نوتیفیکیشن اعلان شناور بالا که به رویدادهای صفحه گوش می‌دهد (فقط HTML)"
+    },
+    "attrs": {
+      "listen": { "type": "string", "default": "notify", "doc": { "en": "Event name to listen for (default `notify`).", "fa": "نام رویدادی که به آن گوش می‌دهد (پیش‌فرض `notify`)." } },
+      "position": { "type": "enum", "values": ["top", "bottom"], "default": "top", "doc": { "en": "Toast stack placement (`top` or `bottom`).", "fa": "محل نمایش اعلان (`top` یا `bottom`)." } },
+      "color": { "type": "color", "default": "teal", "doc": { "en": "Default toast accent color.", "fa": "رنگ پیش‌فرض اعلان." } },
+      "icon": { "type": "string", "default": "bell", "doc": { "en": "Default Font Awesome icon name.", "fa": "آیکون پیش‌فرض اعلان." } },
+      "duration": { "type": "int", "default": "3500", "doc": { "en": "Auto-dismiss delay in milliseconds (`0` to keep open).", "fa": "زمان بسته‌شدن خودکار به میلی‌ثانیه (`0` برای ماندگاری دائمی)." } },
+      "max": { "type": "int", "default": "3", "doc": { "en": "Maximum visible simultaneous notifications.", "fa": "حداکثر تعداد اعلان‌های هم‌زمان." } }
+    }
+  }
+}

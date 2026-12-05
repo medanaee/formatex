@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react"
 import { autocompletion, completionKeymap, completionStatus, startCompletion } from "@codemirror/autocomplete"
 import { defaultKeymap, history, historyKeymap, indentWithTab, redoDepth, undoDepth } from "@codemirror/commands"
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown"
@@ -19,7 +19,7 @@ import { colorSwatches, type ColorRequest } from "@/lib/editor/colorSwatches"
 import { livePreview, type ConfigureRequest } from "@/lib/editor/livePreview"
 import { minimap, minimapTheme } from "@/lib/editor/minimap"
 import { indentGuides } from "@/lib/editor/indentGuides"
-import { editorZoomShortcuts } from "@/lib/editor/editorZoom"
+import { captureEditorZoomAnchor, consumePendingEditorZoomAnchor, editorZoomShortcuts, type EditorZoomAnchor } from "@/lib/editor/editorZoom"
 import { useSettingsStore } from "@/stores/useSettingsStore"
 import { pasteImage } from "@/lib/editor/pasteImage"
 import { hasFinePointer } from "@/lib/platform"
@@ -225,6 +225,7 @@ export function CodeEditor({ path, value, kind, onChange, files, reveal, placeho
             useHtmlSourceStore.getState().show(current.current.path ?? "", update.state.selection.main.head, false)
           }
           if (latest.current.primary) publishHistory(update.state)
+          if (update.selectionSet && !update.docChanged) fallbackZoomAnchor.current = captureEditorZoomAnchor(update.view)
           // The cursor moved into the value of an attribute: offer the values it takes, to switch to another (a click, or a key along the line)
           if (update.docChanged) valueKey = ""
           else if (update.selectionSet && fileKind === "markdown" && update.view.hasFocus) {
@@ -331,10 +332,42 @@ export function CodeEditor({ path, value, kind, onChange, files, reveal, placeho
     editor.focus()
   }, [reveal, path])
 
-  // The zoom is a number the theme multiplies the sizes by; the editor measures its lines again when it changes
+  // The zoom is a number the theme multiplies the sizes by; keep the anchored line/cursor pinned in place when it changes
   const zoom = useSettingsStore((state) => state.editorZoom)
+  const prevZoom = useRef(zoom)
+  const fallbackZoomAnchor = useRef<EditorZoomAnchor | null>(null)
   useEffect(() => {
-    view.current?.requestMeasure()
+    const editor = view.current
+    if (!editor) return
+    const updateAnchor = () => {
+      fallbackZoomAnchor.current = captureEditorZoomAnchor(editor)
+    }
+    updateAnchor()
+    const scroller = editor.scrollDOM
+    scroller.addEventListener("scroll", updateAnchor, { passive: true })
+    return () => scroller.removeEventListener("scroll", updateAnchor)
+  }, [path])
+
+  useLayoutEffect(() => {
+    const editor = view.current
+    if (!editor) return
+    if (prevZoom.current !== zoom) {
+      const anchor = consumePendingEditorZoomAnchor(editor) ?? fallbackZoomAnchor.current
+      prevZoom.current = zoom
+      if (anchor) {
+        const pos = Math.min(anchor.pos, editor.state.doc.length)
+        const coords = editor.coordsAtPos(pos)
+        const scrollerRect = editor.scrollDOM.getBoundingClientRect()
+        if (coords) {
+          const delta = (coords.top - scrollerRect.top) - anchor.offsetY
+          if (Math.abs(delta) > 0.5) editor.scrollDOM.scrollTop += delta
+        }
+      }
+      fallbackZoomAnchor.current = captureEditorZoomAnchor(editor)
+    } else {
+      consumePendingEditorZoomAnchor(editor)
+    }
+    editor.requestMeasure()
   }, [zoom])
 
   return <div ref={host} style={{ "--editor-zoom": zoom / 100 } as CSSProperties} className={cn("h-full min-h-0 min-w-0 overflow-hidden", className)} />

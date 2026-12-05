@@ -1,0 +1,5 @@
+{
+  "en": { "about": "Floating toast notification listener triggered by `emitEvent` or `<btn emit=\"notify\" ... />`." },
+  "fa": { "about": "سیستم اعلان شناور بالای صفحه که با ارسال رویداد از دکمه‌ها یا کدهای `{% emit(...) %}` فعال می‌شود." },
+  "example": { "en": "<toast listen=\"notify\" />", "fa": "<toast listen=\"notify\" />" }
+}

@@ -29,6 +29,10 @@ export interface TagSpec {
   /** How the tag is written when that is not its lowercase key (`picHeader`). */
   display?: string
   kind: TagKind
+  /** Interactive / HTML-only tags omitted from PDF output. */
+  htmlOnly?: boolean
+  /** Interactive HTML components (`interactive = true` in manifest.toml). */
+  interactive?: boolean
   description: LocalizedText
   attrs: Record<string, AttrSpec>
   /** Tags that may stand inside this one. */

@@ -1,0 +1,12 @@
+{
+  "en": {
+    "about": "Compact single-line interactive input box with two-way `bind`, type/range/length/regex filtering, prefix/suffix, and live validation."
+  },
+  "fa": {
+    "about": "فیلد ورودی تک‌خطی جمع‌وجور با اتصال دوطرفه (`bind`)، فیلتر روی نوع داده، محدودهٔ مقدار/طول و ریجکس (`allow`/`pattern`) و خطایابی زنده."
+  },
+  "example": {
+    "en": "<inputbox bind=\"username\" label=\"Username\" type=\"alnum\" allow=\"[a-zA-Z0-9_]\" min-length=\"3\" max-length=\"16\" prefix=\"@\" placeholder=\"ali_dev\" color=\"blue\" />",
+    "fa": "<inputbox bind=\"score\" label=\"نمره (۰ تا ۲۰)\" type=\"number\" min=\"0\" max=\"20\" suffix=\"از ۲۰\" placeholder=\"مثلاً 18.5\" color=\"blue\" />"
+  }
+}

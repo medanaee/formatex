@@ -1,0 +1,57 @@
+{
+  "stickynote": {
+    "kind": "block",
+    "description": {
+      "en": "Local persistent sticky note saved per document hash and note ID in localStorage (HTML only)",
+      "fa": "یادداشت برچسبی لوکال با ذخیره خودکار بر اساس هش یکتای فایل و شناسه یادداشت (فقط HTML)"
+    },
+    "attrs": {
+      "id": {
+        "type": "string",
+        "doc": {
+          "en": "Stable unique identifier used to preserve this note's saved text across edits.",
+          "fa": "شناسهٔ یکتای ثابت برای حفظ متن ذخیره‌شده هنگام ویرایش یا جابه‌جایی."
+        }
+      },
+      "title": {
+        "type": "string",
+        "doc": {
+          "en": "Header title for the sticky note card.",
+          "fa": "عنوان سرتیتر کارت یادداشت."
+        }
+      },
+      "placeholder": {
+        "type": "string",
+        "doc": {
+          "en": "Placeholder text shown when empty.",
+          "fa": "متن راهنما وقتی یادداشت خالی است."
+        }
+      },
+      "color": {
+        "type": "color",
+        "default": "teal",
+        "doc": {
+          "en": "Accent color preset or hex (default `teal`).",
+          "fa": "رنگ تأکید از پیش‌تنظیم یا hex (پیش‌فرض `teal`)."
+        }
+      },
+      "rows": {
+        "type": "int",
+        "default": "3",
+        "doc": {
+          "en": "Minimum visible rows (default `3`).",
+          "fa": "حداقل سطرهای قابل نمایش (پیش‌فرض `3`)."
+        }
+      },
+      "dir": {
+        "type": "enum",
+        "values": ["auto", "rtl", "ltr"],
+        "default": "auto",
+        "doc": {
+          "en": "`rtl`, `ltr`, or `auto` (default).",
+          "fa": "`rtl`، `ltr` یا `auto` (پیش‌فرض)."
+        }
+      }
+    }
+  }
+}

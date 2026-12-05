@@ -1,0 +1,5 @@
+{
+  "en": { "about": "Interactive button component with variants, icons, `onclick` handlers, and event emissions." },
+  "fa": { "about": "کامپوننت دکمه تعاملی با آیکون، حالت‌های ظاهری و پشتیبانی از `onclick` و `emit`." },
+  "example": { "en": "<btn label=\"Save\" variant=\"solid\" emit=\"notify\" payload=\"Saved!\" />", "fa": "<btn label=\"ذخیره\" variant=\"solid\" emit=\"notify\" payload=\"ذخیره شد!\" />" }
+}

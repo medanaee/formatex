@@ -6,10 +6,12 @@
 //   tailwind  the Tailwind classes the template reads: values, variants and groups (src/lib/tailwind.typ); a tag lists the groups it takes in `classes` of its `tailwind` attribute
 //   components  every component: its tags and its docs (what it is for in en and fa, and an example); the skill generator of the app reads them
 //   issues   things that disagree: a `children` entry that is not a tag, a `scoped` tag that no tag lists as a child
-#import "/components/_catalog.typ": all-schemas as built-in-schemas, component-tags as built-in-component-tags, component-docs as built-in-component-docs
+#import "/components/_catalog.typ": all-schemas as built-in-schemas, component-tags as built-in-component-tags, component-docs as built-in-component-docs, html-only-tags as built-in-html-only-tags, interactive-tags as built-in-interactive-tags
 // The components of the project itself (the `components` setting): a tag has autocomplete when its file gives a schema
-#import "/src/lib/local-components.typ": local-schemas, local-components, local-docs
+#import "/src/lib/local-components.typ": local-schemas, local-components, local-docs, local-html-only-tags, local-interactive-tags
 #let all-schemas = built-in-schemas + local-schemas
+#let html-only-tags = built-in-html-only-tags + local-html-only-tags
+#let interactive-tags = built-in-interactive-tags + local-interactive-tags
 #let component-tags = built-in-component-tags + local-components.pairs().map(((label, c)) => (label, c.tags)).to-dict()
 #let component-docs = built-in-component-docs + local-docs
 #import "/src/lib/option-schema.typ": option-schemas
@@ -21,7 +23,11 @@
 
 #let tags = all-schemas.pairs().map(((name, s)) => {
   let parents = parents-of(name)
-  (name, if parents.len() > 0 { s + (parents: parents) } else { s })
+  let extra = (:)
+  if parents.len() > 0 { extra.insert("parents", parents) }
+  if name in html-only-tags { extra.insert("htmlOnly", true) }
+  if name in interactive-tags { extra.insert("interactive", true) }
+  (name, if extra.len() > 0 { s + extra } else { s })
 }).to-dict()
 
 #let issues = all-schemas.pairs().map(((name, s)) => {

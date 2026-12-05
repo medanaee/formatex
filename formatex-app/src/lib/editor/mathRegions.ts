@@ -25,11 +25,92 @@ export interface MathRegion {
 
 const blank = (match: string) => match.replace(/[^\n]/g, " ")
 
-/** Front matter, comments, fenced code, inline code and URLs, blanked in place (same length, same lines). */
+/** Blanks code spans of `{% ... %}` reactive blocks while preserving `#[ ... ]` Markdown interiors so real math inside slots still matches. */
+function shieldReactiveCode(text: string): string {
+  if (!text.includes("{%")) return text
+  const out = text.split("")
+  const blankRange = (from: number, to: number) => {
+    for (let k = from; k < to; k++) if (out[k] !== "\n") out[k] = " "
+  }
+  const scanSlot = (start: number): number => {
+    let i = start
+    let depth = 0
+    while (i < text.length) {
+      const ch = text[i]
+      if (ch === "\\") { i += 2; continue }
+      if (ch === "[") { depth++; i++; continue }
+      if (ch === "]") {
+        if (depth === 0) return i + 1
+        depth--
+        i++
+        continue
+      }
+      if (ch === "{" && text[i + 1] === "%") {
+        i = scanReactive(i)
+        continue
+      }
+      i++
+    }
+    return text.length
+  }
+  const scanReactive = (openPos: number): number => {
+    let i = openPos + 2
+    let codeStart = openPos
+    while (i < text.length) {
+      const ch = text[i]
+      if (ch === "%" && text[i + 1] === "}") {
+        blankRange(codeStart, i + 2)
+        return i + 2
+      }
+      if (ch === '"' || ch === "'" || ch === "`") {
+        const q = ch
+        i++
+        while (i < text.length && text[i] !== q) {
+          if (q !== "`" && text[i] === "\n") break
+          i += text[i] === "\\" ? 2 : 1
+        }
+        if (i < text.length && text[i] === q) i++
+        continue
+      }
+      if (ch === "/" && text[i + 1] === "/") {
+        while (i < text.length && text[i] !== "\n") i++
+        continue
+      }
+      if (ch === "/" && text[i + 1] === "*") {
+        const end = text.indexOf("*/", i + 2)
+        i = end < 0 ? text.length : end + 2
+        continue
+      }
+      if (ch === "#" && text[i + 1] === "[") {
+        blankRange(codeStart, i + 2)
+        const afterSlot = scanSlot(i + 2)
+        codeStart = Math.max(i + 2, afterSlot - 1)
+        i = afterSlot
+        continue
+      }
+      i++
+    }
+    blankRange(codeStart, text.length)
+    return text.length
+  }
+
+  let i = 0
+  while (i < text.length) {
+    if (text[i] === "{" && text[i + 1] === "%" && text[i - 1] !== "\\") {
+      i = scanReactive(i)
+    } else {
+      i++
+    }
+  }
+  return out.join("")
+}
+
+/** Front matter, comments, fenced code, inline code, reactive code, and URLs, blanked in place (same length, same lines). */
 function shield(text: string): string {
   let out = text.replace(/^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?=\r?\n|$)/, blank)
   out = out.replace(/<!--[\s\S]*?(?:-->|$)/g, blank)
   out = out.replace(/^[ \t]*(```|~~~)[^\n]*\n[\s\S]*?(?:\n[ \t]*\1[^\n]*(?=\n|$)|$)/gm, blank)
+  out = shieldReactiveCode(out)
   out = out.replace(/`[^`\n]*`/g, blank)
   out = out.replace(/(?:https?|ftp):\/\/[^\s<>"']+/gi, blank)
   out = out.replace(/mailto:[^\s<>"']+/gi, blank)
@@ -81,12 +162,12 @@ export function mathRegions(text: string): MathRegion[] {
       i = close + 2
       continue
     }
-    if (char === "%" && alnum(src[i - 1])) {
+    if (char === "%" && (alnum(src[i - 1]) || src[i - 1] === '"' || src[i - 1] === "'" || src[i - 1] === "{")) {
       i++
       continue
     }
     const next = src[i + 1]
-    if (next === undefined || next === "\n" || /\s/.test(next)) {
+    if (next === undefined || next === "\n" || /\s/.test(next) || next === '"' || next === "'" || next === "}") {
       i++
       continue
     }

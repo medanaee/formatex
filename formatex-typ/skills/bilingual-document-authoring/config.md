@@ -200,6 +200,7 @@ bibliography: ...
 - **Quote** any text containing `{`, `: ` or ` #`: `end: "صفحه {page} از {pages}"`. Unquoted, `{` starts a YAML table and `#` starts a comment.
 - Lists: `["الف", "ب"]` or one `- item` per line.
 - An empty value (`color:`) means the default.
+- `state:` + `state-types:` define reactive runtime state for `{% ... %}` expressions and `bind` components in HTML (with optional per-variable `persist: true|false`, default `false`). Both `var-types:` and `state-types:` use identical concise types: `int` / `int(min, max)` / `int(min)` / `int(, max)`, `number(...)`, `bool`, `length`, `color`, `json`, `enum[a, b]`, `arr(T)`, and `arr(any)` (inside `{ type: ..., persist: true }` when persistence is enabled). PDF evaluates `{% ... %}` once using fixed initial `state`.
 - A document has a header only if it has `typ.header`; `enabled: false` inside turns it off while keeping the settings. A cover is a `<cover>` block in the body.
 - Booleans are `true` / `false`.
 

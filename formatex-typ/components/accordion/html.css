@@ -1,0 +1,130 @@
+.lc-acc {
+  --lc-acc: var(--fx-paint, var(--accent));
+  --lc-radius: var(--fx-radius-box, 0px);
+  margin-block: calc(0.95em * var(--fx-space, 1));
+}
+.lc-acc-bordered {
+  border: 1px solid var(--code-stroke, var(--rule));
+  border-radius: var(--lc-radius);
+  overflow: hidden;
+  background: var(--bg);
+}
+.lc-acc-bordered .lc-acc-item + .lc-acc-item {
+  border-top: 1px solid var(--code-stroke, var(--rule));
+}
+.lc-acc-separated {
+  display: grid;
+  gap: 0.55em;
+}
+.lc-acc-separated .lc-acc-item {
+  border: 1px solid var(--code-stroke, var(--rule));
+  border-radius: var(--lc-radius);
+  overflow: hidden;
+  background: var(--bg);
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.lc-acc-separated .lc-acc-item.is-open {
+  border-color: color-mix(in srgb, var(--lc-acc) 45%, var(--code-stroke, var(--rule)));
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.lc-acc-minimal {
+  border-top: 1px solid var(--code-stroke, var(--rule));
+  border-bottom: 1px solid var(--code-stroke, var(--rule));
+}
+.lc-acc-minimal .lc-acc-item + .lc-acc-item {
+  border-top: 1px solid var(--code-stroke, var(--rule));
+}
+.lc-acc-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85em;
+  padding: 0.8em 1em;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+  text-align: start;
+  transition: background-color .16s ease, color .16s ease;
+}
+.lc-acc-minimal .lc-acc-head {
+  padding-inline: 0.25em;
+}
+.lc-acc-head:hover {
+  background: color-mix(in srgb, var(--lc-acc) 6%, transparent);
+}
+.lc-acc-head:focus-visible {
+  outline: 2px solid var(--lc-acc);
+  outline-offset: -2px;
+}
+.lc-acc-item.is-open > .lc-acc-head {
+  color: var(--fx-icon, var(--lc-acc));
+  background: color-mix(in srgb, var(--lc-acc) 8%, transparent);
+}
+.lc-acc-minimal .lc-acc-item.is-open > .lc-acc-head {
+  background: transparent;
+}
+.lc-acc-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  min-width: 0;
+}
+.lc-acc-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fx-icon, var(--lc-acc));
+  opacity: 0.9;
+}
+.lc-acc-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  flex: none;
+}
+.lc-acc-badge {
+  font-size: 0.78em;
+  font-weight: 600;
+  padding: 0.14em 0.55em;
+  border-radius: var(--fx-radius-badge, 0px);
+  background: color-mix(in srgb, var(--lc-acc) 12%, var(--bg));
+  color: var(--fx-icon, var(--lc-acc));
+  border: 1px solid color-mix(in srgb, var(--lc-acc) 26%, transparent);
+}
+.lc-acc-chevron {
+  display: inline-flex;
+  font-size: 0.8em;
+  color: var(--muted);
+  transition: transform .24s cubic-bezier(.22, 1, .36, 1), color .16s ease;
+}
+.lc-acc-item.is-open > .lc-acc-head .lc-acc-chevron {
+  transform: rotate(180deg);
+  color: var(--fx-icon, var(--lc-acc));
+}
+.lc-acc-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows .24s cubic-bezier(.22, 1, .36, 1), opacity .2s ease;
+}
+.lc-acc-item.is-open > .lc-acc-collapse {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.lc-acc-collapse-inner {
+  overflow: hidden;
+}
+.lc-acc-body {
+  padding: 0.85em 1.05em 0.95em;
+  border-top: 1px solid color-mix(in srgb, var(--code-stroke, var(--rule)) 72%, transparent);
+}
+.lc-acc-minimal .lc-acc-body {
+  padding-inline: 0.25em;
+}
+.lc-acc-body > .fx-slot > :first-child { margin-top: 0; }
+.lc-acc-body > .fx-slot > :last-child { margin-bottom: 0; }

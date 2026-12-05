@@ -1,0 +1,5 @@
+{
+  "en": { "about": "Interactive range slider synced to document state via `bind` or controlled props." },
+  "fa": { "about": "اسلایدر تعاملی متصل به استیت سند با `bind` یا کنترل‌شده با `value` و `on-change`." },
+  "example": { "en": "<slider bind=\"volume\" label=\"Volume\" min=\"0\" max=\"100\" unit=\"%\" />", "fa": "<slider bind=\"volume\" label=\"شدت صدا\" min=\"0\" max=\"100\" unit=\"%\" />" }
+}

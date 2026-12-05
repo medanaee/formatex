@@ -1,0 +1,28 @@
+{
+  "react": {
+    "kind": "block",
+    "body": "raw",
+    "interactive": true,
+    "description": {
+      "en": "inline interactive React (TSX) component",
+      "fa": "کامپوننت تعاملی واقعی React (TSX)"
+    },
+    "attrs": {
+      "src": {
+        "type": "path",
+        "doc": {
+          "en": "Load the TSX component from a project file (`src=\"widgets/Counter.tsx\"`) instead of inline body.",
+          "fa": "خواندن کد TSX از فایل پروژه (`src=\"widgets/Counter.tsx\"`) به‌جای بدنهٔ داخلی."
+        }
+      },
+      "inline": {
+        "type": "bool",
+        "default": "false",
+        "doc": {
+          "en": "Render the component inline (`<span>`) instead of block (`<div>`).",
+          "fa": "رندر کامپوننت به‌صورت خطی (`<span>`) به‌جای بلوکی (`<div>`)."
+        }
+      }
+    }
+  }
+}

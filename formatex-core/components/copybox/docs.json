@@ -1,0 +1,12 @@
+{
+  "en": {
+    "about": "Copyable command/URL bar with optional prompt, scrolling overflow, and animated copy confirmation."
+  },
+  "fa": {
+    "about": "جعبه دستور یا لینک قابل کپی با پیشوند خط فرمان، اسکرول افقی ایمن و فیدبک کپی."
+  },
+  "example": {
+    "en": "<copybox label=\"Install\" prompt=\"$\" icon=\"terminal\" text=\"pnpm install formatex\" color=\"sky\" />",
+    "fa": "<copybox label=\"نصب\" prompt=\"$\" icon=\"terminal\" text=\"pnpm install formatex\" color=\"sky\" />"
+  }
+}

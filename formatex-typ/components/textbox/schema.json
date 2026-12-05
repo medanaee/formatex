@@ -1,0 +1,41 @@
+{
+  "textbox": {
+    "kind": "block",
+    "description": {
+      "en": "Large multi-line interactive text box with state binding, type/length/regex filtering, auto-grow, and live validation (HTML only)",
+      "fa": "فیلد متنی بزرگ چندخطی با اتصال به `state`، فیلتر نوع داده، محدودیت طول و ریجکس، تغییر ارتفاع خودکار و خطایابی زنده (فقط HTML)"
+    },
+    "attrs": {
+      "bind": { "type": "string", "doc": { "en": "Document state key for two-way binding.", "fa": "نام کلید `state` برای اتصال دوطرفه." } },
+      "value": { "type": "string", "doc": { "en": "Controlled textarea value.", "fa": "مقدار کنترل‌شدهٔ متن." } },
+      "default": { "type": "string", "default": "", "doc": { "en": "Initial fallback text.", "fa": "متن اولیه پیش‌فرض." } },
+      "label": { "type": "string", "doc": { "en": "Label shown above the text box.", "fa": "برچسب بالای کادر متن." } },
+      "placeholder": { "type": "string", "doc": { "en": "Hint text inside empty text box.", "fa": "متن راهنمای داخل کادر." } },
+      "description": { "type": "string", "doc": { "en": "Helper caption below the text box.", "fa": "توضیح کوتاه زیر کادر." } },
+      "type": {
+        "type": "enum",
+        "values": ["text", "alpha", "alnum", "persian", "latin", "int", "number"],
+        "default": "text",
+        "doc": { "en": "Character/content rule preset (`text`, `persian`, `latin`, `alpha`, `alnum`, `int`, `number`).", "fa": "فیلتر نوع محتوا (`text`، `persian`، `latin`، `alpha`، `alnum`، `int`، `number`)." }
+      },
+      "filter": { "type": "bool", "default": "true", "doc": { "en": "Strip disallowed characters while typing (default `true`).", "fa": "حذف خودکار کاراکترهای غیرمجاز هنگام تایپ (پیش‌فرض `true`)." } },
+      "allow": { "type": "string", "doc": { "en": "Character-level regex filter kept while typing.", "fa": "ریجکس فیلتر کاراکتری هنگام تایپ." } },
+      "pattern": { "type": "string", "doc": { "en": "Full-value validation regex pattern.", "fa": "الگوی ریجکس برای اعتبارسنجی کل متن." } },
+      "regex": { "type": "string", "doc": { "en": "Alias for `pattern`.", "fa": "نام جایگزین برای `pattern`." } },
+      "flags": { "type": "string", "default": "u", "doc": { "en": "Regex flags used for `allow` and `pattern`.", "fa": "پرچم‌های ریجکس برای `allow` و `pattern`." } },
+      "min-length": { "type": "int", "doc": { "en": "Minimum character count.", "fa": "حداقل تعداد کاراکتر." } },
+      "max-length": { "type": "int", "doc": { "en": "Maximum character count.", "fa": "حداکثر تعداد کاراکتر." } },
+      "required": { "type": "bool", "default": "false", "doc": { "en": "Require non-empty text.", "fa": "الزامی کردن پر بودن متن." } },
+      "trim": { "type": "bool", "default": "false", "doc": { "en": "Trim whitespace on blur.", "fa": "حذف فاصله‌های ابتدا و انتها هنگام خروج." } },
+      "error": { "type": "string", "doc": { "en": "Custom validation error message.", "fa": "پیام خطای دلخواه در صورت نامعتبر بودن." } },
+      "rows": { "type": "int", "default": "4", "doc": { "en": "Minimum visible lines (default `4`).", "fa": "حداقل تعداد سطرهای قابل نمایش (پیش‌فرض `4`)." } },
+      "auto-grow": { "type": "bool", "default": "true", "doc": { "en": "Expand height automatically as text grows (default `true`).", "fa": "افزایش خودکار ارتفاع متناسب با متن (پیش‌فرض `true`)." } },
+      "show-count": { "type": "bool", "default": "true", "doc": { "en": "Show live character counter.", "fa": "نمایش شمارندهٔ کاراکتر." } },
+      "color": { "type": "color", "default": "accent", "doc": { "en": "Focus accent color preset or hex.", "fa": "رنگ تأکید کادر فعال." } },
+      "disabled": { "type": "bool", "default": "false", "doc": { "en": "Disable editing.", "fa": "غیرفعال کردن." } },
+      "readonly": { "type": "bool", "default": "false", "doc": { "en": "Read-only text box.", "fa": "حالت فقط‌خواندنی." } },
+      "emit": { "type": "string", "doc": { "en": "Event name emitted when text changes.", "fa": "نام رویدادی که با تغییر متن ارسال می‌شود." } },
+      "dir": { "type": "enum", "values": ["auto", "rtl", "ltr"], "default": "auto", "doc": { "en": "Direction (`auto`, `rtl`, `ltr`).", "fa": "جهت متن (`auto`، `rtl`، `ltr`)." } }
+    }
+  }
+}

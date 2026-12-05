@@ -1,0 +1,102 @@
+{
+  "quiz": {
+    "kind": "block",
+    "description": {
+      "en": "Polished multiple-choice self-check quiz with rich Markdown <question> and <explanation> (HTML only)",
+      "fa": "آزمون چهارگزینه‌ای تعاملی با تگ‌های داخلی `<question>` و `<explanation>` برای مارک‌داون کامل (فقط HTML)"
+    },
+    "attrs": {
+      "markers": {
+        "type": "enum",
+        "values": ["letters", "numbers"],
+        "default": "letters",
+        "doc": {
+          "en": "Option label style: letters (ا-د / A-D) or numbers",
+          "fa": "نشانگر گزینه: حروف (`letters`) یا عدد (`numbers`)"
+        }
+      },
+      "points": {
+        "type": "number",
+        "doc": {
+          "en": "Optional point value badge",
+          "fa": "نمره اختیاری سؤال"
+        }
+      },
+      "persist": {
+        "type": "string",
+        "doc": {
+          "en": "Optional storage key to remember chosen answer",
+          "fa": "کلید اختیاری برای ذخیره پاسخ در مرورگر"
+        }
+      },
+      "color": {
+        "type": "color",
+        "default": "indigo",
+        "doc": {
+          "en": "Accent color preset or hex",
+          "fa": "رنگ تأکید"
+        }
+      },
+      "dir": {
+        "type": "enum",
+        "values": ["auto", "rtl", "ltr"],
+        "default": "auto",
+        "doc": {
+          "en": "Direction",
+          "fa": "جهت"
+        }
+      },
+      "question": {
+        "type": "string",
+        "doc": {
+          "en": "Optional plain-text fallback question when `<question>` child tag is omitted",
+          "fa": "پرسش متنی اختیاری در صورت نبود تگ `<question>`"
+        }
+      },
+      "explanation": {
+        "type": "string",
+        "doc": {
+          "en": "Optional plain-text fallback explanation when `<explanation>` child tag is omitted",
+          "fa": "توضیح متنی اختیاری در صورت نبود تگ `<explanation>`"
+        }
+      }
+    },
+    "children": ["question", "qopt", "explanation"]
+  },
+  "question": {
+    "kind": "block",
+    "scoped": true,
+    "description": {
+      "en": "Rich Markdown prompt inside <quiz>",
+      "fa": "متن پرسش با مارک‌داون کامل داخل <quiz>"
+    },
+    "attrs": {}
+  },
+  "qopt": {
+    "kind": "block",
+    "scoped": true,
+    "description": {
+      "en": "Option item inside <quiz>",
+      "fa": "یک گزینه داخل <quiz>"
+    },
+    "attrs": {
+      "correct": {
+        "type": "bool",
+        "default": "false",
+        "doc": {
+          "en": "Mark this option as correct",
+          "fa": "گزینهٔ صحیح است"
+        }
+      }
+    }
+  },
+  "explanation": {
+    "kind": "block",
+    "scoped": true,
+    "description": {
+      "en": "Rich Markdown feedback shown after checking <quiz>",
+      "fa": "توضیحات با مارک‌داون کامل که پس از بررسی پاسخ در <quiz> نمایش داده می‌شود"
+    },
+    "attrs": {}
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "copybox": {
+    "kind": "void",
+    "description": {
+      "en": "Polished command / snippet bar with one-click copy (HTML only)",
+      "fa": "نوار دستور یا توکن با دکمه کپی فوری (فقط HTML)"
+    },
+    "attrs": {
+      "text": {
+        "type": "string",
+        "required": true,
+        "doc": {
+          "en": "Exact text copied to clipboard",
+          "fa": "متن دقیقی که در کلیپ‌بورد کپی می‌شود"
+        }
+      },
+      "label": {
+        "type": "string",
+        "doc": {
+          "en": "Optional tag label",
+          "fa": "برچسب کوتاه اختیاری"
+        }
+      },
+      "prompt": {
+        "type": "string",
+        "doc": {
+          "en": "Optional terminal prompt prefix (e.g. `$` or `>`)",
+          "fa": "پیشوند خط فرمان (مثلاً `$`)"
+        }
+      },
+      "icon": {
+        "type": "string",
+        "doc": {
+          "en": "Optional icon beside label",
+          "fa": "آیکون اختیاری کنار برچسب"
+        }
+      },
+      "color": {
+        "type": "color",
+        "default": "sky",
+        "doc": {
+          "en": "Accent color",
+          "fa": "رنگ تأکید"
+        }
+      },
+      "dir": {
+        "type": "enum",
+        "values": [
+          "auto",
+          "rtl",
+          "ltr"
+        ],
+        "default": "auto",
+        "doc": {
+          "en": "Direction of surrounding label/button",
+          "fa": "جهت برچسب و دکمه"
+        }
+      }
+    }
+  }
+}

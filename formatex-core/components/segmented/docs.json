@@ -1,0 +1,5 @@
+{
+  "en": { "about": "Segmented control allowing single-choice switching bound directly to state or events." },
+  "fa": { "about": "سگمنت کنترل برای انتخاب تک‌گزینه‌ای متصل به استیت یا رویدادها." },
+  "example": { "en": "<segmented bind=\"view\" options=\"Table, Chart, Card\" />", "fa": "<segmented bind=\"view\" options=\"جدول, نمودار, کارت\" />" }
+}

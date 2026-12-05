@@ -12,7 +12,9 @@
 #import "/src/lib/remote.typ": is-remote, remote-path
 
 #let name-re = regex("^[\\p{L}_][\\p{L}\\p{N}_-]*$")
+#let state-name-re = regex("^[\\p{L}_$][\\p{L}\\p{N}_$]*$")
 #let var-keywords = ("if", "else", "for", "while", "in", "and", "or", "not", "let", "set", "show", "import", "include", "return", "break", "continue", "context", "true", "false", "none", "auto", "setting")
+#let state-keywords = ("if", "else", "for", "while", "do", "switch", "case", "default", "break", "continue", "return", "function", "const", "let", "var", "in", "of", "true", "false", "null", "undefined", "this", "new", "typeof", "void", "delete", "try", "catch", "finally", "throw", "class", "extends", "import", "export", "async", "await", "yield", "state", "set", "emit", "on", "setting")
 #let metadata-names = ("title", "subtitle", "author", "date", "institution", "faculty", "department", "supervisor", "advisor")
 #let number-re = regex("^-?\\d+(\\.\\d+)?$")
 #let length-re = regex("^-?\\d+(\\.\\d+)?(pt|mm|cm|in|em|%)$")
@@ -73,14 +75,122 @@
   }
 }
 
+// Parses a unified type specification into normalized dictionary `{ type, min?, max?, options?, elem?, persist? }`.
+// Supported syntax (identical across `var-types` and `state-types`):
+//   int | int(min) | int(, max) | int(min, max)
+//   number | float | number(min, max) ...
+//   bool | string | str | length | color | markdown | json | data | any
+//   enum[a, b, c]  (or enum(a, b, c), or YAML array [a, b, c])
+//   arr(T) | arr(any) | array(T) | list(T)
+#let split-args(text) = {
+  let parts = ()
+  let cur = ""
+  let paren = 0
+  let brack = 0
+  let quote = none
+  for ch in text.clusters() {
+    if quote != none {
+      cur += ch
+      if ch == quote { quote = none }
+      continue
+    }
+    if ch in ("\"", "'") {
+      quote = ch
+      cur += ch
+    } else if ch == "(" { paren += 1; cur += ch }
+    else if ch == ")" { paren = calc.max(0, paren - 1); cur += ch }
+    else if ch == "[" { brack += 1; cur += ch }
+    else if ch == "]" { brack = calc.max(0, brack - 1); cur += ch }
+    else if ch in (",", "،") and paren == 0 and brack == 0 {
+      parts.push(cur.trim())
+      cur = ""
+    } else {
+      cur += ch
+    }
+  }
+  parts.push(cur.trim())
+  parts
+}
+
+#let unquote-item(s) = {
+  let t = s.trim()
+  if t.len() >= 2 and ((t.starts-with("\"") and t.ends-with("\"")) or (t.starts-with("'") and t.ends-with("'"))) {
+    t.slice(1, -1)
+  } else { t }
+}
+
+#let parse-type-spec(raw-spec, name, at) = {
+  if raw-spec == none { return none }
+  if type(raw-spec) == array { return (type: "enum", options: raw-spec) }
+  if type(raw-spec) == dictionary {
+    let base = if "type" in raw-spec and raw-spec.type != none {
+      let inner = raw-spec.type
+      if type(inner) in (str, array) { parse-type-spec(inner, name, at) } else { (type: inner) }
+    } else { (:) }
+    let merged = base
+    for (k, v) in raw-spec {
+      if k != "type" { merged.insert(k, v) }
+    }
+    if "values" in merged and "options" not in merged { merged.insert("options", merged.values) }
+    return merged
+  }
+  let s = str(raw-spec).trim()
+  if s == "" { return none }
+  if s == "float" { return (type: "number") }
+  if s == "str" { return (type: "string") }
+  if s in ("arr", "array", "list") { return (type: "array", elem: (type: "any")) }
+  if s.starts-with("enum[") and s.ends-with("]") {
+    let inner = s.slice(5, -1).trim()
+    let opts = if inner == "" { () } else { split-args(inner).filter(x => x != "").map(x => infer(unquote-item(x))) }
+    assert(opts.len() > 0, message: at + name + " enum[...] requires at least one item")
+    return (type: "enum", options: opts)
+  }
+  if s.starts-with("enum(") and s.ends-with(")") {
+    let inner = s.slice(5, -1).trim()
+    let opts = if inner == "" { () } else { split-args(inner).filter(x => x != "").map(x => infer(unquote-item(x))) }
+    assert(opts.len() > 0, message: at + name + " enum(...) requires at least one item")
+    return (type: "enum", options: opts)
+  }
+  for prefix in ("arr(", "array(", "list(") {
+    if s.starts-with(prefix) and s.ends-with(")") {
+      let inner = s.slice(prefix.len(), -1).trim()
+      assert(inner != "", message: at + name + " " + prefix + "...) requires an element type, e.g. arr(int) or arr(any)")
+      return (type: "array", elem: parse-type-spec(inner, name, at))
+    }
+  }
+  for prefix in ("int(", "number(", "float(") {
+    if s.starts-with(prefix) and s.ends-with(")") {
+      let kind = if prefix == "int(" { "int" } else { "number" }
+      let inner = s.slice(prefix.len(), -1).trim()
+      assert(inner != "", message: at + name + " " + kind + "(...) requires min or ,max")
+      let parts = split-args(inner)
+      assert(parts.len() <= 2, message: at + name + " " + kind + "(min, max) takes at most 2 arguments")
+      let out = (type: kind)
+      let parse-bound(raw-b, label) = {
+        assert(raw-b.match(number-re) != none, message: at + name + " " + label + " bound must be a number, got " + repr(raw-b))
+        let n = infer(raw-b)
+        if kind == "int" { assert(type(n) == int, message: at + name + " " + label + " bound for int must be an integer, got " + repr(raw-b)) }
+        n
+      }
+      if parts.at(0) != "" { out.insert("min", parse-bound(parts.at(0), "min")) }
+      if parts.len() == 2 and parts.at(1) != "" { out.insert("max", parse-bound(parts.at(1), "max")) }
+      return out
+    }
+  }
+  (type: s)
+}
+
 // A value as the rule says: `raw` is what was written (or typed in `--input`); the result is a Typst value, or an error naming `name`.
-// `rule` is a list (the values it may have), a type name (bool, int, number, length, color, string, markdown, json, data) or a table
-// `{ type, min, max, options }`.
 #let convert(name, raw, rule, at, from: none) = {
   if raw == none { return none }
   if rule == none { return if type(raw) == str { infer(raw) } else { raw } }
-  let options = if type(rule) == array { rule } else if type(rule) == dictionary { rule.at("options", default: none) } else { none }
-  let kind = if type(rule) == str { rule } else if type(rule) == dictionary { rule.at("type", default: if options == none { "number" } else { "string" }) } else { "enum" }
+  let spec = parse-type-spec(rule, name, at)
+  if spec == none { return if type(raw) == str { infer(raw) } else { raw } }
+  let options = spec.at("options", default: none)
+  let has-constraint = "type" in spec or "options" in spec or "min" in spec or "max" in spec or "elem" in spec
+  if not has-constraint { return if type(raw) == str { infer(raw) } else { raw } }
+  let kind = spec.at("type", default: if options == none { "number" } else { "enum" })
+  if kind == "any" { return if type(raw) == str { infer(raw) } else { raw } }
   let value = raw
   if kind == "bool" {
     if type(raw) == str {
@@ -104,23 +214,33 @@
     if type(raw) == str and raw.starts-with("#") { value = rgb(raw) }
   } else if kind in ("json", "data") {
     if type(raw) == str { value = load-data(raw, at, from: from) }
+  } else if kind in ("array", "list", "arr") {
+    assert(type(value) == array, message: at + name + " must be an array, got " + repr(raw))
+    let elem = spec.at("elem", default: none)
+    if elem != none and elem.at("type", default: "any") != "any" {
+      value = value.enumerate().map(((i, item)) => convert(name + "[" + str(i) + "]", item, elem, at, from: from))
+    }
+  } else if kind in ("dict", "object", "map") {
+    assert(type(value) == dictionary, message: at + name + " must be an object, got " + repr(raw))
   } else if kind in ("string", "markdown") {
     if type(raw) != str { value = norm(raw) }
+  } else if kind == "enum" {
+    // checked by `options` block below
+  } else {
+    fail(at, "unknown type " + repr(kind) + " for " + name)
   }
   if options != none {
-    assert(type(options) == array, message: at + name + " lists its values as [a, b, c]")
+    assert(type(options) == array, message: at + name + " lists its values as enum[a, b, c] or [a, b, c]")
     let found = options.find(option => norm(option) == norm(value))
     assert(found != none, message: at + name + " must be one of " + options.map(norm).join(", ") + ", got " + repr(norm(raw)))
     value = found
   }
-  if type(rule) == dictionary {
-    let low = rule.at("min", default: none)
-    let high = rule.at("max", default: none)
-    if low != none or high != none {
-      assert(type(value) in (int, float), message: at + name + " must be a number, got " + repr(norm(raw)))
-      assert(low == none or value >= low, message: at + name + " must be " + str(low) + " or more, got " + str(value))
-      assert(high == none or value <= high, message: at + name + " must be " + str(high) + " or less, got " + str(value))
-    }
+  let low = spec.at("min", default: none)
+  let high = spec.at("max", default: none)
+  if low != none or high != none {
+    assert(type(value) in (int, float), message: at + name + " must be a number, got " + repr(norm(raw)))
+    if low != none { assert(value >= low, message: at + name + " must be " + str(low) + " or more, got " + str(value)) }
+    if high != none { assert(value <= high, message: at + name + " must be " + str(high) + " or less, got " + str(value)) }
   }
   value
 }
@@ -220,4 +340,70 @@
     out.insert(name, if rule == none { value } else { convert(name, value, rule, at, from: from) })
   }
   out
+}
+
+#let to-json-value(value) = {
+  let t = type(value)
+  if t == color { value.to-hex() }
+  else if t in (length, ratio, relative, angle, fraction) { repr(value) }
+  else if t == array { value.map(to-json-value) }
+  else if t == dictionary { value.pairs().map(((k, v)) => (k, to-json-value(v))).to-dict() }
+  else { value }
+}
+
+#let make-state-env(base, front, base-types, front-types, var-names, inputs, locate, from: none) = {
+  let tables(a, b, what) = {
+    let out = (:)
+    for layer in (a, b) {
+      if layer == none { continue }
+      assert(type(layer) == dictionary, message: what + " must be `name: value` lines")
+      for (key, value) in layer { out.insert(key, value) }
+    }
+    out
+  }
+  let given = tables(base, front, "state")
+  let rules = tables(base-types, front-types, "state-types")
+  let front-keys = if type(front) == dictionary { front.keys() } else { () }
+  let names = ()
+  for key in given.keys() + rules.keys() + inputs.keys().filter(k => k.starts-with("state.")).map(k => k.slice(6)) {
+    if key not in names { names.push(key) }
+  }
+  let values = (:)
+  let json-values = (:)
+  let persist-map = (:)
+  let rule-meta = (:)
+  for name in names {
+    let at = locate("state", name)
+    assert(not name.starts-with("_"), message: at + "a state name cannot start with `_`, got " + repr(name))
+    assert(name.match(state-name-re) != none and name not in state-keywords, message: at + "a state name must be a valid JS identifier (letters, digits, _, $, no `-`, and not reserved `" + name + "`), got " + repr(name))
+    assert(name not in var-names, message: at + "state variable `" + name + "` cannot reuse a `vars` name")
+    assert(upper(name) != name or lower(name) == name, message: at + "a name in capitals (" + name + ") is reserved")
+    let rule = rules.at(name, default: none)
+    let from-input = "state." + name in inputs
+    let raw = if from-input { inputs.at("state." + name) } else { given.at(name, default: none) }
+    let var-from = if not from-input and name in front-keys { from } else { none }
+    let converted = convert(name, raw, rule, at, from: var-from)
+    values.insert(name, converted)
+    json-values.insert(name, to-json-value(converted))
+    let spec = parse-type-spec(rule, name, locate("state-types", name))
+    let persist = if spec != none and type(spec) == dictionary {
+      let p = spec.at("persist", default: false)
+      assert(type(p) == bool, message: locate("state-types", name) + name + ".persist must be true or false, got " + repr(p))
+      p
+    } else { false }
+    persist-map.insert(name, persist)
+    let serialize-spec(sp) = {
+      if sp == none { return (:) }
+      let m = (:)
+      if "type" in sp { m.insert("type", sp.at("type")) }
+      if "min" in sp { m.insert("min", sp.at("min")) }
+      if "max" in sp { m.insert("max", sp.at("max")) }
+      if "options" in sp { m.insert("options", sp.at("options").map(to-json-value)) }
+      if "elem" in sp and sp.at("elem") != none { m.insert("elem", serialize-spec(sp.at("elem"))) }
+      m
+    }
+    let meta = (persist: persist) + serialize-spec(spec)
+    rule-meta.insert(name, meta)
+  }
+  (values: values, json-values: json-values, persist: persist-map, rules: rule-meta)
 }

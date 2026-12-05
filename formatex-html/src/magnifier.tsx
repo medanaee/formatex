@@ -1,12 +1,25 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 
-const LENS_SIZE = 200
-const LENS_RADIUS = LENS_SIZE / 2
-const INNER_SIZE = LENS_SIZE - 18 // 9px metallic bezel padding on each side (182px)
-const MAP_SIZE = INNER_SIZE * 3 // 2x HiDPI optical maps (364px) for silky smooth refraction
-const DEFAULT_MAG = 2.0
-const MIN_MAG = 1.4
-const MAX_MAG = 4.0
+const DESKTOP_LENS_SIZE = 200
+const MOBILE_LENS_SIZE = 168
+const RING_PADDING = 9
+export const DEFAULT_MAG = 2.0
+export const MIN_MAG = 1.4
+export const MAX_MAG = 4.0
+
+function detectCoarsePointer(): boolean {
+  if (typeof window === "undefined") return false
+  try {
+    if (window.matchMedia?.("(pointer: coarse)").matches) return true
+    if (window.matchMedia?.("(pointer: fine)").matches) return false
+  } catch {}
+  return "ontouchstart" in window && typeof navigator !== "undefined" && navigator.maxTouchPoints > 0
+}
+
+function lensSizeForViewport(): number {
+  if (typeof window === "undefined") return DESKTOP_LENS_SIZE
+  return window.innerWidth < 640 ? MOBILE_LENS_SIZE : DESKTOP_LENS_SIZE
+}
 
 interface LiquidGlassMaps {
   displacementUrl: string
@@ -19,7 +32,7 @@ interface LiquidGlassMaps {
  * on a convex squircle surface profile: flat/clear center, smoothly refracting curved rim,
  * plus a physically-derived Fresnel specular rim highlight map.
  */
-function buildLiquidGlassMaps(size: number): LiquidGlassMaps {
+function buildLiquidGlassMaps(size: number, innerSize = size / 3): LiquidGlassMaps {
   try {
     const dispCanvas = document.createElement("canvas")
     dispCanvas.width = size
@@ -162,7 +175,7 @@ function buildLiquidGlassMaps(size: number): LiquidGlassMaps {
     specCtx.putImageData(specImg, 0, 0)
 
     // Physical scale in CSS pixels (~13px max shift right at the curved glass rim, ~0px in center)
-    const pixelScale = Math.round(Math.min(25, Math.max(10, maxDisp * (INNER_SIZE / 2) * 0.3)))
+    const pixelScale = Math.round(Math.min(25, Math.max(10, maxDisp * (innerSize / 2) * 0.3)))
     return {
       displacementUrl: dispCanvas.toDataURL("image/png"),
       specularUrl: specCanvas.toDataURL("image/png"),
@@ -179,23 +192,53 @@ export interface MagnifierProps {
   theme: string
   feel: string
   width: string
+  language?: "fa" | "en"
+  mag?: number
+  onMagChange?: (next: number) => void
+  onClose?: () => void
 }
 
-export function Magnifier({ content, zoom, theme, feel, width }: MagnifierProps) {
+export function Magnifier({ content, zoom, theme, feel, width, language = "en", mag, onMagChange, onClose }: MagnifierProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const docRef = useRef<HTMLDivElement>(null)
+  const [lensSize, setLensSize] = useState(lensSizeForViewport)
+  const lensRadiusRef = useRef(lensSize / 2)
+  lensRadiusRef.current = lensSize / 2
+  const innerSize = lensSize - RING_PADDING * 2
+  const [touchMode, setTouchMode] = useState(detectCoarsePointer)
+  const touchModeRef = useRef(touchMode)
+  touchModeRef.current = touchMode
+  const [dragging, setDragging] = useState(false)
+  const initialMag = typeof mag === "number" ? Math.max(MIN_MAG, Math.min(MAX_MAG, mag)) : DEFAULT_MAG
+  const [magDisplay, setMagDisplay] = useState(initialMag)
   const posRef = useRef<{ x: number; y: number }>({
     x: typeof window !== "undefined" ? window.innerWidth / 2 : 300,
-    y: typeof window !== "undefined" ? Math.max(180, window.innerHeight / 2) : 300,
+    y: typeof window !== "undefined" ? Math.max(160, Math.min(window.innerHeight - 120, window.innerHeight * 0.45)) : 300,
   })
-  const magRef = useRef(DEFAULT_MAG)
+  const magRef = useRef(initialMag)
+  const onMagChangeRef = useRef(onMagChange)
+  onMagChangeRef.current = onMagChange
   const hiddenRef = useRef(false)
+  const scheduleRef = useRef<() => void>(() => {})
+  const activeTouches = useRef<Map<number, { x: number; y: number }>>(new Map())
+  const dragOffset = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 })
+  const pinchStart = useRef<{ dist: number; mag: number } | null>(null)
   const [maps, setMaps] = useState<LiquidGlassMaps>({ displacementUrl: "", specularUrl: "", scale: 0 })
 
   useEffect(() => {
-    setMaps(buildLiquidGlassMaps(MAP_SIZE))
-  }, [])
+    if (typeof mag !== "number") return
+    const clamped = Math.max(MIN_MAG, Math.min(MAX_MAG, Math.round(mag * 10) / 10))
+    if (magRef.current !== clamped) {
+      magRef.current = clamped
+      setMagDisplay(clamped)
+      scheduleRef.current()
+    }
+  }, [mag])
+
+  useEffect(() => {
+    setMaps(buildLiquidGlassMaps(innerSize * 3, innerSize))
+  }, [innerSize])
 
   // Sync cloned document markup (without duplicate IDs or preview hooks) and match live width.
   useEffect(() => {
@@ -222,7 +265,30 @@ export function Magnifier({ content, zoom, theme, feel, width }: MagnifierProps)
     return () => observer?.disconnect()
   }, [content, zoom, theme, feel, width])
 
-  // Follow pointer, scroll, resize, and Shift/Alt+wheel zoom at 60fps via direct transform updates.
+  const clampTouchPos = (x: number, y: number) => {
+    const r = lensRadiusRef.current
+    const marginX = Math.max(24, r * 0.35)
+    const minY = 56
+    const maxY = Math.max(minY, window.innerHeight - Math.max(24, r * 0.35))
+    return {
+      x: Math.max(marginX, Math.min(window.innerWidth - marginX, x)),
+      y: Math.max(minY, Math.min(maxY, y)),
+    }
+  }
+
+  const applyMag = (raw: number) => {
+    const next = Math.max(MIN_MAG, Math.min(MAX_MAG, Math.round(raw * 10) / 10))
+    magRef.current = next
+    setMagDisplay(next)
+    onMagChangeRef.current?.(next)
+    scheduleRef.current()
+  }
+
+  const stepMag = (delta: number) => {
+    applyMag(magRef.current + delta)
+  }
+
+  // Follow mouse on desktop, and stay responsive to scroll/resize/wheel while letting touch drag the loupe directly.
   useEffect(() => {
     let raf = 0
 
@@ -233,26 +299,28 @@ export function Magnifier({ content, zoom, theme, feel, width }: MagnifierProps)
       const main = document.querySelector("main.fx-doc") as HTMLElement | null
       if (!root || !stage || !main) return
 
+      const radius = lensRadiusRef.current
       const { x, y } = posRef.current
       const mag = magRef.current
       const rect = main.getBoundingClientRect()
 
       root.style.opacity = hiddenRef.current ? "0" : "1"
-      root.style.transform = `translate3d(${x - LENS_RADIUS}px, ${y - LENS_RADIUS}px, 0)`
+      root.style.transform = `translate3d(${x - radius}px, ${y - radius}px, 0)`
 
       const dx = x - rect.left
       const dy = y - rect.top
-      const tx = LENS_RADIUS - dx * mag
-      const ty = LENS_RADIUS - dy * mag
+      const tx = radius - dx * mag
+      const ty = radius - dy * mag
       stage.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${mag})`
     }
 
     const schedule = () => {
       if (!raf) raf = window.requestAnimationFrame(update)
     }
+    scheduleRef.current = schedule
 
     const setCursorHidden = (hide: boolean) => {
-      if (hide) document.documentElement.dataset.fxLoupe = "1"
+      if (hide && !touchModeRef.current) document.documentElement.dataset.fxLoupe = "1"
       else delete document.documentElement.dataset.fxLoupe
     }
 
@@ -263,6 +331,18 @@ export function Magnifier({ content, zoom, theme, feel, width }: MagnifierProps)
     }
 
     const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") {
+        if (!touchModeRef.current) {
+          touchModeRef.current = true
+          setTouchMode(true)
+          setCursorHidden(false)
+        }
+        return
+      }
+      if (touchModeRef.current) {
+        touchModeRef.current = false
+        setTouchMode(false)
+      }
       posRef.current = { x: e.clientX, y: e.clientY }
       const overChrome = isOverChrome(e.target, e.clientY)
       hiddenRef.current = overChrome
@@ -270,31 +350,56 @@ export function Magnifier({ content, zoom, theme, feel, width }: MagnifierProps)
       schedule()
     }
 
-    const onPointerLeave = () => {
+    const onPointerLeave = (e: PointerEvent) => {
+      if (touchModeRef.current || e.pointerType !== "mouse") return
       hiddenRef.current = true
       setCursorHidden(false)
       schedule()
     }
 
-    const onScrollOrResize = () => schedule()
+    const onScroll = () => schedule()
+    const onResize = () => {
+      const nextSize = lensSizeForViewport()
+      setLensSize(prev => (prev === nextSize ? prev : nextSize))
+      if (touchModeRef.current) {
+        posRef.current = clampTouchPos(posRef.current.x, posRef.current.y)
+      }
+      schedule()
+    }
 
     const onWheel = (e: WheelEvent) => {
       if (!e.shiftKey && !e.altKey) return
       e.preventDefault()
       const delta = e.deltaY < 0 ? 0.2 : -0.2
-      magRef.current = Math.max(MIN_MAG, Math.min(MAX_MAG, Math.round((magRef.current + delta) * 10) / 10))
-      schedule()
+      applyMag(magRef.current + delta)
     }
 
-    setCursorHidden(true)
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const target = e.target as HTMLElement | null
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return
+      if (e.key === "+" || e.key === "=") {
+        e.preventDefault()
+        applyMag(magRef.current + 0.3)
+      } else if (e.key === "-" || e.key === "_") {
+        e.preventDefault()
+        applyMag(magRef.current - 0.3)
+      } else if (e.key === "0") {
+        e.preventDefault()
+        applyMag(DEFAULT_MAG)
+      }
+    }
+
+    setCursorHidden(!touchModeRef.current)
     update()
 
     window.addEventListener("pointermove", onPointerMove, { passive: true })
     window.addEventListener("pointerdown", onPointerMove, { passive: true })
     document.addEventListener("pointerleave", onPointerLeave)
-    window.addEventListener("scroll", onScrollOrResize, { passive: true, capture: true })
-    window.addEventListener("resize", onScrollOrResize, { passive: true })
+    window.addEventListener("scroll", onScroll, { passive: true, capture: true })
+    window.addEventListener("resize", onResize, { passive: true })
     window.addEventListener("wheel", onWheel, { passive: false })
+    window.addEventListener("keydown", onKeyDown)
 
     return () => {
       if (raf) window.cancelAnimationFrame(raf)
@@ -302,18 +407,74 @@ export function Magnifier({ content, zoom, theme, feel, width }: MagnifierProps)
       window.removeEventListener("pointermove", onPointerMove)
       window.removeEventListener("pointerdown", onPointerMove)
       document.removeEventListener("pointerleave", onPointerLeave)
-      window.removeEventListener("scroll", onScrollOrResize, true)
-      window.removeEventListener("resize", onScrollOrResize)
+      window.removeEventListener("scroll", onScroll, true)
+      window.removeEventListener("resize", onResize)
       window.removeEventListener("wheel", onWheel)
+      window.removeEventListener("keydown", onKeyDown)
     }
-  }, [])
+  }, [lensSize])
+
+  const onGrabPointerDown = (e: ReactPointerEvent<Element>) => {
+    if (e.pointerType === "mouse") return
+    e.preventDefault()
+    e.stopPropagation()
+    if (!touchModeRef.current) {
+      touchModeRef.current = true
+      setTouchMode(true)
+    }
+    hiddenRef.current = false
+    try { (e.currentTarget as Element & { setPointerCapture?: (id: number) => void }).setPointerCapture?.(e.pointerId) } catch {}
+    activeTouches.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (activeTouches.current.size === 1) {
+      dragOffset.current = { dx: posRef.current.x - e.clientX, dy: posRef.current.y - e.clientY }
+      pinchStart.current = null
+      setDragging(true)
+    } else if (activeTouches.current.size === 2) {
+      const [p1, p2] = Array.from(activeTouches.current.values())
+      pinchStart.current = { dist: Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y)), mag: magRef.current }
+    }
+  }
+
+  const onGrabPointerMove = (e: ReactPointerEvent<Element>) => {
+    if (e.pointerType === "mouse" || !activeTouches.current.has(e.pointerId)) return
+    e.preventDefault()
+    e.stopPropagation()
+    activeTouches.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (activeTouches.current.size >= 2 && pinchStart.current) {
+      const [p1, p2] = Array.from(activeTouches.current.values())
+      const dist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y))
+      applyMag(pinchStart.current.mag * (dist / pinchStart.current.dist))
+      return
+    }
+    posRef.current = clampTouchPos(e.clientX + dragOffset.current.dx, e.clientY + dragOffset.current.dy)
+    scheduleRef.current()
+  }
+
+  const onGrabPointerEnd = (e: ReactPointerEvent<Element>) => {
+    if (!activeTouches.current.has(e.pointerId)) return
+    activeTouches.current.delete(e.pointerId)
+    pinchStart.current = null
+    if (activeTouches.current.size === 1) {
+      const [remaining] = Array.from(activeTouches.current.values())
+      dragOffset.current = { dx: posRef.current.x - remaining.x, dy: posRef.current.y - remaining.y }
+    } else if (activeTouches.current.size === 0) {
+      setDragging(false)
+    }
+  }
 
   const scaleG = maps.scale
   const scaleR = Math.round((scaleG + 3) * 10) / 10
   const scaleB = Math.round(Math.max(0, scaleG - 2.5) * 10) / 10
+  const handleOffset = Math.round(lensSize * 0.79)
+  const fa = language === "fa"
 
   return (
-    <div ref={rootRef} className="fx-loupe" aria-hidden="true">
+    <div
+      ref={rootRef}
+      className={`fx-loupe${touchMode ? " is-touch" : ""}${dragging ? " is-dragging" : ""}`}
+      style={{ width: `${lensSize}px`, height: `${lensSize}px` }}
+      aria-hidden={!touchMode}
+    >
       {maps.displacementUrl && (
         <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
           <defs>
@@ -321,12 +482,12 @@ export function Magnifier({ content, zoom, theme, feel, width }: MagnifierProps)
               id="fx-loupe-distort"
               x="0"
               y="0"
-              width={INNER_SIZE}
-              height={INNER_SIZE}
+              width={innerSize}
+              height={innerSize}
               filterUnits="userSpaceOnUse"
               colorInterpolationFilters="sRGB"
             >
-              <feImage href={maps.displacementUrl} x="0" y="0" width={INNER_SIZE} height={INNER_SIZE} preserveAspectRatio="none" result="map" />
+              <feImage href={maps.displacementUrl} x="0" y="0" width={innerSize} height={innerSize} preserveAspectRatio="none" result="map" />
               {/* Radial chromatic dispersion on the curved Liquid Glass rim */}
               <feDisplacementMap in="SourceGraphic" in2="map" scale={scaleR} xChannelSelector="R" yChannelSelector="G" result="dispR" />
               <feColorMatrix in="dispR" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="chanR" />
@@ -340,7 +501,26 @@ export function Magnifier({ content, zoom, theme, feel, width }: MagnifierProps)
           </defs>
         </svg>
       )}
-      <div className="fx-loupe-ring">
+      {touchMode && (
+        <div
+          className="fx-loupe-controls"
+          role="toolbar"
+          aria-label={fa ? "کنترل ذره‌بین" : "Magnifier controls"}
+          onPointerDown={e => e.stopPropagation()}
+        >
+          <button type="button" className="fx-loupe-ctrl-btn" aria-label={fa ? "کاهش بزرگ‌نمایی" : "Zoom out"} onClick={() => stepMag(-0.3)}>−</button>
+          <span className="fx-loupe-ctrl-val" dir="ltr">{magDisplay.toFixed(1)}×</span>
+          <button type="button" className="fx-loupe-ctrl-btn" aria-label={fa ? "افزایش بزرگ‌نمایی" : "Zoom in"} onClick={() => stepMag(0.3)}>+</button>
+          {onClose && <button type="button" className="fx-loupe-ctrl-btn is-close" aria-label={fa ? "بستن ذره‌بین" : "Close magnifier"} onClick={onClose}>×</button>}
+        </div>
+      )}
+      <div
+        className="fx-loupe-ring"
+        onPointerDown={onGrabPointerDown}
+        onPointerMove={onGrabPointerMove}
+        onPointerUp={onGrabPointerEnd}
+        onPointerCancel={onGrabPointerEnd}
+      >
         <div className="fx-loupe-lens">
           <div className="fx-loupe-lens-inner" style={maps.displacementUrl ? { filter: "url(#fx-loupe-distort)" } : undefined}>
             <div ref={stageRef} className="fx-loupe-stage">
@@ -351,7 +531,16 @@ export function Magnifier({ content, zoom, theme, feel, width }: MagnifierProps)
           <div className="fx-loupe-glass" />
         </div>
       </div>
-      <svg className="fx-loupe-handle" viewBox="0 0 110 110" aria-hidden="true">
+      <svg
+        className="fx-loupe-handle"
+        style={{ left: `${handleOffset}px`, top: `${handleOffset}px` }}
+        viewBox="0 0 110 110"
+        aria-hidden="true"
+        onPointerDown={onGrabPointerDown}
+        onPointerMove={onGrabPointerMove}
+        onPointerUp={onGrabPointerEnd}
+        onPointerCancel={onGrabPointerEnd}
+      >
         <defs>
           <linearGradient id="fx-loupe-ferrule" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#d8dde4" />

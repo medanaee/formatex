@@ -1,0 +1,108 @@
+.lc-fc {
+  --lc-fc: var(--fx-paint, var(--accent));
+  --lc-radius: var(--fx-radius-box, 0px);
+  margin-block: calc(0.95em * var(--fx-space, 1));
+}
+.lc-fc-surface {
+  width: 100%;
+  min-height: 8.5em;
+  display: flex;
+  flex-direction: column;
+  padding: 0.9em 1.1em 1.05em;
+  border-radius: var(--lc-radius);
+  border: 1px solid color-mix(in srgb, var(--lc-fc) 34%, var(--code-stroke, var(--rule)));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--lc-fc) 10%, var(--bg)), var(--bg) 72%);
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  box-shadow: 0 2px 12px color-mix(in srgb, var(--fg) 5%, transparent);
+  transition: transform .16s ease, border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.lc-fc-surface:hover {
+  border-color: var(--lc-fc);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--lc-fc) 14%, transparent);
+}
+.lc-fc-surface:active {
+  transform: scale(0.992);
+}
+.lc-fc-surface:focus-visible {
+  outline: 2px solid var(--lc-fc);
+  outline-offset: 2px;
+}
+.lc-fc.is-flipped .lc-fc-surface {
+  background: var(--bg);
+  border-color: var(--lc-fc);
+  box-shadow: inset 0 3px 0 var(--lc-fc), 0 4px 16px color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.lc-fc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65em;
+  padding-bottom: 0.6em;
+  border-bottom: 1px dashed color-mix(in srgb, var(--code-stroke, var(--rule)) 78%, transparent);
+}
+.lc-fc-face-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: 0.78em;
+  font-weight: 700;
+  color: var(--fx-icon, var(--lc-fc));
+}
+.lc-fc-top-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+}
+.lc-fc-tag {
+  font-size: 0.75em;
+  font-weight: 600;
+  padding: 0.14em 0.55em;
+  border-radius: var(--fx-radius-badge, 0px);
+  background: var(--code-bg);
+  color: var(--muted);
+}
+.lc-fc-flip-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  font-size: 0.78em;
+  color: var(--muted);
+}
+.lc-fc-body {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 0.85em;
+}
+.lc-fc-front-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.45em;
+}
+.lc-fc-front-text {
+  font-size: 1.15em;
+  line-height: 1.5;
+}
+.lc-fc-hint {
+  font-size: 0.86em;
+  color: var(--muted);
+}
+.lc-fc-back-wrap {
+  width: 100%;
+  align-self: flex-start;
+  text-align: start;
+  animation: lcFcReveal .18s ease;
+}
+.lc-fc-back-wrap > .fx-slot > :first-child { margin-top: 0; }
+.lc-fc-back-wrap > .fx-slot > :last-child { margin-bottom: 0; }
+.lc-fc-back-wrap > .fx-slot > :last-child { margin-bottom: 0; }
+@keyframes lcFcReveal {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}

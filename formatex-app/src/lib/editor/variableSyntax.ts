@@ -13,10 +13,14 @@ export interface ExpressionRange {
   to: number | null
   /** The code, as ranges: the parts outside the `[ ... ]` texts of Markdown (the brackets are in them). */
   code: [number, number][]
-  /** The Markdown texts, as ranges between the brackets. */
+  /** The Markdown texts, as ranges between the brackets (split around nested `{{ }}` / `{% %}`). */
   markdown: [number, number][]
+  /** Full `[innerStart, closeBracketPos]` spans of each `[ ... ]` or `#[ ... ]` block before nested splitting. */
+  slots?: [number, number][]
   /** Nothing but a name (`year`, `setting.theme`), which is printed. */
   plain: boolean
+  /** Reactive JS expression (`{% ... %}` rather than `{{ ... }}`). */
+  reactive?: boolean
   /** It stands in the open tag of a component, as the value of an attribute. */
   inTag: boolean
   /** The places of the values of the page (PAGE, PAGES, SECTION, SECTION_NUMBER) in the code. */
@@ -116,29 +120,40 @@ export function maskText(text: string): string {
 const PLAIN_NAME = /^\s*[\p{L}_][\p{L}\p{N}_-]*(?:\.[\p{L}\p{N}_-]+)*\s*$/u
 const PAGE_NAME = /\b(?:PAGES|PAGE|SECTION_NUMBER|SECTION)\b/g
 
-/** Code from `start` to its `}}`. Returns the index after the `}}`, or the end of the text when it is not closed. */
-function scanCode(s: string, start: number, out: ExpressionRange[], expr: ExpressionRange): number {
+/** Code from `start` to its closing `}}` or `%}`. Returns the index after the closer, or end of text when unclosed. */
+function scanCode(s: string, start: number, out: ExpressionRange[], expr: ExpressionRange, reactive: boolean): number {
   let i = start
   let depth = 0
   let from = start
   while (i < s.length) {
     const c = s[i]
-    if (c === '"' || c === "'") {
+    if (c === '"' || c === "'" || (reactive && c === "`")) {
+      const q = c
       i++
-      while (i < s.length && s[i] !== c && s[i] !== "\n") i += s[i] === "\\" ? 2 : 1
+      while (i < s.length && s[i] !== q && (q === "`" || s[i] !== "\n")) i += s[i] === "\\" ? 2 : 1
       i++
     } else if (c === "/" && s[i + 1] === "/") {
       while (i < s.length && s[i] !== "\n") i++
     } else if (c === "/" && s[i + 1] === "*") {
       const end = s.indexOf("*/", i + 2)
       i = end < 0 ? s.length : end + 2
-    } else if (c === "(" || c === "{") {
+    } else if (reactive && c === "%" && s[i + 1] === "}") {
+      expr.code.push([from, i])
+      return i + 2
+    } else if (reactive && c === "#" && s[i + 1] === "[") {
+      expr.code.push([from, i + 2])
+      const slotStart = i + 2
+      i = scanMarkdown(s, slotStart, out, expr)
+      const closeBracket = s[i - 1] === "]" ? i - 1 : i
+      ;(expr.slots ??= []).push([slotStart, closeBracket])
+      from = i - 1
+    } else if (!reactive && (c === "(" || c === "{")) {
       depth++
       i++
-    } else if (c === ")") {
+    } else if (!reactive && c === ")") {
       depth--
       i++
-    } else if (c === "}") {
+    } else if (!reactive && c === "}") {
       if (depth > 0) {
         depth--
         i++
@@ -146,7 +161,7 @@ function scanCode(s: string, start: number, out: ExpressionRange[], expr: Expres
         expr.code.push([from, i])
         return i + 2
       } else i++
-    } else if (c === "[") {
+    } else if (!reactive && c === "[") {
       expr.code.push([from, i + 1])
       i = scanMarkdown(s, i + 1, out, expr)
       from = i - 1
@@ -157,7 +172,7 @@ function scanCode(s: string, start: number, out: ExpressionRange[], expr: Expres
   return s.length
 }
 
-/** A text of Markdown from just after its `[`. Returns the index after the `]`. */
+/** A text of Markdown from just after its `[` or `#[`. Returns the index after the `]`. */
 function scanMarkdown(s: string, start: number, out: ExpressionRange[], expr: ExpressionRange): number {
   let i = start
   let depth = 0
@@ -175,11 +190,13 @@ function scanMarkdown(s: string, start: number, out: ExpressionRange[], expr: Ex
       }
       depth--
       i++
-    } else if (c === "{" && s[i + 1] === "{") {
+    } else if (c === "{" && (s[i + 1] === "{" || s[i + 1] === "%")) {
+      const reactive = s[i + 1] === "%"
       expr.markdown.push([from, i])
-      const inner = openExpression(s, i)
-      i = scanCode(s, i + 2, out, inner)
-      inner.to = i >= s.length && s.slice(i - 2, i) !== "}}" ? null : i
+      const inner = openExpression(s, i, reactive)
+      i = scanCode(s, i + 2, out, inner, reactive)
+      const closeMark = reactive ? "%}" : "}}"
+      inner.to = i >= s.length && s.slice(i - 2, i) !== closeMark ? null : i
       finish(inner, s)
       out.push(inner)
       from = i
@@ -189,37 +206,96 @@ function scanMarkdown(s: string, start: number, out: ExpressionRange[], expr: Ex
   return s.length
 }
 
-function openExpression(s: string, from: number): ExpressionRange {
-  const before = s.slice(0, from)
-  const line = before.slice(before.lastIndexOf("\n") + 1)
-  const open = line.lastIndexOf("<")
-  const inTag = open >= 0 && /^<[A-Za-z]/.test(line.slice(open)) && line.lastIndexOf(">") < open
-  return { from, to: null, code: [], markdown: [], plain: false, inTag, page: [] }
+function openExpression(s: string, from: number, reactive: boolean): ExpressionRange {
+  const windowStart = Math.max(0, from - 4000)
+  const blankIdx = s.lastIndexOf("\n\n", from)
+  const start = blankIdx >= windowStart ? blankIdx + 2 : windowStart
+  const before = s.slice(start, from)
+  let open = -1
+  let quote = ""
+  for (let i = 0; i < before.length; i++) {
+    const ch = before[i]
+    if (quote) {
+      if (ch === "\\" && quote !== "`") { i++; continue }
+      if (ch === quote) quote = ""
+      continue
+    }
+    if (open >= 0 && (ch === '"' || ch === "'")) quote = ch
+    else if (ch === "<" && /^<[A-Za-z][\w-]*(?=[\s>/]|$)/.test(before.slice(i))) open = i
+    else if (ch === ">") open = -1
+  }
+  const inTag = open >= 0
+  return { from, to: null, code: [], markdown: [], plain: false, reactive, inTag, page: [] }
 }
 
 function finish(expr: ExpressionRange, s: string): void {
   const code = expr.code.map(([a, b]) => s.slice(a, b)).join("")
-  expr.plain = expr.markdown.length === 0 && PLAIN_NAME.test(code)
+  expr.plain = !expr.reactive && expr.markdown.length === 0 && PLAIN_NAME.test(code)
   for (const [a, b] of expr.code) for (const match of s.slice(a, b).matchAll(PAGE_NAME)) expr.page.push([a + match.index, a + match.index + match[0].length])
 }
 
-/** The `{{ ... }}` of a text, in the order they start (an expression inside the Markdown of another comes with it). */
+/** Masks comments, fenced code blocks, math, and outside-expression inline backticks while preserving length/lines. */
+function maskOuterText(text: string): string {
+  let out = blankComments(text)
+  const lines = out.split("\n")
+  let fence = ""
+  for (let i = 0; i < lines.length; i++) {
+    const match = /^\s{0,3}(`{3,}|~{3,})/.exec(lines[i])
+    if (match) {
+      const mark = match[1][0]
+      if (fence === "") fence = mark
+      else if (mark === fence) fence = ""
+      lines[i] = blank(lines[i])
+    } else if (fence !== "") {
+      lines[i] = blank(lines[i])
+    } else {
+      // Mask inline `...` outside reactive `{% ... %}` expressions (template literals inside `{% %}` stay intact).
+      let line = lines[i]
+      if (!line.includes("{%")) line = line.replace(/`[^`\n]*`/g, blank)
+      lines[i] = line
+    }
+  }
+  out = lines.join("\n")
+  // Mask raw <react>...</react> bodies so JSX `style={{ ... }}` is not highlighted as a Formatex `{{ var }}` expression.
+  out = out.replace(/(<react(?:\s(?:[^<>"']|"[^"]*"|'[^']*')*)?>)([\s\S]*?)(<\/react>)/g, (_m, open, body, close) => open + blank(body) + close)
+  for (const region of mathRegions(text)) {
+    if (!region.closed && region.kind === "latex") continue
+    out = out.slice(0, region.from) + blank(out.slice(region.from, region.to)) + out.slice(region.to)
+  }
+  return out
+}
+
+/** The `{{ ... }}` and `{% ... %}` expressions of a text, in the order they start. */
 export function findExpressions(text: string): ExpressionRange[] {
-  if (!text.includes("{{")) return []
-  const masked = maskText(text)
+  if (!text.includes("{{") && !text.includes("{%")) return []
+  const masked = maskOuterText(text)
   const found: ExpressionRange[] = []
-  let at = masked.indexOf("{{")
-  while (at >= 0) {
+  let pos = 0
+  while (pos < masked.length) {
+    const iMust = masked.indexOf("{{", pos)
+    const iReact = masked.indexOf("{%", pos)
+    const at = iMust < 0 ? iReact : iReact < 0 ? iMust : Math.min(iMust, iReact)
+    if (at < 0) break
     if (masked[at - 1] === "\\") {
-      at = masked.indexOf("{{", at + 2)
+      pos = at + 2
       continue
     }
-    const expr = openExpression(masked, at)
-    const end = scanCode(masked, at + 2, found, expr)
-    expr.to = end >= masked.length && masked.slice(end - 2, end) !== "}}" ? null : end
+    // Skip inline `...` code spans before expressions on lines that also contain `{%`
+    const lineStart = masked.lastIndexOf("\n", at - 1) + 1
+    const beforeOnLine = masked.slice(lineStart, at)
+    if ((beforeOnLine.match(/`/g)?.length ?? 0) % 2 === 1) {
+      const closeTick = masked.indexOf("`", at)
+      pos = closeTick >= 0 && !masked.slice(at, closeTick).includes("\n") ? closeTick + 1 : at + 2
+      continue
+    }
+    const reactive = masked[at + 1] === "%"
+    const expr = openExpression(masked, at, reactive)
+    const end = scanCode(masked, at + 2, found, expr, reactive)
+    const closeMark = reactive ? "%}" : "}}"
+    expr.to = end >= masked.length && masked.slice(end - 2, end) !== closeMark ? null : end
     finish(expr, masked)
     found.push(expr)
-    at = masked.indexOf("{{", end)
+    pos = end
   }
   return found.sort((a, b) => a.from - b.from)
 }
@@ -235,14 +311,14 @@ export function expressionAt(text: string, pos: number): { expr: ExpressionRange
   return { expr: best, code, inMarkdown }
 }
 
-/** Whether a line starts a `{{` that is closed on a later line (it can fold), and where the `}}` is. */
+/** Whether a line starts a `{{` or `{%` that is closed on a later line (it can fold), and where the closer is. */
 export function expressionFold(text: string, lineStart: number, lineEnd: number): { from: number; to: number } | null {
   const line = text.slice(lineStart, lineEnd)
-  if (!line.includes("{{")) return null
+  if (!line.includes("{{") && !line.includes("{%")) return null
   for (const expr of findExpressions(text)) {
     if (expr.from < lineStart || expr.from >= lineEnd || expr.to === null) continue
     if (expr.to <= lineEnd) continue
-    // The `}}` stays visible: the fold ends where its line starts
+    // The closing delimiter stays visible: the fold ends where its line starts
     const close = expr.to - 2
     const closeLineStart = text.lastIndexOf("\n", close - 1) + 1
     if (closeLineStart - 1 <= lineEnd) return null

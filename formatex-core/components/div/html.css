@@ -7,3 +7,6 @@
 .fx-div > :last-child {
   margin-block-end: 0;
 }
+.fx-div:is(.flex, .inline-flex) > p {
+  margin-block: 0;
+}

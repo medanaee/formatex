@@ -1,0 +1,54 @@
+{
+  "flashcard": {
+    "kind": "block",
+    "description": {
+      "en": "Polished two-sided study flashcard (HTML only)",
+      "fa": "فلش‌کارت مروری دوطرفه با پشتیبانی مارک‌داون (فقط HTML)"
+    },
+    "attrs": {
+      "front": {
+        "type": "string",
+        "required": true,
+        "doc": {
+          "en": "Question or prompt shown on the front face",
+          "fa": "پرسش یا مفهوم روی کارت"
+        }
+      },
+      "tag": {
+        "type": "string",
+        "doc": {
+          "en": "Optional category chip (e.g. Concept / Vocabulary)",
+          "fa": "برچسب دسته‌بندی اختیاری"
+        }
+      },
+      "hint": {
+        "type": "string",
+        "doc": {
+          "en": "Optional subtle subtitle shown under the front prompt",
+          "fa": "راهنمای کوتاه زیر متن روی کارت"
+        }
+      },
+      "color": {
+        "type": "color",
+        "default": "purple",
+        "doc": {
+          "en": "Accent preset or hex",
+          "fa": "رنگ تأکید"
+        }
+      },
+      "dir": {
+        "type": "enum",
+        "values": [
+          "auto",
+          "rtl",
+          "ltr"
+        ],
+        "default": "auto",
+        "doc": {
+          "en": "Direction",
+          "fa": "جهت"
+        }
+      }
+    }
+  }
+}

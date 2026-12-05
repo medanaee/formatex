@@ -223,7 +223,11 @@
   let allowed(name) = {
     let rule = env.rules.at(name, default: none)
     if rule == none or code.contains("let " + name) { return none }
-    if type(rule) == array { rule } else if type(rule) == dictionary { rule.at("options", default: none) } else { none }
+    if type(rule) == array { rule }
+    else if type(rule) == dictionary { rule.at("options", default: rule.at("values", default: none)) }
+    else if type(rule) == str and rule.trim().starts-with("enum[") and rule.trim().ends-with("]") {
+      rule.trim().slice(5, -1).split(regex("[,،]")).map(x => x.trim().trim("\"")).filter(x => x != "")
+    } else { none }
   }
   let name-part = "([\\p{L}_][\\p{L}\\p{N}_-]*)"
   let text-part = "\"((?:[^\"\\\\]|\\\\.)*)\""

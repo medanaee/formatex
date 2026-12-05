@@ -1,0 +1,12 @@
+{
+  "en": {
+    "about": "Interactive two-sided study flashcard with category tag, optional hint, and full Markdown/math back side."
+  },
+  "fa": {
+    "about": "فلش‌کارت دوطرفه زیبا با برچسب موضوع، نکته راهنما و پشت کارت با پشتیبانی کامل مارک‌داون و فرمول."
+  },
+  "example": {
+    "en": "<flashcard front=\"What is Typst?\" tag=\"Engine\" hint=\"Think compilation speed\" color=\"purple\">\n\nA modern programmable typesetting system.\n\n</flashcard>",
+    "fa": "<flashcard front=\"تفاوت اصلی Islands با صفحه استاتیک چیست؟\" tag=\"معماری\" hint=\"درباره حجم و سرعت فکـر کن\" color=\"purple\">\n\nدر Islands فقط کامپوننت‌های تعاملی در مرورگر هیدریت می‌شوند.\n\n</flashcard>"
+  }
+}

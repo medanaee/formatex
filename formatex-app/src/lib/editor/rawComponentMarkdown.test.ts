@@ -68,4 +68,35 @@ describe("rawComponentMarkdown", () => {
     expect(names).not.toContain("FencedCode")
     expect(names).toContain("Emphasis")
   })
+
+  it("parses front matter, indented headings/tags inside #[ ... ], and avoids false CodeBlock/Link nodes", () => {
+    const doc = [
+      "---",
+      "theme: paper",
+      "strict: true",
+      "---",
+      "",
+      "{%",
+      "  if (strict) #[",
+      "    ## Heading inside slot",
+      "",
+      "    <inputbox",
+      '      bind="name"',
+      '      filter="{% strict %}"',
+      "    />",
+      "  ]",
+      "%}",
+    ].join("\n")
+
+    const { names } = parse(doc)
+    expect(names).toContain("FrontMatter")
+    expect(names).toContain("FrontMatterKey")
+    expect(names).toContain("ReactiveSlot")
+    expect(names).toContain("ReactiveCodeLine")
+    expect(names).toContain("ATXHeading2")
+    expect(names).toContain("HTMLBlock")
+    expect(names).not.toContain("CodeBlock")
+    expect(names).not.toContain("SetextHeading2")
+    expect(names).not.toContain("Link")
+  })
 })

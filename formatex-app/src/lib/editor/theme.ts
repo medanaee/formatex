@@ -39,9 +39,9 @@ export const editorTheme = EditorView.theme({
   ".cm-fold-closed": { color: "var(--primary)", opacity: "1" },
   ".cm-foldGutter:dir(rtl) .cm-fold-closed": { transform: "scaleX(-1)" },
   ".cm-foldGutter .cm-gutterElement:hover .cm-fold-marker, .cm-gutters:hover .cm-fold-open": { opacity: "1", color: "var(--foreground)" },
-  // {{ name }} prints, {{ a ? b : c }} and <if> decide; inside an attribute value both get a soft background so they show in a long tag, and a decision an outline too
-  ".cm-var": { color: "var(--syntax-var) !important" },
-  ".cm-cond": { color: "var(--syntax-cond) !important" },
+  // {{ name }} prints, {% ... %} / {{ a ? b : c }} compute; inside an attribute value both get a soft background so they show in a long tag
+  ".cm-var, .cm-var *": { color: "var(--syntax-var) !important", fontStyle: "normal !important" },
+  ".cm-cond, .cm-cond *": { color: "var(--syntax-cond) !important", fontStyle: "normal !important" },
   // Equations, LaTeX and Typst: commands, calls, symbols, letters, numbers, strings, operators
   ".cm-math-cmd, .cm-math-sym": { color: "var(--syntax-tag) !important" },
   ".cm-math-fn": { color: "var(--syntax-heading) !important" },
@@ -50,7 +50,7 @@ export const editorTheme = EditorView.theme({
   ".cm-math-str": { color: "var(--syntax-string) !important" },
   ".cm-math-op, .cm-math-delim": { color: "var(--syntax-mark) !important" },
   ".cm-math-comment": { color: "var(--syntax-comment) !important", fontStyle: "italic" },
-  ".cm-page": { color: "var(--syntax-page) !important", fontWeight: "600" },
+  ".cm-page, .cm-page *": { color: "var(--syntax-page) !important", fontWeight: "600" },
   ".cm-var-attr": { backgroundColor: "color-mix(in oklab, var(--syntax-var) 12%, transparent)", borderRadius: "4px" },
   ".cm-cond-attr": { backgroundColor: "color-mix(in oklab, var(--syntax-cond) 14%, transparent)", borderRadius: "4px", boxShadow: "0 0 0 1px color-mix(in oklab, var(--syntax-cond) 35%, transparent)" },
   ".cm-foldPlaceholder": {

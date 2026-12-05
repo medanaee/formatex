@@ -103,6 +103,37 @@ describe("attributes", () => {
   it("works across lines", () => {
     expect(at('<alert\n  type="tip"\n  |')!.labels).not.toContain("type")
   })
+
+  it("omits html.* and typ.* prefixes for interactive HTML-only tags while keeping them for dual-backend tags", () => {
+    const alertLabels = at("<alert |")!.labels
+    expect(alertLabels).toEqual(expect.arrayContaining(["color", "html.color", "typ.color"]))
+
+    const tabsLabels = at("<tabs |")!.labels
+    expect(tabsLabels).toEqual(expect.arrayContaining(["variant", "color", "active", "full"]))
+    expect(tabsLabels.some((l) => l.startsWith("html.") || l.startsWith("typ."))).toBe(false)
+
+    const noteLabels = at("<note |")!.labels
+    expect(noteLabels).toEqual(expect.arrayContaining(["id", "title", "color", "rows"]))
+    expect(noteLabels.some((l) => l.startsWith("html.") || l.startsWith("typ."))).toBe(false)
+
+    const customSchema = {
+      ...schema,
+      tags: {
+        ...schema.tags,
+        slider: {
+          kind: "block" as const,
+          htmlOnly: true,
+          description: { en: "slider" },
+          attrs: {
+            color: { type: "color" as const },
+            min: { type: "number" as const },
+          },
+        },
+      },
+    }
+    const sliderLabels = at("<slider |", { schema: customSchema })!.labels
+    expect(sliderLabels).toEqual(["color", "min"])
+  })
 })
 
 describe("values", () => {

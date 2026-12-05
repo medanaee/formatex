@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use serde_json::{Map, Value};
 
 /// Syntax extensions describe boundaries here, before backend rendering exists.
-pub const RAW_COMPONENTS: &[&str] = &["cetz", "lilaq", "typ", "tree"];
+pub const RAW_COMPONENTS: &[&str] = &["cetz", "lilaq", "typ", "tree", "react"];
 pub const VOID_COMPONENTS: &[&str] = &["img", "v", "pagebreak", "icon", "counter", "toc", "lof", "lot", "lol", "todos", "answers", "include", "br", "hr"];
 
 #[derive(Clone, Default)]

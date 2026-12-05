@@ -14,13 +14,13 @@ Every component is an HTML-like tag inside the Markdown. General rules (repeated
 6. Tags nest freely.
 7. Unknown HTML/XML tags (such as `<details>`, `<summary>`, `<b>`, etc., not registered in the component schema) are ignored gracefully instead of raising an `Unknown component` error, and their inner Markdown/text renders normally.
 
-Contents: [cover](#cover-standalone-cover-page) · [Standard Markdown](#standard-markdown) · [Footnotes](#footnotes-fn-and-markdown-footnotes) · [Tables](#tables) · [Lists](#lists) · [Numbered equations](#numbered-equations) · [Heading ids](#heading-ids-and-options) · [docheader](#docheader-title-block) · [picHeader](#picheader-picture-header) · [toc / lof / lot / lol](#toc-lof-lot-lol-contents-and-lists) · [alert](#alert-callout) · [box](#box-container) · [div](#div-container-with-tailwind-style-classes) · [Color presets](#color-presets) · [img](#img-image) · [fig + caption](#fig--caption-numbered-figure) · [cetz](#cetz-drawing) · [typ](#typ-typst-code-or-a-typst-file) · [lilaq](#lilaq-data-plots) · [Mermaid diagrams](#mermaid-diagrams) · [tree](#tree-file-and-folder-tree) · [chart](#chart-data-chart) · [grid + item](#grid--item-columns) · [align](#align-alignment) · [dir](#dir-text-direction-of-a-part) · [cite + bibliography](#cite--bibliography-citations) · [ref](#ref-cross-reference) · [span / def](#marking-text-and-defining-terms-span-anchor-def) · [code](#code-code-listing) · [diff](#diff-code-and-text-comparison) · [a and links](#links-and-a) · [kbd + badge](#kbd--badge) · [steps + step](#steps--step-numbered-procedure) · [chat + user + ai](#chat--user--ai-ai-conversation) · [tabs + tab](#tabs--tab-interactive-tabbed-panels-html-only) · [note](#note-interactive-sticky-note-html-only) · [Theorem blocks](#theorem-blocks) · [include](#include-split-into-files)
+Contents: [cover](#cover-standalone-cover-page) · [Standard Markdown](#standard-markdown) · [Footnotes](#footnotes-fn-and-markdown-footnotes) · [Tables](#tables) · [Lists](#lists) · [Numbered equations](#numbered-equations) · [Heading ids](#heading-ids-and-options) · [docheader](#docheader-title-block) · [picHeader](#picheader-picture-header) · [toc / lof / lot / lol](#toc-lof-lot-lol-contents-and-lists) · [alert](#alert-callout) · [box](#box-container) · [pullquote](#pullquote-highlighted-pull-quote) · [div](#div-container-with-tailwind-style-classes) · [Color presets](#color-presets) · [img](#img-image) · [fig + caption](#fig--caption-numbered-figure) · [cetz](#cetz-drawing) · [typ](#typ-typst-code-or-a-typst-file) · [lilaq](#lilaq-data-plots) · [Mermaid diagrams](#mermaid-diagrams) · [tree](#tree-file-and-folder-tree) · [chart](#chart-data-chart) · [grid + item](#grid--item-columns) · [align](#align-alignment) · [dir](#dir-text-direction-of-a-part) · [cite + bibliography](#cite--bibliography-citations) · [ref](#ref-cross-reference) · [span / def](#marking-text-and-defining-terms-span-anchor-def) · [code](#code-code-listing) · [diff](#diff-code-and-text-comparison) · [a and links](#links-and-a) · [kbd + badge](#kbd--badge) · [pill](#pill-inline-pill-label) · [stat](#stat-kpi-and-metric-card) · [steps + step](#steps--step-numbered-procedure) · [chat + user + ai](#chat--user--ai-ai-conversation) · [tabs + tab](#tabs--tab-interactive-tabbed-panels-html-only) · [note](#note-interactive-sticky-note-html-only) · [accordion + accitem](#accordion--accitem-collapsible-panels-html-only) · [reveal](#reveal-collapsible-hint-or-solution-html-only) · [flashcard](#flashcard-two-sided-study-flashcard-html-only) · [quiz](#quiz--question--qopt--explanation-interactive-quiz-html-only) · [copybox](#copybox-copyable-command-bar-html-only) · [stickynote](#stickynote-local-hashed-sticky-note-html-only) · [btn](#btn-interactive-button-html-only) · [toggle](#toggle-interactive-switch-or-checkbox-html-only) · [segmented](#segmented-segmented-single-choice-control-html-only) · [slider](#slider-interactive-range-slider-html-only) · [inputbox](#inputbox-single-line-validated-input-html-only) · [textbox](#textbox-multi-line-validated-text-box-html-only) · [toast](#toast-floating-event-notification-html-only) · [react](#react-inline-react-tsx-component-html-only) · [Theorem blocks](#theorem-blocks) · [include](#include-split-into-files)
 
 ---
 
 ## Native HTML behavior
 
-Text and structural components render as native HTML, including cover, docheader, paragraph, letter, tree, exercise/choices/answers, todos, chat, comparison, diff, grid, steps, definitions and progress. Interactive HTML components (`interactive = true` in `manifest.toml` or React state/event handlers in `html.tsx`), such as HTML-only `<tabs>` / `<tab>` and `<note>` (`typ = false`, omitted in PDF), hydrate as React Islands. Counters, digits, lists, citations and bibliography remain native content too. The existing documented attributes are shared with PDF; there is no alternate HTML authoring syntax. Charts and drawings (`<chart>`, `<cetz>`, `<lilaq>`) retain their Typst SVG rendering; arbitrary graphics in `<typ>` may use a frame too.
+Text and structural components render as native HTML, including cover, docheader, paragraph, letter, tree, exercise/choices/answers, todos, chat, comparison, diff, grid, steps, definitions, progress, pill, pullquote and stat. Interactive HTML components (`interactive = true` in `manifest.toml` or React state/event handlers in `html.tsx`), such as HTML-only `<tabs>` / `<tab>`, `<note>`, `<accordion>`, `<reveal>`, `<flashcard>`, `<quiz>`, `<copybox>`, `<stickynote>`, `<btn>`, `<toggle>`, `<segmented>`, `<slider>`, `<inputbox>`, `<textbox>`, `<toast>` and `<react>` (`typ = false`, omitted in PDF), hydrate as React Islands. Counters, digits, lists, citations and bibliography remain native content too. The existing documented attributes are shared with PDF; there is no alternate HTML authoring syntax. Charts and drawings (`<chart>`, `<cetz>`, `<lilaq>`) retain their Typst SVG rendering; arbitrary graphics in `<typ>` may use a frame too.
 
 The same component and Markdown syntax is used for PDF and HTML. Native HTML wrappers for main content, lists, tables, quotes and alerts honor the merged document `dir`; automatic direction stays per block, while forced RTL/LTR remains forced. Paragraph justification and spacing, table `cols` / `head-align` / `body-align`, and heading look settings also apply to HTML. Heading `max-level` counts from the top outlined heading.
 
@@ -378,6 +378,31 @@ Exact colors.
 | `padding` | Inner spacing. Default `8pt`. |
 
 A box takes the full available width; its height follows the content.
+
+## `<pullquote>`: highlighted pull quote
+
+```markdown
+<pullquote author="Alan Kay" color="blue">
+
+The best way to predict the future is to invent it.
+
+</pullquote>
+
+<pullquote author="سعدی" source="گلستان" color="purple">
+
+بنی‌آدم اعضای یک پیکرند.
+
+</pullquote>
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `author` | Quote author name | none |
+| `source` | Optional book, paper, or source title | none |
+| `color` | <a href="#color-presets">Color preset</a> or hex | `purple` |
+| `dir` | `auto`, `rtl`, `ltr` | `auto` |
+
+- Leave blank lines inside `<pullquote>` so Markdown inside the quote body is parsed. Renders in both PDF and HTML.
 
 ## `<div>`: container with Tailwind-style classes
 
@@ -917,6 +942,46 @@ def fact(n):
 - `<kbd>`: each `+`-separated key is drawn as a key cap; the shortcut always reads left to right.
 - `<badge>`: small inline label. `color` = preset or hex (default neutral gray); `icon` = Font Awesome name; `size` = text size (default `1em` = same as the sentence, `0.8em` = a little smaller).
 
+## `<pill>`: inline pill label
+
+```markdown
+Release status: <pill color="green" icon="check">Ready</pill> <pill color="blue">v2.0</pill>
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `color` | Color preset, `accent`, or hex color | `accent` |
+| `icon` | Optional Font Awesome icon name | none |
+
+- Compact tinted inline pill label (renders in both PDF and HTML); detects direction from its text automatically.
+
+## `<stat>`: KPI and metric card
+
+```markdown
+<grid cols="2">
+<item>
+
+<stat value="98.4%" label="Model accuracy" trend="+3.1%" color="green" />
+
+</item>
+<item>
+
+<stat value="14 ms" label="Median latency" trend="-18%" color="blue" />
+
+</item>
+</grid>
+```
+
+| Attribute | Values | Default |
+|-----------|--------|---------|
+| `value` | Main metric value (required, e.g. `98.4%`) | — |
+| `label` | Short description below the value (required) | — |
+| `trend` | Optional change indicator (e.g. `+4.2%`) | none |
+| `color` | <a href="#color-presets">Color preset</a>, `accent`, or hex color | `accent` |
+| `dir` | `auto`, `rtl`, `ltr` | `auto` |
+
+- Self-closing void tag (`<stat ... />`); renders in both PDF and HTML and pairs nicely with `<grid>`.
+
 ## `<counter>`
 
 ```markdown
@@ -1068,6 +1133,325 @@ Interactive sticky note pad for HTML output (`typ = false` — omitted in PDF): 
 - Saved edits (`fx-notes:v1:<docHash>`) and `[ ]` task checkboxes (`fx-tasks:v1:<docHash>`) persist across copied, renamed, or moved standalone HTML exports.
 - Optional body text inside `<note>...</note>` sets the initial default text; readers get Copy and Reset/Clear controls.
 - Because `typ = false`, `<note>` is HTML-only and is omitted from PDF output.
+
+## `<accordion>` + `<accitem>`: collapsible panels (HTML only)
+
+Smooth animated collapsible panels for HTML output (`typ = false`, `interactive = true`):
+
+```markdown
+<accordion single="true" variant="separated" color="blue">
+<accitem title="Overview" open="true" icon="sparkles" badge="New">
+
+Content here, with full Markdown, math, or code.
+
+</accitem>
+<accitem title="Details">
+
+Second collapsible panel.
+
+</accitem>
+</accordion>
+```
+
+| Attribute | On | Type / Values | Default |
+|-----------|----|---------------|---------|
+| `single` | accordion | `bool`: allow only one open panel at a time | `false` |
+| `variant` | accordion | `bordered`, `separated`, `minimal` | `bordered` |
+| `color` | accordion | <a href="#color-presets">Color preset</a> or hex | `accent` |
+| `dir` | accordion | `auto`, `rtl`, `ltr` | `auto` |
+| `title` | accitem | `string` (required): header title | — |
+| `open` | accitem | `bool`: start expanded | `false` |
+| `icon` | accitem | `string`: optional Font Awesome icon name | none |
+| `badge` | accitem | `string`: optional trailing short badge text | none |
+
+- Leave blank lines inside each `<accitem>` so Markdown inside is parsed.
+
+## `<reveal>`: collapsible hint or solution (HTML only)
+
+Smooth toggleable spoiler, hint, or solution drawer (`typ = false`, `interactive = true`):
+
+```markdown
+<reveal title="Detailed Proof" show-label="Show Solution" hide-label="Hide Solution" color="teal">
+
+Here is the full proof.
+
+</reveal>
+```
+
+| Attribute | Type / Values | Default |
+|-----------|---------------|---------|
+| `title` | `string`: optional label shown inside the revealed box header | none |
+| `show-label` | `string`: toggle button label when closed | localized default |
+| `hide-label` | `string`: toggle button label when open | localized default |
+| `icon` | `string`: optional icon name | none |
+| `open` | `bool`: start revealed | `false` |
+| `color` | <a href="#color-presets">Color preset</a> or hex | `amber` |
+| `dir` | `auto`, `rtl`, `ltr` | `auto` |
+
+## `<flashcard>`: two-sided study flashcard (HTML only)
+
+Interactive two-sided study flashcard (`typ = false`, `interactive = true`); the body holds the back side with full Markdown and math:
+
+```markdown
+<flashcard front="What is Typst?" tag="Engine" hint="Think compilation speed" color="purple">
+
+A modern programmable typesetting system.
+
+</flashcard>
+```
+
+| Attribute | Type / Values | Default |
+|-----------|---------------|---------|
+| `front` | `string` (required): question or prompt on the front face | — |
+| `tag` | `string`: optional category chip | none |
+| `hint` | `string`: optional subtitle under the front prompt | none |
+| `color` | <a href="#color-presets">Color preset</a> or hex | `purple` |
+| `dir` | `auto`, `rtl`, `ltr` | `auto` |
+
+## `<quiz>` + `<question>` + `<qopt>` + `<explanation>`: interactive quiz (HTML only)
+
+Interactive multiple-choice self-check quiz (`typ = false`, `interactive = true`) with rich Markdown `<question>`, `<qopt>`, and `<explanation>` child tags:
+
+```markdown
+<quiz points="2" persist="quiz-1">
+<question>
+
+Which file marks an HTML-only package?
+
+</question>
+<qopt>`schema.json`</qopt>
+<qopt correct="true">`manifest.toml` with `typ = false`</qopt>
+<explanation>
+
+Setting `typ = false` in `manifest.toml` omits the tag cleanly in PDF.
+
+</explanation>
+</quiz>
+```
+
+| Attribute | On | Type / Values | Default |
+|-----------|----|---------------|---------|
+| `markers` | quiz | `letters` (ا-د / A-D), `numbers` | `letters` |
+| `points` | quiz | `number`: optional point value badge | none |
+| `persist` | quiz | `string`: storage key (`localStorage`) to remember chosen answer | none |
+| `color` | quiz | <a href="#color-presets">Color preset</a> or hex | `indigo` |
+| `dir` | quiz | `auto`, `rtl`, `ltr` | `auto` |
+| `question` | quiz | `string`: optional plain-text fallback when `<question>` child tag is omitted | none |
+| `explanation` | quiz | `string`: optional plain-text fallback when `<explanation>` child tag is omitted | none |
+| `correct` | qopt | `bool`: mark this option as correct | `false` |
+
+- Leave blank lines inside `<question>` and `<explanation>` for Markdown, math, or code blocks.
+
+## `<copybox>`: copyable command bar (HTML only)
+
+Command, token, or URL bar with one-click copy (`typ = false`, `interactive = true`):
+
+```markdown
+<copybox label="Install" prompt="$" icon="terminal" text="pnpm install formatex" color="sky" />
+```
+
+| Attribute | Type / Values | Default |
+|-----------|---------------|---------|
+| `text` | `string` (required): exact text copied to clipboard | — |
+| `label` | `string`: optional tag label | none |
+| `prompt` | `string`: optional terminal prompt prefix (e.g. `$` or `>`) | none |
+| `icon` | `string`: optional Font Awesome icon beside label | none |
+| `color` | <a href="#color-presets">Color preset</a> or hex | `sky` |
+| `dir` | `auto`, `rtl`, `ltr` (surrounding label/button) | `auto` |
+
+## `<stickynote>`: local hashed sticky note (HTML only)
+
+Local persistent sticky note saved per document hash and note ID in `localStorage` via Formatex's storage helpers (`typ = false`, `interactive = true`):
+
+```markdown
+<stickynote id="local-scratch" title="Local Scratchpad" color="teal" rows="4" />
+```
+
+| Attribute | Type / Values | Default |
+|-----------|---------------|---------|
+| `id` | `string`: stable unique ID preserving saved text across edits | auto-generated |
+| `title` | `string`: header title for the card | localized default |
+| `placeholder` | `string`: placeholder text when empty | localized default |
+| `color` | <a href="#color-presets">Color preset</a> or hex | `teal` |
+| `rows` | `int`: minimum visible rows | `3` |
+| `dir` | `auto`, `rtl`, `ltr` | `auto` |
+
+## `<btn>`: interactive button (HTML only)
+
+Interactive button supporting variants, icons, reactive `onclick` expressions, and event emission (`typ = false`, `interactive = true`):
+
+```markdown
+<btn label="Save" variant="solid" icon="floppy-disk" emit="notify" payload="Saved!" />
+```
+
+| Attribute | Type / Values | Default |
+|-----------|---------------|---------|
+| `label` | `string`: button text (falls back to inner text `<btn>...</btn>`) | none |
+| `icon` | `string`: optional Font Awesome icon name | none |
+| `color` | <a href="#color-presets">Color preset</a> or hex | `accent` |
+| `variant` | `solid`, `soft`, `outline`, `ghost` | `soft` |
+| `size` | `sm`, `md`, `lg` | `md` |
+| `disabled` | `bool`: disable interaction | `false` |
+| `emit` | `string`: event name emitted on click | none |
+| `payload` | `string`: payload sent when emitting `emit` | none |
+
+## `<toggle>`: interactive switch or checkbox (HTML only)
+
+Interactive switch or tick checkbox synchronized via `bind`, controlled `value`, or `emit` (`typ = false`, `interactive = true`):
+
+```markdown
+<toggle variant="switch" bind="agreed" label="Enable details" description="Show extra diagnostics" />
+```
+
+| Attribute | Type / Values | Default |
+|-----------|---------------|---------|
+| `variant` | `switch` (pill) or `checkbox` (tick) | `switch` |
+| `bind` | `string`: document boolean state variable name | none |
+| `value` | `bool`: controlled boolean value | none |
+| `default` | `bool`: initial boolean fallback | `false` |
+| `label` | `string`: main toggle label | none |
+| `description` | `string`: optional helper subtitle | none |
+| `color` | <a href="#color-presets">Color preset</a> or hex | `accent` |
+| `disabled` | `bool`: disable interaction | `false` |
+| `emit` | `string`: event name emitted with new boolean value | none |
+
+## `<segmented>`: segmented single-choice control (HTML only)
+
+Segmented control bar for single-choice switching bound to document state or events (`typ = false`, `interactive = true`):
+
+```markdown
+<segmented bind="view" options="Table, Chart, Card" label="Display mode" />
+```
+
+| Attribute | Type / Values | Default |
+|-----------|---------------|---------|
+| `options` | `string` (required): comma-separated option labels | — |
+| `bind` | `string`: document state variable name | none |
+| `value` | `string`: controlled active option | none |
+| `default` | `string`: initial option when uncontrolled | none |
+| `label` | `string`: optional label beside/above the control | none |
+| `color` | <a href="#color-presets">Color preset</a> or hex | `accent` |
+| `full` | `bool`: stretch across the full line width | `false` |
+| `size` | `sm`, `md` | `md` |
+| `emit` | `string`: event name emitted with selected option | none |
+
+## `<slider>`: interactive range slider (HTML only)
+
+Range slider with live value pill, two-way `bind`, and event emission (`typ = false`, `interactive = true`):
+
+```markdown
+<slider bind="volume" label="Volume" min="0" max="100" step="5" unit="%" />
+```
+
+| Attribute | Type / Values | Default |
+|-----------|---------------|---------|
+| `bind` | `string`: document state variable name | none |
+| `value` | `number`: controlled numeric value | none |
+| `default` | `number`: initial fallback numeric value | none |
+| `min` | `number`: minimum value | `0` |
+| `max` | `number`: maximum value | `100` |
+| `step` | `number`: step increment | `1` |
+| `label` | `string`: descriptive label above the slider | none |
+| `unit` | `string`: unit displayed beside the live value | none |
+| `icon` | `string`: optional Font Awesome icon name | none |
+| `color` | <a href="#color-presets">Color preset</a> or hex | `accent` |
+| `show-value` | `bool`: show live value pill | `true` |
+| `emit` | `string`: event name emitted with value on change | none |
+
+## `<inputbox>`: single-line validated input (HTML only)
+
+Compact single-line interactive input box with two-way `bind`, type/range/length/regex filtering, prefix/suffix, and live validation (`typ = false`, `interactive = true`):
+
+```markdown
+<inputbox bind="username" label="Username" type="alnum" allow="[a-zA-Z0-9_]" min-length="3" max-length="16" prefix="@" placeholder="ali_dev" color="blue" />
+```
+
+| Attribute | Type / Values | Default |
+|-----------|---------------|---------|
+| `bind`, `value`, `default` | `string`: state key, controlled value, or initial fallback | `""` |
+| `label`, `placeholder`, `description` | `string`: header label, empty hint, and helper caption | none |
+| `type` | `text`, `int`, `number`, `email`, `url`, `tel`, `alpha`, `alnum`, `persian`, `latin`, `password` | `text` |
+| `filter` | `bool`: strip disallowed characters automatically while typing | `true` |
+| `allow`, `pattern` (`regex`), `flags` | `string`: char-level regex filter, full-value validation regex, and regex flags | `flags`: `"u"` |
+| `min`, `max` | `number`: numeric range bounds (for `int` / `number`) | none |
+| `min-length`, `max-length` | `int`: character count limits | none |
+| `required`, `trim`, `error` | `bool` / `bool` / `string`: require non-empty, trim on blur, custom error message | `false` / `false` / none |
+| `icon`, `prefix`, `suffix` | `string`: leading Font Awesome icon, leading chip, trailing chip/unit | none |
+| `size`, `clearable`, `color` | `sm`\|`md`\|`lg`, `bool`, <a href="#color-presets">color preset</a> or hex | `md`, `true`, `accent` |
+| `disabled`, `readonly` | `bool`: disable editing / read-only | `false` |
+| `emit`, `dir` | `string`, `auto`\|`rtl`\|`ltr` | none, `auto` |
+
+## `<textbox>`: multi-line validated text box (HTML only)
+
+Large multi-line interactive text box with two-way `bind`, type/length/regex filtering, auto-grow height, live character counter, and validation (`typ = false`, `interactive = true`):
+
+```markdown
+<textbox bind="summary" label="Executive Summary" rows="5" min-length="20" max-length="500" placeholder="Write a concise summary..." color="teal" />
+```
+
+| Attribute | Type / Values | Default |
+|-----------|---------------|---------|
+| `bind`, `value`, `default` | `string`: state key, controlled value, or initial fallback | `""` |
+| `label`, `placeholder`, `description` | `string`: header label, empty hint, and helper caption | none |
+| `type` | `text`, `alpha`, `alnum`, `persian`, `latin`, `int`, `number` | `text` |
+| `filter` | `bool`: strip disallowed characters while typing | `true` |
+| `allow`, `pattern` (`regex`), `flags` | `string`: char-level regex filter, full-value validation regex, and regex flags | `flags`: `"u"` |
+| `min-length`, `max-length` | `int`: character count limits | none |
+| `required`, `trim`, `error` | `bool` / `bool` / `string`: require non-empty, trim on blur, custom error message | `false` / `false` / none |
+| `rows`, `auto-grow`, `show-count` | `int`, `bool`, `bool`: minimum lines, auto-expand height, live character counter | `4`, `true`, `true` |
+| `color`, `disabled`, `readonly` | <a href="#color-presets">color preset</a> or hex, `bool`, `bool` | `accent`, `false`, `false` |
+| `emit`, `dir` | `string`, `auto`\|`rtl`\|`ltr` | none, `auto` |
+
+## `<toast>`: floating event notification (HTML only)
+
+Floating notification toast stack listening to event bus messages from `<btn emit="..." />` or `emit(...)` (`typ = false`, `interactive = true`):
+
+```markdown
+<toast listen="notify" position="top" duration="3500" />
+```
+
+| Attribute | Type / Values | Default |
+|-----------|---------------|---------|
+| `listen` | `string`: event name to listen for | `notify` |
+| `position` | `top`, `bottom` | `top` |
+| `color` | <a href="#color-presets">Color preset</a> or hex | `teal` |
+| `icon` | `string`: default Font Awesome icon name | `bell` |
+| `duration` | `int`: auto-dismiss delay in milliseconds (`0` keeps open) | `3500` |
+| `max` | `int`: maximum visible simultaneous notifications | `3` |
+
+- Accepts either a plain string payload or an object (`{ title, message, color, icon }`).
+
+## `<react>`: inline React (TSX) component (HTML only)
+
+Raw-body interactive React (`TSX`) component for HTML output (`typ = false`, `interactive = true`): write TypeScript + JSX directly inside `<react>...</react>` or load an external `.tsx` file via `src`.
+
+```markdown
+<react start="0">
+import { useState } from "react"
+
+export default function Counter({ start = 0 }) {
+  const [n, setN] = useState(Number(start))
+  return (
+    <button onClick={() => setN(n + 1)} className="px-3 py-1.5 rounded-lg border">
+      Clicks: {n}
+    </button>
+  )
+}
+</react>
+
+<react src="widgets/MyWidget.tsx" label="{% title %}" />
+```
+
+| Attribute | Type / Values | Default |
+|-----------|---------------|---------|
+| `src` | `path`: load the TSX component from a project file (e.g. `src="widgets/MyWidget.tsx"`) instead of an inline body | none |
+| `inline` | `bool`: render inline (`<span>`) instead of block (`<div>`) | `false` |
+| *(custom)* | Any other attributes (including reactive `{% ... %}` attributes) are passed directly as React `props` | — |
+
+- **Supported body forms:** `export default function MyComp(props) { ... }`, a shorthand body with `return (...)`, or a pure JSX expression.
+- **Props:** attributes on `<react>` (including reactive `{% ... %}` attributes) are passed as standard React `props`, alongside `node` and `context`.
+- **Imports:** supports `import` from `"react"` (`useState`, `useEffect`, `useRef`, `useMemo`, `useCallback`, ...) and `"formatex"` (`useDocState`, `emitEvent`, `subscribeEvent`, `Icon`, ...).
+- Omitted in PDF (`typ = false`).
 
 ## Theorem blocks
 

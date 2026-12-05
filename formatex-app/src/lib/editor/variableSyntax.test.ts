@@ -120,3 +120,65 @@ describe("comments", () => {
     expect(findExpressions("`<!--` {{ c }} --> {{ d }}")).toHaveLength(2)
   })
 })
+
+describe("reactive {% %} expressions and #[ ] slots", () => {
+  it("tracks {% ... %} code ranges, #[ ... ] slots, JS arrays, and multi-line tag attributes", () => {
+    const text = [
+      "{%",
+      "  const arr = ['a', 'b'];",
+      "  if (arr.length > 0) #[",
+      "    <inputbox",
+      '      bind="name"',
+      '      filter="{% strictFilter %}"',
+      "    />",
+      "  ]",
+      "%}",
+    ].join("\n")
+
+    const found = findExpressions(text)
+    expect(found).toHaveLength(2)
+    const [outer, inner] = found
+    expect(outer.reactive).toBe(true)
+    expect(outer.plain).toBe(false)
+    expect(outer.inTag).toBe(false)
+    expect(outer.slots).toHaveLength(1)
+    expect(slice(text, outer.code).join("")).toContain("const arr = ['a', 'b'];")
+    expect(inner.reactive).toBe(true)
+    expect(inner.inTag).toBe(true)
+    expect(text.slice(inner.from, inner.to ?? 0)).toBe("{% strictFilter %}")
+    expect(expressionFold(text, 0, 2)).toEqual({ from: 2, to: text.lastIndexOf("\n") })
+  })
+
+  it("keeps inTag accurate across multiple reactive attributes and stray quotes in prose", () => {
+    const text = [
+      `It's a "quoted" note before the tag:`,
+      `وضعیت ترکیبی درون جمله:`,
+      `<pill color="{% approved ? 'green' : 'amber' %}" icon="{% approved ? 'check' : 'clock' %}">{% approved ? 'نهایی' : 'پیش‌نویس' %}</pill>`,
+      `و رنگ هگز:`,
+      `<pill color="{% hexColor %}" icon="brush">{% hexColor %}</pill>.`,
+    ].join("\n")
+    const found = findExpressions(text)
+    expect(found).toHaveLength(5)
+    expect(found.map((e) => ({ raw: text.slice(e.from, e.to ?? 0), inTag: e.inTag }))).toEqual([
+      { raw: `{% approved ? 'green' : 'amber' %}`, inTag: true },
+      { raw: `{% approved ? 'check' : 'clock' %}`, inTag: true },
+      { raw: `{% approved ? 'نهایی' : 'پیش‌نویس' %}`, inTag: false },
+      { raw: `{% hexColor %}`, inTag: true },
+      { raw: `{% hexColor %}`, inTag: false },
+    ])
+  })
+
+  it("ignores JSX double-braces inside <react> body while still matching reactive attributes on the opening <react> tag", () => {
+    const text = [
+      `<react count="{% n %}">`,
+      `export default function Demo() {`,
+      `  return <div style={{ color: "red" }}>Hello</div>`,
+      `}`,
+      `</react>`,
+    ].join("\n")
+    const found = findExpressions(text)
+    expect(found).toHaveLength(1)
+    expect(text.slice(found[0].from, found[0].to ?? 0)).toBe("{% n %}")
+    expect(found[0].inTag).toBe(true)
+  })
+})

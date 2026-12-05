@@ -1,0 +1,101 @@
+.lc-slider {
+  --lc-slider-accent: var(--fx-paint, var(--accent));
+  --lc-slider-border: var(--code-stroke, var(--rule));
+  --lc-slider-radius: var(--fx-radius-box, 0px);
+  margin-block: calc(0.85em * var(--fx-space, 1));
+  padding: 0.78em 0.95em;
+  border: 1px solid var(--lc-slider-border);
+  border-radius: var(--lc-slider-radius);
+  background: color-mix(in srgb, var(--lc-slider-accent) 4%, var(--bg));
+}
+
+.lc-slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6em;
+  margin-bottom: 0.55em;
+}
+
+.lc-slider-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  font-weight: 600;
+  font-size: 0.92em;
+  color: var(--fg);
+}
+
+.lc-slider-icon {
+  color: var(--fx-icon, var(--lc-slider-accent));
+  display: inline-flex;
+}
+
+.lc-slider-badge {
+  font-size: 0.8em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 0.14em 0.55em;
+  border-radius: var(--fx-radius-badge, 0px);
+  background: color-mix(in srgb, var(--lc-slider-accent) 14%, var(--bg));
+  color: var(--fx-icon, var(--lc-slider-accent));
+  border: 1px solid color-mix(in srgb, var(--lc-slider-accent) 28%, transparent);
+}
+
+.lc-slider-track-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  direction: ltr;
+}
+
+.lc-slider-input {
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--lc-slider-accent) 0%,
+    var(--lc-slider-accent) var(--pct, 50%),
+    color-mix(in srgb, var(--fg) 14%, transparent) var(--pct, 50%),
+    color-mix(in srgb, var(--fg) 14%, transparent) 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.lc-slider-input::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 2.5px solid var(--lc-slider-accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  transition: transform .12s ease;
+}
+
+.lc-slider-input::-webkit-slider-thumb:hover {
+  transform: scale(1.14);
+}
+
+.lc-slider-input::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 2.5px solid var(--lc-slider-accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+
+.lc-slider-bounds {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.28em;
+  font-size: 0.72em;
+  color: var(--muted);
+  direction: ltr;
+}

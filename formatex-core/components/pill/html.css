@@ -1,0 +1,14 @@
+.lc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.08em 0.55em;
+  border: 0.06em solid var(--fx-border);
+  border-radius: calc(var(--fx-radius-badge) * 2);
+  background: var(--fx-fill);
+  color: var(--fx-icon);
+  font-size: 0.85em;
+  font-weight: 700;
+  line-height: 1.35;
+  vertical-align: baseline;
+}

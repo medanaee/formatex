@@ -1,0 +1,96 @@
+{
+  "accordion": {
+    "kind": "block",
+    "description": {
+      "en": "Smooth expandable accordion panels (HTML only)",
+      "fa": "پنل‌های آکاردئونی باز و بسته شونده با انیمیشن نرم (فقط HTML)"
+    },
+    "attrs": {
+      "single": {
+        "type": "bool",
+        "default": "false",
+        "doc": {
+          "en": "Allow only one open panel at a time",
+          "fa": "در هر لحظه فقط یک بخش باز بماند"
+        }
+      },
+      "variant": {
+        "type": "enum",
+        "values": [
+          "bordered",
+          "separated",
+          "minimal"
+        ],
+        "default": "bordered",
+        "doc": {
+          "en": "Visual style: bordered, separated cards, or minimal lines",
+          "fa": "سبک ظاهری: قاب‌دار (`bordered`)، کارت‌های مجزا (`separated`) یا مینیمال (`minimal`)"
+        }
+      },
+      "color": {
+        "type": "color",
+        "default": "accent",
+        "doc": {
+          "en": "Accent preset or hex color",
+          "fa": "رنگ تأکید از پیش‌تنظیم یا hex"
+        }
+      },
+      "dir": {
+        "type": "enum",
+        "values": [
+          "auto",
+          "rtl",
+          "ltr"
+        ],
+        "default": "auto",
+        "doc": {
+          "en": "Direction",
+          "fa": "جهت چیدمان"
+        }
+      }
+    },
+    "children": [
+      "accitem"
+    ]
+  },
+  "accitem": {
+    "kind": "block",
+    "scoped": true,
+    "description": {
+      "en": "One foldable panel inside <accordion>",
+      "fa": "یک بخش بازشونده داخل <accordion>"
+    },
+    "attrs": {
+      "title": {
+        "type": "string",
+        "required": true,
+        "doc": {
+          "en": "Header title",
+          "fa": "عنوان سرتیتر"
+        }
+      },
+      "open": {
+        "type": "bool",
+        "default": "false",
+        "doc": {
+          "en": "Start expanded",
+          "fa": "باز در شروع"
+        }
+      },
+      "icon": {
+        "type": "string",
+        "doc": {
+          "en": "Optional Font Awesome icon name",
+          "fa": "نام اختیاری آیکون"
+        }
+      },
+      "badge": {
+        "type": "string",
+        "doc": {
+          "en": "Optional trailing short badge text",
+          "fa": "برچسب کوتاه اختیاری در سمت انتها"
+        }
+      }
+    }
+  }
+}

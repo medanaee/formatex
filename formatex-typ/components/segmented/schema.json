@@ -1,0 +1,20 @@
+{
+  "segmented": {
+    "kind": "block",
+    "description": {
+      "en": "Segmented control bar with two-way `bind`, controlled mode, and event emission (HTML only)",
+      "fa": "سگمنت کنترل تعاملی با پشتیبانی از `bind`، حالت کنترل‌شده و `emit` (فقط HTML)"
+    },
+    "attrs": {
+      "options": { "type": "string", "required": true, "doc": { "en": "Comma-separated option labels (e.g. `table, chart, card`).", "fa": "فهرست گزینه‌ها با ویرگول جدا شده (مثلاً `جدول, نمودار, کارت`)." } },
+      "bind": { "type": "string", "doc": { "en": "Document state variable name.", "fa": "نام متغیر وضعیت برای همگام‌سازی خودکار." } },
+      "value": { "type": "string", "doc": { "en": "Controlled active option.", "fa": "مقدار انتخاب‌شده کنترل‌شده." } },
+      "default": { "type": "string", "doc": { "en": "Initial option when uncontrolled.", "fa": "گزینهٔ پیش‌فرض." } },
+      "label": { "type": "string", "doc": { "en": "Optional label beside/above the control.", "fa": "برچسب دلخواه." } },
+      "color": { "type": "color", "default": "accent", "doc": { "en": "Active pill accent color.", "fa": "رنگ گزینهٔ فعال." } },
+      "full": { "type": "bool", "default": "false", "doc": { "en": "Stretch across the full line width.", "fa": "کشیده شدن در تمام عرض." } },
+      "size": { "type": "enum", "values": ["sm", "md"], "default": "md", "doc": { "en": "Control size (`sm` or `md`).", "fa": "اندازه کنترل (`sm` یا `md`)." } },
+      "emit": { "type": "string", "doc": { "en": "Event name emitted with selected option.", "fa": "نام رویدادی که با انتخاب ارسال می‌شود." } }
+    }
+  }
+}

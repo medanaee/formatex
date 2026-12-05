@@ -22,18 +22,22 @@
   }
   for (key, value) in attrs {
     let spec = attr-specs.at(key, default: none)
-    if spec == none or value == "" { continue }
+    if spec == none or value == "" or value == none { continue }
+    if type(value) == str and ((value.contains("{%") and value.contains("%}")) or value.starts-with("__fx_hole:")) { continue }
     let kind = spec.at("type")
     let name = label + " " + key
     if kind == "enum" {
       let allowed = spec.at("values")
       assert(value in allowed, message: where + name + " must be one of " + allowed.join(", ") + ", got " + repr(value))
     } else if kind == "bool" {
+      if type(value) == bool { continue }
       assert(value in ("true", "false"), message: where + name + " must be true or false, got " + repr(value))
     } else if kind == "int" {
-      assert(value.match(regex("^-?\d+$")) != none, message: where + name + " must be a whole number, got " + repr(value))
+      if type(value) == int { continue }
+      assert(type(value) == str and value.match(regex("^-?\d+$")) != none, message: where + name + " must be a whole number, got " + repr(value))
     } else if kind == "number" {
-      assert(value.match(attr-number) != none, message: where + name + " must be a number, got " + repr(value))
+      if type(value) in (int, float) { continue }
+      assert(type(value) == str and value.match(attr-number) != none, message: where + name + " must be a number, got " + repr(value))
     }
   }
 }

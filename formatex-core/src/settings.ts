@@ -38,7 +38,17 @@ function expand(props: Settings): Settings {
   return out
 }
 
+export function isReactiveProp(name: string): boolean {
+  return name === "bind" || name === "emit" || name === "listen"
+    || (name.startsWith("on") && name.length > 2 && (name[2] === "-" || (name[2] >= "A" && name[2] <= "Z") || ["onclick", "onchange", "oninput", "onsubmit"].includes(name)))
+}
+
+export function isReactiveValue(value: unknown): boolean {
+  return typeof value === "string" && ((value.includes("{%") && value.includes("%}")) || value.startsWith("__fx_hole:"))
+}
+
 export function typed(value: Data, spec: Property, name: string): Data {
+  if (isReactiveValue(value)) return value
   if (spec.type === "bool" && typeof value === "string") {
     if (value !== "true" && value !== "false") throw new Error(`${name} must be true or false`)
     value = value === "true"
@@ -69,7 +79,12 @@ export function resolve(output: Output, specs: Properties, layers: Settings[], s
           continue
         }
         const spec = specs[name]
-        if (!spec) { if (strict && !name.startsWith("_")) throw new Error(`Unknown property: ${name}`); if (scope === "shared" || scope === output) result[name] = value; continue }
+        if (!spec) {
+          if (isReactiveProp(name)) { if (scope === "shared" || scope === output) result[name] = value; continue }
+          if (strict && !name.startsWith("_")) throw new Error(`Unknown property: ${name}`);
+          if (scope === "shared" || scope === output) result[name] = value;
+          continue
+        }
         const domain = spec.domain ?? "shared"
         if (scope === "shared" && domain !== "shared") throw new Error(`${name} is only valid as ${domain}.${name}`)
         if (scope !== "shared" && domain !== "shared" && domain !== scope) throw new Error(`${name} is not available in ${scope}`)

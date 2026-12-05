@@ -166,8 +166,8 @@ function attrDetail(spec: AttrSpec): string {
   return spec.required ? `${type} *` : type
 }
 
-function attrSuggestions(attrs: Record<string, AttrSpec>, used: Set<string>, env: CompletionEnv, optionLine: boolean): Suggestion[] {
-  return Object.entries(outputAttrs(attrs))
+function attrSuggestions(attrs: Record<string, AttrSpec>, used: Set<string>, env: CompletionEnv, optionLine: boolean, htmlOnly = false): Suggestion[] {
+  return Object.entries(outputAttrs(attrs, htmlOnly))
     .filter(([name]) => !used.has(name))
     .map(([name, spec]) => {
       const shorthand = optionLine && spec.shorthand === "#"
@@ -182,12 +182,20 @@ function attrSuggestions(attrs: Record<string, AttrSpec>, used: Set<string>, env
     })
 }
 
-/** Backend-only properties have no bare spelling; shared properties support both overrides. */
-function outputAttrs(attrs: Record<string, AttrSpec>): Record<string, AttrSpec> {
+/** Backend-only properties have no bare spelling; shared properties support both overrides unless the tag is HTML-only. */
+function outputAttrs(attrs: Record<string, AttrSpec>, htmlOnly = false): Record<string, AttrSpec> {
   const out: Record<string, AttrSpec> = {}
   for (const [name, spec] of Object.entries(attrs)) {
-    if (spec.domain) out[`${spec.domain}.${name}`] = spec
-    else { out[name] = spec; out[`html.${name}`] = { ...spec, required: false, shorthand: undefined }; out[`typ.${name}`] = { ...spec, required: false, shorthand: undefined } }
+    if (spec.domain) {
+      if (!htmlOnly) out[`${spec.domain}.${name}`] = spec
+      else if (spec.domain === "html") out[name] = spec
+    } else {
+      out[name] = spec
+      if (!htmlOnly) {
+        out[`html.${name}`] = { ...spec, required: false, shorthand: undefined }
+        out[`typ.${name}`] = { ...spec, required: false, shorthand: undefined }
+      }
+    }
   }
   return out
 }
@@ -377,7 +385,7 @@ export function complete(text: string, pos: number, env: CompletionEnv): Complet
       const spec = env.schema.tags[name]
       if (name && spec && /^\s/.test(inside.slice(name.length))) {
         const context = readAttributes(inside.slice(name.length), lt + 1 + name.length)
-        if (context.state === "name") return { from: context.from, options: attrSuggestions(spec.attrs, context.used, env, false) }
+        if (context.state === "name") return { from: context.from, options: attrSuggestions(spec.attrs, context.used, env, false, Boolean(spec.htmlOnly)) }
         const attr = outputAttrs(spec.attrs)[context.attr]
         if (!attr) return null
         const closed = context.quote !== "" && nextChar === context.quote

@@ -1,0 +1,63 @@
+.lc-seg {
+  --lc-seg-accent: var(--fx-paint, var(--accent));
+  --lc-seg-border: var(--code-stroke, var(--rule));
+  --lc-seg-radius: var(--fx-radius-box, 0px);
+  margin-block: calc(0.75em * var(--fx-space, 1));
+  display: flex;
+  flex-direction: column;
+  gap: 0.42em;
+}
+
+.lc-seg-label {
+  font-size: 0.86em;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.lc-seg-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  padding: 0.25em;
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--lc-seg-border);
+  border-radius: var(--lc-seg-radius);
+  background: color-mix(in srgb, var(--fg) 4%, var(--bg));
+}
+
+.lc-seg.is-full .lc-seg-track {
+  display: flex;
+  width: 100%;
+}
+
+.lc-seg-btn {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  font-weight: 600;
+  border: 1px solid transparent;
+  border-radius: calc(max(0px, var(--lc-seg-radius) - 2px));
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color .16s ease, color .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+
+.lc-seg-sm .lc-seg-btn { font-size: 0.8em; padding: 0.3em 0.72em; }
+.lc-seg-md .lc-seg-btn { font-size: 0.88em; padding: 0.42em 0.96em; }
+
+.lc-seg-btn:hover:not(.is-active) {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+
+.lc-seg-btn.is-active {
+  background: var(--bg);
+  color: var(--fx-icon, var(--lc-seg-accent));
+  border-color: color-mix(in srgb, var(--lc-seg-accent) 42%, var(--lc-seg-border));
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--lc-seg-accent) 16%, transparent);
+}

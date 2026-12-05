@@ -28,7 +28,7 @@ Files in this skill:
 - Mermaid diagrams: a ` ```mermaid ` fenced block is drawn as a diagram in the theme's colors.
 - Automatic text direction: Persian is right-to-left, English left-to-right, per paragraph. A `dir` setting or a `<dir>` tag can force one direction instead.
 - Automatic numbering of headings, figures, tables, captioned lists, equations, code listings and theorems, in Persian or Latin digits to match the text.
-- HTML-like components for figures, drawings, file trees, charts, callouts, boxes, layout, steps, conversations with an AI assistant, interactive tabs and sticky notes (HTML only), code listings, citations, references and theorem blocks.
+- HTML-like components for figures, drawings, file trees, charts, callouts, boxes, pull quotes, KPI stat cards, layout, steps, conversations with an AI assistant, interactive HTML-only controls (tabs, accordions, reveals, flashcards, quizzes, copy boxes, sticky notes, buttons, toggles, segmented controls, sliders, validated inputs/textboxes, toast notifications, and inline React TSX components), code listings, citations, references and theorem blocks.
 - A page header, footer and bibliography configured in front matter, and a standalone `<cover>` block placed in the body.
 - Experimental HTML output uses the same document. Its controls can use `--input html-ui-lang=fa|en` independently of the document's language and direction; the app supplies its interface language. See [config.md](config.md#html-output-language).
 - HTML math supports `[html] math = "katex"` (default) or `"native"`, and reading width supports `[html] width = "standard"` (default; `"narrow"`, `"standard"`, `"wide"`). KaTeX's rendered HTML, CSS and fonts are embedded offline only when formulas need them; no CDN is required. Charts and drawings may retain Typst SVG output.
@@ -202,18 +202,24 @@ Write a block `<cover title="Title" author="Name"></cover>` in the body where th
 | Mark a piece of text as a reference target | `<span id="x">text</span>` or `[text]{#x}`, then `<ref to="x"></ref>` |
 | Define a term / element with a badge or block | `<def id="x" mode="inline\|block" title="..." color="...">definition</def>` |
 | Picture header with title and subtitle over the image | `<picHeader src="images/x.jpg" title="..." subtitle="..." height="60mm" />` |
-| Keyboard shortcut, small label | `<kbd>Ctrl+S</kbd>`, `<badge color="green">stable</badge>` |
+| Keyboard shortcut, small label, pill | `<kbd>Ctrl+S</kbd>`, `<badge color="green">stable</badge>`, `<pill color="green" icon="check">Ready</pill>` |
+| Stylized pull quote, KPI metric card | `<pullquote author="..." source="...">`, `<stat value="98.4%" label="Accuracy" trend="+3.1%" />` |
 | Icon inside a sentence | `<icon name="check" color="green" />` |
 | Vertical gap, page break | `<v size="2cm" />`, `<pagebreak />` (`to="odd"` for the next right-hand page) |
 | Numbered procedure | `<steps>` + `<step title="...">` |
 | Conversation with an AI assistant (prompts and answers) | `<chat title="...">` + `<user>` / `<ai>` messages; look from the feel or `style`, defaults in `[chat]` / front matter `chat:` |
 | Interactive tabbed panels (HTML only; `typ = false`, omitted in PDF) | `<tabs variant="line\|card\|pill" full="false">` + `<tab title="..." icon="...">` |
-| Interactive persistent sticky note (HTML only; `typ = false`, omitted in PDF) | `<note id="..." title="..." placeholder="..." color="amber" rows="3" />` |
+| Interactive persistent sticky notes (HTML only; `typ = false`, omitted in PDF) | `<note id="..." title="..." placeholder="..." color="amber" rows="3" />`, `<stickynote id="..." title="..." color="teal" />` |
+| Interactive collapsible accordion / reveal / flashcard / quiz (HTML only; `typ = false`) | `<accordion>` + `<accitem title="...">`, `<reveal title="...">`, `<flashcard front="...">`, `<quiz>` + `<question>` / `<qopt>` / `<explanation>` |
+| Interactive copy bar, button, toggle, segmented control, slider (HTML only; `typ = false`) | `<copybox text="...">`, `<btn label="..." emit="...">`, `<toggle bind="...">`, `<segmented bind="..." options="...">`, `<slider bind="...">` |
+| Interactive validated inputs & toast notifications (HTML only; `typ = false`) | `<inputbox bind="..." type="...">`, `<textbox bind="..." rows="4">`, `<toast listen="notify" />` |
+| Inline interactive React (TSX) component (HTML only; `typ = false`) | `<react src="widgets/MyWidget.tsx" inline="false">...</react>` |
 | List with other numbers (abjad, words, Roman), a caption or an id | `{numbers=... caption="..." #id}` line above the list |
 | Checklist / task list (with optional nesting, progress bar, interactive HTML) | `[ ]` / `[x]` (or `- [ ]` / `- [x]`), optionally with `{progress=true color=... strike=true editable=true}` above |
 | Definition, theorem, lemma, corollary, example, remark, proof | `<definition>`, `<theorem>`, `<lemma>`, `<corollary>`, `<example>`, `<remark>`, `<proof>` |
 | Split a long document into files | `<include src="chapters/x.md"></include>` |
 | One source for several readers, or a value used in many places | `vars:` (values) and `var-types:` (rules: `audience: [student, teacher]`) in the front matter, then Typst in `{{ ... }}`: `{{ audience }}`, `{{ if draft { "Draft" } else { "Final" } }}`, and Markdown in `[ ... ]`: `{{ if audience == "teacher" [ ## Key ] else [ Hi ] }}` |
+| Interactive runtime state, events, and live updates (HTML interactive; fixed initial snapshot in PDF) | `state:` + `state-types:` (each key has `type`/`options`/`min`/`max` and optional `persist: true\|false`, default `false`) in front matter, runtime TS/JS in `{% ... %}` (`if`/`else`, `for`, `#[Markdown]` blocks while `[ ... ]` stays JS arrays, `code(expr)` for dynamic inline code, `set('k', v)`, `emit('ev', payload)`, `on('ev', fn) ?? 'fallback'`), and `bind`/`emit`/`listen`/`onclick` props |
 
 ## Final checklist
 

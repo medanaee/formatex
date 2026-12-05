@@ -1,0 +1,12 @@
+{
+  "en": {
+    "about": "Write a real TypeScript + JSX (`TSX`) React component directly inside your document (or load one via `src`). Supports `react` hooks (`useState`, `useEffect`, ...), `formatex` helpers (`useDocState`, `emitEvent`, `subscribeEvent`, `Icon`, ...), and arbitrary custom attributes passed as React `props`. HTML-only (skipped in PDF)."
+  },
+  "fa": {
+    "about": "نوشتن مستقیم کامپوننت واقعی React با TypeScript و JSX (`TSX`) داخل سند (یا خواندن از فایل با `src`). از هوک‌های `react` (`useState`، `useEffect` و...)، ابزارهای `formatex` (`useDocState`، `emitEvent`، `subscribeEvent`، `Icon` و...) و پاس دادن اتریبیوت‌های دلخواه به عنوان `props` پشتیبانی می‌کند. مخصوص خروجی HTML است و در PDF نادیده گرفته می‌شود."
+  },
+  "example": {
+    "en": "<react start=\"0\">\nimport { useState } from \"react\"\n\nexport default function Counter({ start = 0 }) {\n  const [n, setN] = useState(Number(start))\n  return (\n    <button onClick={() => setN(n + 1)} className=\"px-3 py-1.5 rounded-lg border\">\n      Clicks: {n}\n    </button>\n  )\n}\n</react>",
+    "fa": "<react start=\"0\">\nimport { useState } from \"react\"\n\nexport default function Counter({ start = 0 }) {\n  const [n, setN] = useState(Number(start))\n  return (\n    <button onClick={() => setN(n + 1)} className=\"px-3 py-1.5 rounded-lg border\">\n      تعداد کلیک: {n}\n    </button>\n  )\n}\n</react>"
+  }
+}

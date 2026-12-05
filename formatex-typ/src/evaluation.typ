@@ -1,4 +1,5 @@
 #import "/src/core.typ": *
+#import "/src/lib/vars.typ": to-json-value
 #import "/src/page-options.typ": page-size
 #import "/src/preprocess/evaluate.typ": evaluate-document
 #import "/components/_catalog.typ": all-schemas
@@ -21,6 +22,12 @@
   "theme-name": theme-name, "feel-name": feel-name,
   themes: all-themes.pairs().map(((name, palette)) => (name, palette.pairs().map(((key, value)) => (key, if type(value) == color { value.to-hex() } else { value })).to-dict())).to-dict(),
   feels: feels.pairs().map(((name, value)) => (name, (radius: value.box / 1pt, latin: font-config.at("latin", default: value.latin), persian: font-config.at("persian", default: value.persian), code: font-config.at("code", default: value.code-font)))).to-dict(),
+  state: (
+    initial: state-env.json-values,
+    persist: state-env.persist,
+    rules: state-env.rules,
+  ),
+  vars: var-env.values.pairs().map(((key, value)) => (key, to-json-value(value))).to-dict(),
 )
 #let parser-output = parser-plugin.parse(bytes(json.encode((
   text: prepared.text, file: source-path, sources: prepared.sources,

@@ -38,6 +38,7 @@ export function HtmlPreview() {
   const viewer = useRef<Record<string, string>>({})
   const tasks = useRef<Record<string, boolean>>({})
   const notes = useRef<Record<string, string>>({})
+  const reactiveState = useRef<Record<string, Record<string, unknown>>>({})
   const [token] = useState(() => crypto.randomUUID())
   const frameToken = useRef(token)
   const signature = useRef("")
@@ -59,6 +60,7 @@ export function HtmlPreview() {
       viewer.current = {}
       tasks.current = {}
       notes.current = {}
+      reactiveState.current = {}
       setPreviewWidth(undefined)
       useWorkspaceStore.getState().set({ htmlElapsedMs: null })
       useHtmlSourceStore.setState({ available: false, target: null })
@@ -87,7 +89,7 @@ export function HtmlPreview() {
           ready.current = false
           frameToken.current = `${token}-${id}`
           signature.current = split?.signature ?? ""
-          setPage(initialFrame(output.html, fonts.current.css, frameToken.current, scroll.current, viewer.current, id, tasks.current, notes.current))
+          setPage(initialFrame(output.html, fonts.current.css, frameToken.current, scroll.current, viewer.current, id, tasks.current, notes.current, reactiveState.current))
         }
         setError(null)
       } catch (failure) {
@@ -118,6 +120,10 @@ export function HtmlPreview() {
       }
       if (event.data.fxNoteState && typeof event.data.fxNoteState === "object" && !Array.isArray(event.data.fxNoteState)) {
         notes.current = event.data.fxNoteState as Record<string, string>
+        return
+      }
+      if (event.data.fxReactiveState && typeof event.data.fxReactiveState === "object" && !Array.isArray(event.data.fxReactiveState)) {
+        reactiveState.current = event.data.fxReactiveState as Record<string, Record<string, unknown>>
         return
       }
       if (event.data.fxViewerState && typeof event.data.fxViewerState.key === "string") {

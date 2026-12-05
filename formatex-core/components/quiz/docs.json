@@ -1,0 +1,12 @@
+{
+  "en": {
+    "about": "Interactive multiple-choice quiz card with full Markdown `<question>`, `<qopt>`, and `<explanation>` child tags, option markers, points badge, and `localStorage` persistence."
+  },
+  "fa": {
+    "about": "کارت آزمون چهارگزینه‌ای تعاملی با تگ‌های داخلی `<question>` و `<explanation>` برای نوشتن مارک‌داون کامل، فرمول و کد، نشانگر حروف/اعداد، بج نمره و ذخیره در `localStorage`."
+  },
+  "example": {
+    "en": "<quiz points=\"2\">\n<question>\n\nWhich file marks an HTML-only package?\n\n</question>\n<qopt>`schema.json`</qopt>\n<qopt correct=\"true\">`manifest.toml` with `typ = false`</qopt>\n<explanation>\n\nSetting `typ = false` in `manifest.toml` omits the tag cleanly in PDF.\n\n</explanation>\n</quiz>",
+    "fa": "<quiz points=\"2\">\n<question>\n\nدر **Formatex** کدام فایل نشان می‌دهد کامپوننت فقط HTML است؟\n\n</question>\n<qopt>`schema.json`</qopt>\n<qopt correct=\"true\">`manifest.toml` با `typ = false`</qopt>\n<explanation>\n\nبا تنظیم `typ = false` در `manifest.toml`، خروجی PDF آن تگ را نادیده می‌گیرد.\n\n</explanation>\n</quiz>"
+  }
+}

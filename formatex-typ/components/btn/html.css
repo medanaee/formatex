@@ -1,0 +1,73 @@
+.lc-btn {
+  --lc-btn-accent: var(--fx-paint, var(--accent));
+  --lc-btn-border: var(--code-stroke, var(--rule));
+  --lc-btn-radius: var(--fx-radius-badge, 0px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42em;
+  font-family: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  user-select: none;
+  border: 1px solid transparent;
+  border-radius: var(--lc-btn-radius);
+  transition: transform .08s ease, background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
+  margin-inline: 0.15em;
+  vertical-align: middle;
+}
+
+.lc-btn-sm { font-size: 0.8em; padding: 0.34em 0.72em; }
+.lc-btn-md { font-size: 0.88em; padding: 0.48em 0.96em; }
+.lc-btn-lg { font-size: 0.96em; padding: 0.62em 1.22em; }
+
+.lc-btn-solid {
+  background: var(--lc-btn-accent);
+  color: #ffffff;
+  border-color: var(--lc-btn-accent);
+}
+.lc-btn-solid:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--lc-btn-accent) 26%, transparent);
+}
+
+.lc-btn-soft {
+  background: color-mix(in srgb, var(--lc-btn-accent) 11%, var(--bg));
+  color: var(--fx-icon, var(--lc-btn-accent));
+  border-color: color-mix(in srgb, var(--lc-btn-accent) 28%, var(--lc-btn-border));
+}
+.lc-btn-soft:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--lc-btn-accent) 18%, var(--bg));
+  border-color: color-mix(in srgb, var(--lc-btn-accent) 48%, var(--lc-btn-border));
+}
+
+.lc-btn-outline {
+  background: var(--bg);
+  color: var(--fg);
+  border-color: var(--lc-btn-border);
+}
+.lc-btn-outline:hover:not(:disabled) {
+  color: var(--fx-icon, var(--lc-btn-accent));
+  border-color: var(--lc-btn-accent);
+  background: color-mix(in srgb, var(--lc-btn-accent) 5%, var(--bg));
+}
+
+.lc-btn-ghost {
+  background: transparent;
+  color: var(--fg);
+  border-color: transparent;
+}
+.lc-btn-ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--lc-btn-accent) 10%, transparent);
+  color: var(--fx-icon, var(--lc-btn-accent));
+}
+
+.lc-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+.lc-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

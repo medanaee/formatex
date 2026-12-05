@@ -1,0 +1,33 @@
+.lc-stat {
+  padding: 0.75em 0.95em;
+  border: 0.07em solid var(--fx-border);
+  border-radius: var(--fx-radius-box);
+  background: var(--fx-fill);
+  margin-block: var(--fx-gap-sm, 0.6em);
+}
+.lc-stat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+}
+.lc-stat-value {
+  font-size: 1.55em;
+  font-weight: 700;
+  color: var(--fx-icon);
+  line-height: 1.2;
+}
+.lc-stat-trend {
+  font-size: 0.78em;
+  font-weight: 700;
+  color: var(--fx-icon);
+  background: var(--bg);
+  border: 0.05em solid var(--fx-border);
+  border-radius: var(--fx-radius-badge);
+  padding: 0.12em 0.45em;
+}
+.lc-stat-label {
+  margin-block-start: 0.25em;
+  font-size: 0.88em;
+  color: var(--muted);
+}

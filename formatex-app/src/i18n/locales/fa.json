@@ -299,7 +299,10 @@
   "tags": {
     "title": "تگ‌ها",
     "search": "جستجوی تگ",
-    "empty": "تگی نیست"
+    "empty": "تگی نیست",
+    "all": "همه",
+    "interactive": "تعاملی",
+    "interactiveHint": "تعاملی (HTML)"
   },
   "options": {
     "condition": "شرط",

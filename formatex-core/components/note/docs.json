@@ -1,10 +1,12 @@
 {
   "en": {
-    "about": "Interactive sticky note pad for HTML output (`typ = false` — ignored in PDF). Edits automatically save to `localStorage` keyed by the note ID and the document's content hash (`fx-doc-id`), so saved notes and tasks stay preserved even if you copy or rename the exported HTML file.",
-    "example": "<note id=\"lecture-notes\" title=\"My Study Notes\" placeholder=\"Write personal takeaways here...\" color=\"amber\" />"
+    "about": "Interactive sticky note pad for HTML output (`typ = false` — ignored in PDF). Edits automatically save to `localStorage` keyed by the note ID and the document's content hash (`fx-doc-id`), so saved notes and tasks stay preserved even if you copy or rename the exported HTML file."
   },
   "fa": {
-    "about": "دفترچهٔ یادداشت تعاملی برای خروجی HTML (`typ = false` — در PDF نادیده گرفته می‌شود). متن یادداشت به‌صورت خودکار در `localStorage` با کلید اختصاصی همان یادداشت و هش یکتای سند (`fx-doc-id`) ذخیره می‌شود؛ بنابراین حتی با کپی کردن یا تغییر نام فایل HTML خروجی هم حافظهٔ یادداشت‌ها و تسک‌ها حفظ می‌شود.",
-    "example": "<note id=\"lecture-notes\" title=\"یادداشت‌های من\" placeholder=\"نکات کلیدی خودت را اینجا بنویس...\" color=\"amber\" />"
+    "about": "دفترچهٔ یادداشت تعاملی برای خروجی HTML (`typ = false` — در PDF نادیده گرفته می‌شود). متن یادداشت به‌صورت خودکار در `localStorage` با کلید اختصاصی همان یادداشت و هش یکتای سند (`fx-doc-id`) ذخیره می‌شود؛ بنابراین حتی با کپی کردن یا تغییر نام فایل HTML خروجی هم حافظهٔ یادداشت‌ها و تسک‌ها حفظ می‌شود."
+  },
+  "example": {
+    "en": "<note id=\"lecture-notes\" title=\"My Study Notes\" placeholder=\"Write personal takeaways here...\" color=\"amber\" />",
+    "fa": "<note id=\"lecture-notes\" title=\"یادداشت‌های من\" placeholder=\"نکات کلیدی خودت را اینجا بنویس...\" color=\"amber\" />"
   }
 }

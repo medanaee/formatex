@@ -1,0 +1,12 @@
+{
+  "en": {
+    "about": "Smooth collapsible reveal box for solutions, spoilers, and hints."
+  },
+  "fa": {
+    "about": "جعبه بازشونده با انیمیشن نرم برای نمایش پاسخ، راهنما یا نکته پنهان."
+  },
+  "example": {
+    "en": "<reveal title=\"Detailed Proof\" show-label=\"Show Solution\" hide-label=\"Hide Solution\" color=\"teal\">\n\nHere is the full proof.\n\n</reveal>",
+    "fa": "<reveal title=\"پاسخ تشریحی\" show-label=\"نمایش پاسخ\" hide-label=\"پنهان کردن پاسخ\" color=\"teal\">\n\nتوضیح کامل پاسخ اینجا قرار می‌گیرد.\n\n</reveal>"
+  }
+}

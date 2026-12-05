@@ -1,0 +1,80 @@
+.lc-copybox {
+  --lc-cb: var(--fx-paint, var(--accent));
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  padding: 0.5em 0.7em;
+  margin-block: calc(0.75em * var(--fx-space, 1));
+  border: 1px solid var(--code-stroke, var(--rule));
+  border-radius: var(--fx-radius-code, 0px);
+  background: var(--code-bg);
+}
+.lc-copybox-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  flex: none;
+  font-size: 0.8em;
+  font-weight: 700;
+  padding: 0.22em 0.6em;
+  border-radius: var(--fx-radius-badge, 0px);
+  background: color-mix(in srgb, var(--lc-cb) 13%, var(--bg));
+  color: var(--fx-icon, var(--lc-cb));
+  border: 1px solid color-mix(in srgb, var(--lc-cb) 28%, transparent);
+}
+.lc-copybox-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  scrollbar-width: thin;
+}
+.lc-copybox-prompt {
+  color: var(--fx-icon, var(--lc-cb));
+  font-family: var(--font-code, monospace);
+  font-weight: 700;
+  user-select: none;
+  opacity: 0.85;
+}
+.lc-copybox-code {
+  font-family: var(--font-code, monospace);
+  font-size: 0.89em;
+  background: transparent;
+  padding: 0;
+  white-space: nowrap;
+  color: var(--fg);
+}
+.lc-copybox-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38em;
+  flex: none;
+  padding: 0.32em 0.75em;
+  border-radius: var(--fx-radius-badge, 0px);
+  border: 1px solid var(--code-stroke, var(--rule));
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.82em;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color .15s ease, color .15s ease, background-color .15s ease, transform .12s ease;
+}
+.lc-copybox-btn:hover {
+  border-color: var(--lc-cb);
+  color: var(--fx-icon, var(--lc-cb));
+}
+.lc-copybox-btn:active {
+  transform: scale(0.96);
+}
+.lc-copybox-btn:focus-visible {
+  outline: 2px solid var(--lc-cb);
+  outline-offset: 2px;
+}
+.lc-copybox-btn.is-copied {
+  border-color: #16a34a;
+  color: #16a34a;
+  background: color-mix(in srgb, #16a34a 10%, var(--bg));
+}
