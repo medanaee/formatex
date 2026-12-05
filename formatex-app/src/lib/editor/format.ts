@@ -1,5 +1,5 @@
 import { EditorSelection } from "@codemirror/state"
-import type { EditorView } from "@codemirror/view"
+import type { EditorView, KeyBinding } from "@codemirror/view"
 
 /**
  * The editing commands of the format bar and the keyboard shortcuts, on a CodeMirror view. Each returns `true` (they are used
@@ -45,6 +45,17 @@ export function toggleWrap(view: EditorView, before: string, after = before): bo
   view.focus()
   return true
 }
+
+/**
+ * Alt (Option) + 9, [ and ] put the selection in round, square or curly brackets, or take them off when it already has them. No
+ * key of CodeMirror or the app uses them (Ctrl+[ outdents and Ctrl+Shift+[ folds), and Alt+Shift is left alone: it switches the
+ * keyboard language on Windows. A layout whose keys write other letters (Persian) still finds them, by their place on the keyboard.
+ */
+export const bracketKeymap: readonly KeyBinding[] = [
+  { key: "Alt-9", run: (view) => toggleWrap(view, "(", ")"), preventDefault: true },
+  { key: "Alt-[", run: (view) => toggleWrap(view, "[", "]"), preventDefault: true },
+  { key: "Alt-]", run: (view) => toggleWrap(view, "{", "}"), preventDefault: true },
+]
 
 /** Puts `prefix` at the start of every selected line, or takes it off when all of them have it. `prefix` may be a function of the line index. */
 export function toggleLinePrefix(view: EditorView, prefix: (index: number) => string, matches: RegExp): boolean {

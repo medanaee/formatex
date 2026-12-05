@@ -11,7 +11,7 @@ import { drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers, pl
 import { useTranslation } from "react-i18next"
 import { overrideGutter, overrideInfo, overrideLabel, setFrontMatter, type OverrideRequest } from "@/lib/editor/overrideGutter"
 import type { FrontMatterEntry } from "@/lib/editor/overrides"
-import { toggleWrap } from "@/lib/editor/format"
+import { bracketKeymap, toggleWrap } from "@/lib/editor/format"
 import { insertTag, TAG_DRAG_TYPE } from "@/lib/editor/insertTag"
 import { frontMatterMount } from "@/components/editor/frontMatterMount"
 import { bidiIsolate } from "@/lib/editor/bidiIsolate"
@@ -154,6 +154,8 @@ export function CodeEditor({ path, value, kind, onChange, files, reveal, placeho
         // A line behind every level of indentation, like VS Code
         indentGuides(),
         editorZoomShortcuts(),
+        // Alt + 9 / [ / ] toggle round, square and curly brackets around the selection
+        keymap.of(bracketKeymap),
         fileKind === "markdown" ? [tagFolding(), variableMarks(), mathSyntax(), tagWrapOnType(), pasteImage()] : [],
         EditorView.lineWrapping,
         dir.of(dirExtension(direction, fileKind)),
