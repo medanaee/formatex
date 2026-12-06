@@ -7,6 +7,7 @@ Update this file at the end of every session: tick what is done, add what you fo
 
 ## Editor keys and Help menu (2026-12-05)
 
+- [x] 0.10.2: completion no longer freezes the editor on a stray quote where an attribute name should start (`<fig id="a" ">`); 0.10.1 dropped the scroll-width guard.
 - [x] 0.10.0: touch selection and pinch zoom, per-side indent guides, template code direction, line-wrap toggle, mouse selection layer for mixed-direction lines, horizontal scroll-jump guard (no wrap), zip import limits.
 - [x] Alt+9 / Alt+[ / Alt+] toggle ( ), [ ], { } around the selection; Ctrl+[ outdent and Ctrl+Shift+[ fold are unchanged (released in 0.9.1).
 - [x] Left / Right arrows move in the order of the text, by the line's direction; Shift selects the same way.
