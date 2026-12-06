@@ -141,6 +141,11 @@ function readAttributes(rest: string, offset: number): AttrContext {
     while (i < rest.length && !/[\s="'/>]/.test(rest[i])) i++
     const name = rest.slice(start, i)
     if (i >= rest.length) return { state: "name", from: offset + start, partial: name, used }
+    // A stray `"`, `'` or `>` where a name should start (`<fig id="a" ">`): step over it, or this loop never moves
+    if (i === start) {
+      i++
+      continue
+    }
     if (rest[i] !== "=") {
       used.add(name)
       continue

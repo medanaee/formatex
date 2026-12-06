@@ -411,3 +411,15 @@ describe("typst math symbols", () => {
     expect(at("%% x %%\n{|")!.labels.length).toBeGreaterThan(0)
   })
 })
+
+describe("stray characters in a tag", () => {
+  it("does not loop on a lone quote, `>` or `=` where an attribute name should start", () => {
+    // `<fig id="a" "> </fig>` (the name of an attribute deleted, its closing quote left) froze the editor
+    for (const text of ['<fig id="aaa" "> </fig>', '<fig "', "<fig '", '<fig id="a" >', '<fig = x', '<fig id="a" "">']) {
+      for (let pos = 0; pos <= text.length; pos++) {
+        complete(text, pos, env)
+        completeValue(text, pos, env)
+      }
+    }
+  })
+})
