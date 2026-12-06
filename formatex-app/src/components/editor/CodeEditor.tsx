@@ -22,7 +22,6 @@ import { livePreview, type ConfigureRequest } from "@/lib/editor/livePreview"
 import { minimap, minimapTheme } from "@/lib/editor/minimap"
 import { indentGuides } from "@/lib/editor/indentGuides"
 import { selectionBackground } from "@/lib/editor/selectionLayer"
-import { keepScrollWidth } from "@/lib/editor/keepScrollWidth"
 import { captureEditorZoomAnchor, consumePendingEditorZoomAnchor, editorZoomShortcuts, type EditorZoomAnchor } from "@/lib/editor/editorZoom"
 import { useSettingsStore } from "@/stores/useSettingsStore"
 import { pasteImage } from "@/lib/editor/pasteImage"
@@ -174,7 +173,6 @@ export function CodeEditor({ path, value, kind, onChange, files, reveal, placeho
         multipleSelections,
         fileKind === "markdown" ? [tagFolding(), variableMarks(), mathSyntax(), tagWrapOnType(), pasteImage()] : [],
         indentGuides(),
-        keepScrollWidth(),
         wrapping.of(wrapsFor(direction, fileKind) ? EditorView.lineWrapping : []),
         // The text scrolls on past its end, until its last line is at the top
         scrollPastEnd(),

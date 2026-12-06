@@ -155,9 +155,9 @@ The sticky-heading top panel reserves the minimap width, so headings and top-pan
 
 With a mouse the selection is drawn by `selectionLayer.ts` (CodeMirror's `drawSelection` stays for the cursor; its own selection layer is hidden). CodeMirror works out each piece from the coordinates of the ends of a bidi run, which on a line mixing directions (English line ending in Persian, a tag with `{{ }}` isolates in an RTL paragraph) come out backwards and are drawn with no width. The layer asks the browser instead: the client rectangles of a DOM range over the selected text, joined per row, filled to the full line height of the line (its computed line-height, centered on the glyph boxes, so the rows of a wrapped line meet) and, where the line break is selected, to the edge where the line ends.
 
-## Horizontal scroll width
+## Horizontal scroll (no wrap)
 
-With line wrapping off the scroll range follows the widest line drawn. Scrolling down removes that line from the DOM, the range shrinks for a moment and the browser pulls `scrollLeft` with it (a sideways jump in a plain vertical scroll; seen in RTL with a 4300 px line). `keepScrollWidth.ts` keeps the widest content width seen as a `min-width` of the content, set before an update replaces the lines, and releases it when the document, the editor width, the text size or the configuration changes.
+With line wrapping off in an RTL editor, the view used to jump sideways to the far end in the middle of a plain vertical scroll when a wider line came into the drawn lines. `overflow-anchor: none` on `.cm-scroller` (theme.ts) stops it; a `min-width` guard that was tried on top of it made things worse and was removed.
 
 ## Indent guides
 
