@@ -58,17 +58,23 @@ export async function exportProjectZip(projectId: string, title: string, mainFil
  * (`src/`, `components/`, ...) and unsafe paths are left out.
  */
 export function readProjectZip(bytes: Uint8Array, fallbackTitle: string): ImportedProject {
-  const unzipped = unzipSync(bytes)
-  const names = Object.keys(unzipped)
-  if (names.length > MAX_ENTRIES) throw new Error("The zip has too many files")
-  let total = 0
+  // The limits are checked from the zip's directory, before anything is inflated: a small file can claim gigabytes
+  let count = 0
+  let declared = 0
+  const unzipped = unzipSync(bytes, {
+    filter(file) {
+      if (++count > MAX_ENTRIES) throw new Error("The zip has too many files")
+      const path = safeZipPath(file.name)
+      if (!path) return false
+      declared += file.originalSize
+      if (declared > MAX_BYTES) throw new Error("The zip is too large")
+      return true
+    },
+  })
   const files = new Map<string, Uint8Array>()
-  for (const name of names) {
+  for (const [name, data] of Object.entries(unzipped)) {
     const path = safeZipPath(name)
-    if (!path) continue
-    total += unzipped[name].length
-    if (total > MAX_BYTES) throw new Error("The zip is too large")
-    files.set(path, unzipped[name])
+    if (path) files.set(path, data)
   }
 
   // Everything under one folder: take the folder off

@@ -1,3 +1,4 @@
+import { newId } from "@/lib/id"
 import { useEffect, useRef, useState } from "react"
 import { Loader2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -39,7 +40,7 @@ export function HtmlPreview() {
   const tasks = useRef<Record<string, boolean>>({})
   const notes = useRef<Record<string, string>>({})
   const reactiveState = useRef<Record<string, Record<string, unknown>>>({})
-  const [token] = useState(() => crypto.randomUUID())
+  const [token] = useState(() => newId())
   const frameToken = useRef(token)
   const signature = useRef("")
   const ready = useRef(false)

@@ -237,20 +237,20 @@ export function LibraryPage() {
         actions={
           <div className="flex items-center gap-1.5">
             {clipboard && (
-              <Button variant="outline" size="sm" onClick={paste} title={t("menu.paste")} aria-label={t("menu.paste")}>
+              <Button variant="outline" size="sm" onClick={paste} title={t("menu.paste")} aria-label={t("menu.paste")} className="max-sm:size-10 max-sm:px-0 max-sm:has-data-[icon=inline-start]:px-0">
                 <ClipboardPaste data-icon="inline-start" />
                 <span className="hidden sm:inline">{t("menu.paste")}</span>
               </Button>
             )}
-            <Button variant="outline" onClick={() => void importZip()} title={t("library.importZip")} aria-label={t("library.importZip")}>
+            <Button variant="outline" onClick={() => void importZip()} title={t("library.importZip")} aria-label={t("library.importZip")} className="max-sm:size-10 max-sm:px-0 max-sm:has-data-[icon=inline-start]:px-0">
               <Upload data-icon="inline-start" />
               <span className="hidden sm:inline">{t("library.importZip")}</span>
             </Button>
-            <Button variant="outline" onClick={() => (setName(""), setNameDialog({ kind: "folder" }))} title={t("library.newFolder")} aria-label={t("library.newFolder")}>
+            <Button variant="outline" onClick={() => (setName(""), setNameDialog({ kind: "folder" }))} title={t("library.newFolder")} aria-label={t("library.newFolder")} className="max-sm:size-10 max-sm:px-0 max-sm:has-data-[icon=inline-start]:px-0">
               <FolderPlus data-icon="inline-start" />
               <span className="hidden sm:inline">{t("library.newFolder")}</span>
             </Button>
-            <Button onClick={() => (setName(""), setNameDialog({ kind: "document" }))}>
+            <Button onClick={() => (setName(""), setNameDialog({ kind: "document" }))} className="max-sm:size-10 max-sm:px-0 max-sm:has-data-[icon=inline-start]:px-0">
               <Plus data-icon="inline-start" />
               <span className="hidden sm:inline">{t("library.new")}</span>
               <span className="sr-only sm:hidden">{t("library.new")}</span>

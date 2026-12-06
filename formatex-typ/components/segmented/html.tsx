@@ -3,9 +3,18 @@ import { hueOf, resolveDir, useBoundState } from "formatex"
 
 export default function Component({ node, context }) {
   const p = context.props(node)
-  const rawOptions = Array.isArray(p.options)
-    ? p.options.map(String)
-    : String(p.options ?? "").split(/[,،]/).map(s => s.trim()).filter(Boolean)
+  const parseRawOptions = (raw: unknown): string[] => {
+    if (Array.isArray(raw)) return raw.map(String)
+    const str = String(raw ?? "").trim()
+    if (str.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(str)
+        if (Array.isArray(parsed)) return parsed.map(String)
+      } catch {}
+    }
+    return str.split(/[,،]/).map(s => s.trim()).filter(Boolean)
+  }
+  const rawOptions = parseRawOptions(p.options)
   const first = rawOptions[0] ?? ""
   const [selected, setSelected] = useBoundState<string>(p, first, v => {
     const s = v === undefined || v === null ? first : String(v)

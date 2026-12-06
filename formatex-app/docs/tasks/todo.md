@@ -5,6 +5,21 @@ Update this file at the end of every session: tick what is done, add what you fo
 - [x] Keep inline icons in their Markdown paragraph when the production schema declares them void. Verified both icon sentences from the demo in the rendered PDF.
 - [x] Show component file tabs edge to edge with file-type icons and underline the selected file.
 
+## Editor keys and Help menu (2026-12-05)
+
+- [x] 0.10.0: touch selection and pinch zoom, per-side indent guides, template code direction, line-wrap toggle, mouse selection layer for mixed-direction lines, horizontal scroll-jump guard (no wrap), zip import limits.
+- [x] Alt+9 / Alt+[ / Alt+] toggle ( ), [ ], { } around the selection; Ctrl+[ outdent and Ctrl+Shift+[ fold are unchanged (released in 0.9.1).
+- [x] Left / Right arrows move in the order of the text, by the line's direction; Shift selects the same way.
+- [x] Multiple selections: Ctrl+D next match, Alt+click adds a cursor.
+- [x] Short English phrases in RTL lines are isolated and kept on one line.
+- [x] Help menu: Keyboard shortcuts dialog (from `src/lib/shortcuts.ts`) and About dialog (logo, version, platform).
+- [x] Researched known CodeMirror bidi bugs: RTL click position in Chromium (fixed in @codemirror/view 6.38.8 / 6.39.0, we use 6.43), typing after English at the end of a Persian line (fixed by the logical arrows, the author's suggestion), text inside `inline-block` (unsupported, avoided).
+- [x] Current Find match: solid highlight with the background colour as text; Find centres the match and the editor scrolls past the end.
+- [x] HTML outline: no border around the expand / collapse arrows.
+- [x] Pelak alone one step heavier (Medium for regular, ExtraBold for bold) in the PDF and the HTML export, through the weights the font store lists; Pelak ExtraBold bundled. Covered by `cargo test --lib fonts`.
+- [ ] Look at a Pelak PDF and exported HTML in the app, light-mode Find colours and the outline arrows.
+- [ ] Check in the running app: the drawn selection across an English phrase in a wrapped Persian line (the browser pane was hidden, so it was not seen), and Alt+click on Linux desktops where Alt+drag moves windows.
+
 ## Active: PDF divider and list source mapping (2026-11-13)
 
 - [x] Give Markdown thematic breaks their own preview block marker instead of assigning divider clicks to the preceding block.
@@ -147,7 +162,7 @@ Starting from restored main `29c4d2a` on `codex/shared-core-renderers`; the prio
 - [x] Touch selection is explicit, starts after the menu releases focus and uses native multiline selection without CodeMirror's drawn layer; the menu's long-press timer is disabled while native handles are active.
 - [x] Aligned whitespace in the Rust HTML CSS registry output with the engine generator, found by the full Rust test suite.
 - [x] Verification: frontend typecheck/build pass; lint passes with nine existing warnings; 344 frontend tests pass (13 new regression cases), `cargo check` passes, and Rust library tests pass (55 passed, 3 ignored). Compiled Persian-document/English-controls and English-document/Persian-copy-controls HTML and executed their scripts in happy-dom, including with all viewer panels off. Real-device Android and visual viewport checks remain pending.
-- [ ] Verify on an Android device: hold opens the menu without an automatic word selection; Select text starts native handles after the menu closes; extend across wrapped and separate lines, collapse and select again, cut/copy/paste text; reopen a project containing `.cache`; HTML controls follow both app languages.
+- [ ] Verify on an Android device: a tap places the cursor; hold opens the menu without an automatic word selection; Select text starts native handles after the menu closes and they DRAG across wrapped and separate lines (reported not moving in Chrome on a phone); collapse and select again, cut/copy/paste text; reopen a project containing `.cache`; HTML controls follow both app languages.
 
 ## Done: Skeleton (M0)
 

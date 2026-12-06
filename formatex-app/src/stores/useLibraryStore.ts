@@ -1,3 +1,4 @@
+import { newId } from "@/lib/id"
 import { create } from "zustand"
 import type { DocumentItem, FolderItem, ProjectKind } from "@/lib/db/types"
 
@@ -69,7 +70,7 @@ export const useLibraryStore = create<LibraryState>()((set, get) => ({
 
   createDocument: (title, parentId = get().folderId, location = null, kind = "formatex") => {
     const now = Date.now()
-    const doc: DocumentItem = { id: crypto.randomUUID(), title, mainFile: kind === "typst" ? "" : "main.md", kind, parentId, location, createdAt: now, updatedAt: now }
+    const doc: DocumentItem = { id: newId(), title, mainFile: kind === "typst" ? "" : "main.md", kind, parentId, location, createdAt: now, updatedAt: now }
     set((state) => ({ documents: [doc, ...state.documents] }))
     return doc
   },
@@ -79,7 +80,7 @@ export const useLibraryStore = create<LibraryState>()((set, get) => ({
     if (!source) return null
     const now = Date.now()
     // A copy is always kept in the app (copying files out of a folder must not write into the same folder)
-    const copy: DocumentItem = { ...source, id: crypto.randomUUID(), title: `${source.title} ${suffix}`, location: null, createdAt: now, updatedAt: now }
+    const copy: DocumentItem = { ...source, id: newId(), title: `${source.title} ${suffix}`, location: null, createdAt: now, updatedAt: now }
     set((state) => ({ documents: [copy, ...state.documents] }))
     return copy
   },
@@ -100,7 +101,7 @@ export const useLibraryStore = create<LibraryState>()((set, get) => ({
 
   createFolder: (name, parentId = get().folderId) => {
     const now = Date.now()
-    const folder: FolderItem = { id: crypto.randomUUID(), name, parentId, createdAt: now, updatedAt: now }
+    const folder: FolderItem = { id: newId(), name, parentId, createdAt: now, updatedAt: now }
     set((state) => ({ folders: [...state.folders, folder] }))
     return folder
   },

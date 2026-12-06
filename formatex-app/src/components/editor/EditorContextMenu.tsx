@@ -1,8 +1,7 @@
-import { useRef, type ReactNode } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { startCompletion } from "@codemirror/autocomplete"
-import type { EditorSelection } from "@codemirror/state"
 import { redo, selectAll, undo } from "@codemirror/commands"
-import { Bold, Clipboard, Code, Copy, Italic, Link2, LocateFixed, MousePointer2, Redo2, Scissors, TextSelect, Undo2, Tags } from "lucide-react"
+import { Bold, Clipboard, Code, Copy, Italic, Link2, LocateFixed, Redo2, Scissors, TextSelect, Undo2, Tags } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { copySelection, cutSelection, pasteClipboard } from "@/lib/editor/clipboard"
@@ -16,7 +15,6 @@ import { usePreviewScrollStore } from "@/stores/usePreviewScrollStore"
 import { useHtmlSourceStore } from "@/stores/useHtmlSourceStore"
 import { useSettingsStore } from "@/stores/useSettingsStore"
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore"
-import { enableTouchSelection, selectByTouch } from "@/lib/editor/touchSelection"
 
 /** The right-click menu of the text editor: history, clipboard, selection, and for Markdown the formatting tools. */
 export function EditorContextMenu({ markdown, children }: { markdown: boolean; children: ReactNode }) {
@@ -25,20 +23,12 @@ export function EditorContextMenu({ markdown, children }: { markdown: boolean; c
   const canUndo = useEditorViewStore((state) => state.canUndo)
   const canRedo = useEditorViewStore((state) => state.canRedo)
   const mod = desktopOs() === "macos" ? "⌘" : "Ctrl+"
-  // Where the finger or the mouse last went down: "Select" works from there
+  // Where the finger or the mouse last went down: "Go to preview" works from there
   const point = useRef<{ x: number; y: number } | null>(null)
   const touch = !hasFinePointer()
-  // The selection when the finger went down, to restore when the menu opens
-  const selectionBefore = useRef<EditorSelection | null>(null)
   const afterClose = useRef<(() => void) | null>(null)
-  const selecting = useEditorViewStore((state) => state.touchSelecting)
-
-  /** Selects the word (or, on a blank, the line) under the last press: the start of selecting by touch, which a long press cannot do here. */
-  const selectHere = () => {
-    if (!view || !point.current) return
-    const position = view.posAtCoords(point.current) ?? view.state.selection.main.head
-    afterClose.current = () => selectByTouch(view, position)
-  }
+  // On a touch screen a long press on empty text belongs to the system (it selects a word); the menu opens on selected text
+  const [onSelection, setOnSelection] = useState(false)
 
   const pagesExist = useEditorStore((state) => state.pages.length > 0)
   const htmlAvailable = useHtmlSourceStore(state => state.available)
@@ -85,37 +75,22 @@ export function EditorContextMenu({ markdown, children }: { markdown: boolean; c
   }
 
   return (
-    <ContextMenu
-      onOpenChange={(open) => {
-        // A long press also made the system select a word and show its handles: the menu has its own Select, so put the selection back
-        const before = selectionBefore.current
-        if (open && touch && view && before) {
-          // Keep an existing range for Cut/Copy; otherwise Paste belongs at the long-pressed position.
-          const at = point.current && view.posAtCoords(point.current)
-          view.dispatch({ selection: before.main.empty && at != null ? { anchor: at } : before })
-        }
-      }}
-    >
-      <ContextMenuTrigger asChild disabled={touch && selecting}>
+    <ContextMenu>
+      <ContextMenuTrigger asChild disabled={touch && !onSelection}>
         <div
           className="h-full"
           onPointerDownCapture={(event) => {
             point.current = { x: event.clientX, y: event.clientY }
-            selectionBefore.current = view?.state.selection ?? null
+            if (!touch || !view) return
+            const { from, to, empty } = view.state.selection.main
+            const at = view.posAtCoords(point.current)
+            setOnSelection(!empty && at !== null && at >= from && at <= to)
           }}
         >
           {children}
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent {...keepFocus}>
-        {touch && (
-          <>
-            <ContextMenuItem onSelect={selectHere}>
-              <MousePointer2 /> {t("menu.select")}
-            </ContextMenuItem>
-            <ContextMenuSeparator />
-          </>
-        )}
         <ContextMenuItem disabled={!canUndo} onSelect={run(undo)}>
           <Undo2 /> {t("format.undo")} <ContextMenuShortcut>{mod}Z</ContextMenuShortcut>
         </ContextMenuItem>
@@ -132,10 +107,7 @@ export function EditorContextMenu({ markdown, children }: { markdown: boolean; c
         <ContextMenuItem onSelect={run(pasteClipboard)}>
           <Clipboard /> {t("menu.paste")} <ContextMenuShortcut>{mod}V</ContextMenuShortcut>
         </ContextMenuItem>
-        <ContextMenuItem onSelect={run((target) => {
-          if (touch) target.dispatch({ effects: enableTouchSelection.of(true) })
-          selectAll(target)
-        })}>
+        <ContextMenuItem onSelect={run(selectAll)}>
           <TextSelect /> {t("menu.selectAll")} <ContextMenuShortcut>{mod}A</ContextMenuShortcut>
         </ContextMenuItem>
         {plainTypst && (

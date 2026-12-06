@@ -482,9 +482,14 @@ The feel sets the default corner rounding of every rounded element, and the defa
 latin = "Lexend"           # English text (default: the feel's font)
 persian = "Ray"            # Persian text (default: the feel's font)
 code = "Anonymous Pro"     # code blocks and inline code (default: Anonymous Pro in formal, Vazir Code in standard/friendly)
+latin-weight = 400         # weight of regular English text, 100 to 900 (default: the font's regular)
+latin-bold-weight = 700    # weight of bold English text and headings (default: 700)
+persian-weight = 400       # weight of regular Persian text (default: the font's regular)
+persian-bold-weight = 700  # weight of bold Persian text and headings (default: 700)
 ```
 
 - Missing keys fall back to their defaults.
+- The four `*-weight` keys set the weight of regular and of bold text separately for English and Persian, from 100 (thin) to 900 (black). A weight the font doesn't have falls back to its nearest one, in the PDF and in the HTML export alike. They don't touch code, and a `weight` you set yourself on a tag (anything between regular and bold) stays as it is. In HTML, a font used for both languages takes the English weights.
 - Default code font follows the `feel`: **Anonymous Pro** in `formal`, and **Vazir Code** in `standard` and `friendly`. Persian text inside inline code and code blocks automatically falls back to **Vazir Code** in every feel (including `formal` and custom `[font] code` overrides).
 - The app embeds the exact requested font family when available, including `CMU Serif`; only a missing family uses an alias fallback. A fallback is registered under the requested CSS family name, so a formal document does not silently fall through to an unrelated browser font. The default formal Latin family remains New Computer Modern.
 - HTML font embedding chooses the nearest regular/bold weights per style, including CMU Serif faces whose regular weight is 500. Stock New Computer Modern uses browser-compatible quadratic-outline copies for HTML only; its metrics and shaping are preserved and the original PDF fonts stay unchanged.

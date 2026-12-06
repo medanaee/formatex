@@ -17,6 +17,7 @@
 )
 #let tokens = theme.pairs().map(((key, value)) => (key, if type(value) == color { value.to-hex() } else { value })).to-dict() + (
   latin: latin-font, persian: persian-font, code: if code-font == code-persian-font { code-font } else { (code-font, code-persian-font) }, zoom: zoom,
+  weights: (latin: latin-weight, latin-bold: latin-bold-weight, persian: persian-weight, persian-bold: persian-bold-weight),
   radius: feel.box / 1pt, dark: theme.at("dark", default: false),
   "page-height": page-size.height / 1mm,
   "theme-name": theme-name, "feel-name": feel-name,

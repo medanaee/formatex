@@ -1,0 +1,7 @@
+name = "react"
+version = "1.0.0"
+typ = false
+html = "html.tsx"
+schema = "schema.json"
+docs = "docs.json"
+interactive = true

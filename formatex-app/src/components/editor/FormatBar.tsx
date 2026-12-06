@@ -10,6 +10,7 @@ import {
   List,
   ListOrdered,
   Quote,
+  WrapText,
   Redo2,
   Strikethrough,
   Table2,
@@ -34,7 +35,7 @@ import { cn } from "@/lib/utils"
 import { useEditorStore } from "@/stores/useEditorStore"
 import { useEditorViewStore } from "@/stores/useEditorViewStore"
 
-function Tool({ label, shortcut, onClick, disabled, children }: { label: string; shortcut?: string; onClick?: () => void; disabled?: boolean; children: ReactNode }) {
+function Tool({ label, shortcut, onClick, disabled, active, children }: { label: string; shortcut?: string; onClick?: () => void; disabled?: boolean; active?: boolean; children: ReactNode }) {
   return (
     <Button
       variant="ghost"
@@ -42,10 +43,11 @@ function Tool({ label, shortcut, onClick, disabled, children }: { label: string;
       disabled={disabled}
       title={shortcut ? `${label} (${shortcut})` : label}
       aria-label={label}
+      aria-pressed={active}
       // The editor keeps its focus and selection while a tool is used
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className="shrink-0 text-muted-foreground hover:text-foreground"
+      className={`shrink-0 hover:text-foreground ${active ? "bg-muted text-foreground" : "text-muted-foreground"}`}
     >
       {children}
     </Button>
@@ -109,6 +111,8 @@ export function FormatBar() {
   const setVisual = useSettingsStore((state) => state.setVisualEditor)
   const direction = useSettingsStore((state) => state.editorDirection)
   const setDirection = useSettingsStore((state) => state.setEditorDirection)
+  const wrap = useSettingsStore((state) => state.editorWrap)
+  const setWrap = useSettingsStore((state) => state.setEditorWrap)
 
   const configVisual = useSettingsStore((state) => state.configVisual)
   const setConfigVisual = useSettingsStore((state) => state.setConfigVisual)
@@ -144,7 +148,7 @@ export function FormatBar() {
   }
 
   return (
-    <div role="toolbar" aria-label={t("format.bar")} className="flex h-10 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border bg-background px-1 select-none [scrollbar-width:none]" dir="ltr">
+    <div role="toolbar" aria-label={t("format.bar")} className="flex shrink-0 flex-wrap items-center gap-0.5 border-b border-border bg-background px-1 select-none max-sm:h-10 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none] sm:min-h-10 sm:py-0.5" dir="ltr">
       <Tool label={t("appMenu.find")} shortcut={`${mod}+F`} onClick={run(openSearchPanel)}><Search /></Tool>
       <Tool label={t("format.undo")} shortcut={`${mod}+Z`} disabled={!canUndo} onClick={run(undo)}>
         <Undo2 />
@@ -158,6 +162,14 @@ export function FormatBar() {
       >
         <span className="text-[10px] font-bold leading-none">{direction === "auto" ? "A" : direction.toUpperCase()}</span>
       </Tool>}
+      <Tool
+        label={t(markdown && direction === "auto" ? "format.wrapAuto" : wrap ? "format.wrapOn" : "format.wrapOff")}
+        active={wrap || (markdown && direction === "auto")}
+        disabled={markdown && direction === "auto"}
+        onClick={() => setWrap(!wrap)}
+      >
+        <WrapText />
+      </Tool>
       {markdown && (
         <>
           <Divider />

@@ -1,10 +1,12 @@
 import { openSearchPanel } from "@codemirror/search"
 import { redo, selectAll, undo } from "@codemirror/commands"
 import { useNavigate } from "@tanstack/react-router"
+import { useState } from "react"
 import { Eye, FileCode2, PanelRight } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { HelpDialogs, type HelpDialog } from "@/components/editor/HelpDialogs"
 import { MainFileItems } from "@/components/editor/MainFileMenu"
 import type { ProjectKind } from "@/lib/db/types"
 import { useFormFactor } from "@/hooks/useFormFactor"
@@ -23,7 +25,7 @@ import { useWorkspaceStore } from "@/stores/useWorkspaceStore"
 
 const trigger = "h-6 rounded px-2 text-xs font-normal text-foreground outline-none hover:bg-muted focus-visible:bg-muted data-[state=open]:bg-muted"
 
-/** File / Edit / View, as text buttons after the project's name. */
+/** File / Edit / View / Help, as text buttons after the project's name. */
 export function EditorMenus() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -42,6 +44,7 @@ export function EditorMenus() {
   const shown = useWorkspaceStore((state) => state.previewShown)
   const setZoom = useSettingsStore((state) => state.setPreviewZoom)
   const editorZoom = useSettingsStore((state) => state.editorZoom)
+  const [help, setHelp] = useState<HelpDialog>(null)
   const mod = desktopOs() === "macos" ? "⌘" : "Ctrl+"
   const keepFocus = { onCloseAutoFocus: (event: Event) => event.preventDefault() }
   const run = (command: (target: NonNullable<typeof view>) => unknown) => () => {
@@ -157,6 +160,16 @@ export function EditorMenus() {
           <DropdownMenuItem onSelect={() => setZoom("width")}>{t("preview.fitWidth")}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger className={trigger}>{t("help.help")}</DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="min-w-56" {...keepFocus}>
+          <DropdownMenuItem onSelect={() => setHelp("shortcuts")}>{t("help.shortcuts")}</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => setHelp("about")}>{t("help.about")}</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <HelpDialogs open={help} onClose={() => setHelp(null)} />
     </div>
   )
 }

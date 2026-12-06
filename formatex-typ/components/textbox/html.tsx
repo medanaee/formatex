@@ -68,11 +68,18 @@ export default function Component({ node, context }) {
   useEffect(() => {
     const el = areaRef.current
     if (!el || !autoGrow || typeof ResizeObserver === "undefined") return
+    let raf = 0
     const ro = new ResizeObserver(entries => {
-      if (entries[0]?.contentRect.width > 0) syncHeight()
+      if (entries[0]?.contentRect.width > 0) {
+        cancelAnimationFrame(raf)
+        raf = requestAnimationFrame(() => syncHeight())
+      }
     })
     ro.observe(el)
-    return () => ro.disconnect()
+    return () => {
+      cancelAnimationFrame(raf)
+      ro.disconnect()
+    }
   }, [rows, autoGrow])
 
   const applyValue = (raw: string) => {

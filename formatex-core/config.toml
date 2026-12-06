@@ -76,6 +76,12 @@ column-dir = "rtl"
 # latin = "Lexend"
 # # Persian text. Default: the feel's font
 # persian = "vazirmatn"
+# # Weight of regular and of bold text, 100 to 900, per language. A weight the font lacks falls back to
+# # its nearest one. Default: regular 400, bold 700
+# latin-weight = 400
+# latin-bold-weight = 700
+# persian-weight = 400
+# persian-bold-weight = 700
 # # Code blocks and inline code. Default: "Anonymous Pro"
 # code = "Anonymous Pro"
 

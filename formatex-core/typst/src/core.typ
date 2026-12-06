@@ -345,6 +345,20 @@
 #let code-font = font-config.at("code", default: feel.code-font)
 #let code-persian-font = "Vazir Code"
 
+// [font] *-weight: the weight of regular and bold text per language, `none` when unset. A weight the font lacks falls back
+// to its nearest one.
+#let font-weight(key) = {
+  let v = font-config.at(key, default: none)
+  if v == none { return none }
+  assert(type(v) in (int, float) and v >= 100 and v <= 900, message: setting-prefix("font", key) + "[font] " + key + " must be a number from 100 to 900, got " + repr(v))
+  int(v)
+}
+#let latin-weight = font-weight("latin-weight")
+#let latin-bold-weight = font-weight("latin-bold-weight")
+#let persian-weight = font-weight("persian-weight")
+#let persian-bold-weight = font-weight("persian-bold-weight")
+#let custom-weights = (latin-weight, latin-bold-weight, persian-weight, persian-bold-weight).any(w => w != none)
+
 // [paragraph]: spacing and alignment of the text. An empty front matter value means the default.
 #let paragraph-config = config.at("paragraph", default: (:))
 #let paragraph-number(key, default) = {

@@ -1,43 +1,20 @@
-import { StateEffect, StateField } from "@codemirror/state"
+import { StateField } from "@codemirror/state"
 import { EditorView } from "@codemirror/view"
 
-/** Native range selection starts only after the menu's Select text action. */
-export const enableTouchSelection = StateEffect.define<boolean>()
-
+/**
+ * Touch editing leaves selection to the system: a long press selects a word with the native handles and toolbar, a tap places
+ * the caret. This field only tells whether a range is selected, which is when the editor's own context menu may open
+ * (a long press on the selected text); on an empty selection the long press belongs to the system.
+ */
 export const touchSelecting = StateField.define<boolean>({
   create: () => false,
-  update(active, transaction) {
-    for (const effect of transaction.effects) if (effect.is(enableTouchSelection)) return effect.value
-    return transaction.selection?.main.empty || transaction.docChanged ? false : active
-  },
-  provide: (field) => EditorView.contentAttributes.from(field, (active) => ({
-    "data-touch-selecting": String(active),
-  })),
+  update: (_active, transaction) => !transaction.state.selection.main.empty,
 })
 
 export const touchSelection = [
   touchSelecting,
+  // CodeMirror's own selection layer is not drawn: the system's highlight and handles are the selection
   EditorView.theme({
-    '.cm-content[data-touch-selecting="false"]': { userSelect: "none", WebkitUserSelect: "none" },
-    '.cm-content[data-touch-selecting="true"]': { userSelect: "text", WebkitUserSelect: "text" },
-  }),
-  EditorView.domEventHandlers({
-    selectstart(event, view) {
-      if (view.state.field(touchSelecting)) return false
-      event.preventDefault()
-      return true
-    },
+    ".cm-content": { userSelect: "text", WebkitUserSelect: "text" },
   }),
 ]
-
-/** Run after the modal menu releases focus, so Android can keep its native selection handles. */
-export function selectByTouch(view: EditorView, position: number): void {
-  const word = view.state.wordAt(position)
-  const line = view.state.doc.lineAt(position)
-  view.dispatch({
-    effects: enableTouchSelection.of(true),
-    selection: { anchor: word?.from ?? line.from, head: word?.to ?? line.to },
-    scrollIntoView: true,
-  })
-  view.focus()
-}

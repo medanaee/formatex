@@ -98,6 +98,10 @@
     attrs: (
       "latin": (type: "string", doc: d("Font for English text. Default: the feel's font.", "فونت متن انگلیسی. پیش‌فرض: فونت حالت کلی.")),
       "persian": (type: "string", doc: d("Font for Persian text. Default: the feel's font.", "فونت متن فارسی. پیش‌فرض: فونت حالت کلی.")),
+      "latin-weight": (type: "number", doc: d("Weight of regular English text, 100 to 900 (400 = regular, 500 = medium). A weight the font lacks falls back to its nearest one. Default: the font's regular.", "وزن متن معمولی انگلیسی، از ۱۰۰ تا ۹۰۰ (۴۰۰ معمولی، ۵۰۰ متوسط). وزنی که فونت ندارد به نزدیک‌ترین وزن آن می‌رود. پیش‌فرض: وزن معمولی فونت.")),
+      "latin-bold-weight": (type: "number", doc: d("Weight of bold English text (bold, headings), 100 to 900. A weight the font lacks falls back to its nearest one. Default: 700.", "وزن متن بولد انگلیسی (بولد و تیترها)، از ۱۰۰ تا ۹۰۰. وزنی که فونت ندارد به نزدیک‌ترین وزن آن می‌رود. پیش‌فرض: ۷۰۰.")),
+      "persian-weight": (type: "number", doc: d("Weight of regular Persian text, 100 to 900 (400 = regular, 500 = medium). A weight the font lacks falls back to its nearest one. Default: the font's regular.", "وزن متن معمولی فارسی، از ۱۰۰ تا ۹۰۰ (۴۰۰ معمولی، ۵۰۰ متوسط). وزنی که فونت ندارد به نزدیک‌ترین وزن آن می‌رود. پیش‌فرض: وزن معمولی فونت.")),
+      "persian-bold-weight": (type: "number", doc: d("Weight of bold Persian text (bold, headings), 100 to 900. A weight the font lacks falls back to its nearest one. Default: 700.", "وزن متن بولد فارسی (بولد و تیترها)، از ۱۰۰ تا ۹۰۰. وزنی که فونت ندارد به نزدیک‌ترین وزن آن می‌رود. پیش‌فرض: ۷۰۰.")),
       "code": (type: "string", doc: d("Font for code blocks and inline code. Default follows feel (`Anonymous Pro` in `formal`, `Vazir Code` in `standard` and `friendly`); Persian text in code falls back to `Vazir Code`.", "فونت بلوک‌های کد و کد درون‌خطی. پیش‌فرض از feel می‌آید (`Anonymous Pro` در `formal` و `Vazir Code` در `standard` و `friendly`)؛ متن فارسی درون کد از `Vazir Code` استفاده می‌کند.")),
     ),
   ),

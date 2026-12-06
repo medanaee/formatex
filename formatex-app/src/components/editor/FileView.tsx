@@ -70,6 +70,7 @@ export function FileView() {
   const visual = useSettingsStore((state) => state.visualEditor)
   const configVisual = useSettingsStore((state) => state.configVisual)
   const direction = useSettingsStore((state) => state.editorDirection)
+  const wrap = useSettingsStore((state) => state.editorWrap)
   const [request, setRequest] = useState<ConfigureRequest | null>(null)
   const [colorRequest, setColorRequest] = useState<ColorRequest | null>(null)
   const [overrideRequest, setOverrideRequest] = useState<OverrideRequest | null>(null)
@@ -120,6 +121,7 @@ export function FileView() {
         visual={visual}
         minimap={formFactor !== "phone"}
         direction={direction}
+        wrap={wrap}
         onConfigure={setRequest}
         onPickColor={setColorRequest}
         frontMatter={!plainTypst && path === CONFIG_FILE ? frontMatter : undefined}

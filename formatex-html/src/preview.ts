@@ -80,9 +80,16 @@ export function installPreviewBridge(): () => void {
     if (flash) {
       clearFlash()
       if (entry?.text !== undefined) {
+        // The marks are placed from where the page's own origin is measured, not from scrollX: in a right-to-left page the
+        // scrollbar and the scroll origin sit on the other side, which shifted the marks sideways
+        const origin = document.createElement("span")
+        Object.assign(origin.style, { position: "absolute", left: "0", top: "0", width: "0", height: "0", pointerEvents: "none" })
+        document.documentElement.append(origin)
+        const base = origin.getBoundingClientRect()
+        origin.remove()
         for (const rect of Array.from(range.getClientRects?.() ?? [])) {
           const mark = document.createElement("span"); mark.className = "fx-source-range-flash"
-          Object.assign(mark.style, { position: "absolute", pointerEvents: "none", left: `${rect.left + scrollX}px`, top: `${rect.top + scrollY}px`, width: `${rect.width}px`, height: `${rect.height}px`, background: "color-mix(in srgb, var(--accent) 25%, transparent)", outline: "1px solid var(--accent)", borderRadius: "2px" })
+          Object.assign(mark.style, { position: "absolute", pointerEvents: "none", left: `${rect.left - base.left}px`, top: `${rect.top - base.top}px`, width: `${rect.width}px`, height: `${rect.height}px`, background: "color-mix(in srgb, var(--accent) 25%, transparent)", outline: "1px solid var(--accent)", borderRadius: "2px" })
           document.documentElement.append(mark)
         }
       } else { element.classList.add("fx-source-flash") }

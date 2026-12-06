@@ -87,6 +87,32 @@
   table(..fields, ..children)
 }
 
+// [font] latin-weight, latin-bold-weight, persian-weight, persian-bold-weight. A text weight is one value for a whole run, so the
+// weights are applied by script: every run of Arabic-script text (ZWNJ included) and every other run goes through its own show rule,
+// which turns regular (400) into that language's regular weight and bold (700 and up) into its bold weight. Anything in between
+// (an explicit `weight: 500`) and code are left alone. Bold is made explicit (`strong` carries no delta) so the rule can read it.
+#let weight-names = (thin: 100, extralight: 200, light: 300, regular: 400, medium: 500, semibold: 600, bold: 700, extrabold: 800, black: 900)
+#let mapped-weight(current, regular, bold) = {
+  let n = if type(current) == str { weight-names.at(current, default: 400) } else { current }
+  if n == 400 and regular != none { regular } else if n >= 700 and bold != none { bold } else { current }
+}
+#let code-font-first = lower(if type(code-font) == array { code-font.first() } else { code-font })
+#let per-language-weights(body) = if not custom-weights { body } else {
+  set strong(delta: 0)
+  show strong: it => { set text(weight: "bold"); it }
+  show regex("[\p{Arabic}‌‍]+"): it => context {
+    if text.font.first() == code-font-first { return it }
+    set text(weight: mapped-weight(text.weight, persian-weight, persian-bold-weight))
+    it
+  }
+  show regex("[^\p{Arabic}‌‍\s]+"): it => context {
+    if text.font.first() == code-font-first { return it }
+    set text(weight: mapped-weight(text.weight, latin-weight, latin-bold-weight))
+    it
+  }
+  body
+}
+
 #let conf(doc) = {
   fa-use-pro()
   set page(
@@ -109,6 +135,7 @@
     fill: theme.fg,
   )
   set par(justify: justify, leading: line-spacing)
+  show: per-language-weights
   // Page columns are ordered by the document-level text direction. Every block sets its
   // own direction (auto-dir), so this mostly decides the column order.
   set text(dir: if column-count > 1 and column-dir != "auto" { named-dir(column-dir) } else if doc-dir != "auto" { named-dir(doc-dir) } else { auto })

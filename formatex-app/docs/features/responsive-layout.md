@@ -7,8 +7,8 @@ Decision record: [ADR 0004](../decisions/0004-responsive-layout-and-platforms.md
 | Class | Width | Tailwind |
 | :--- | :--- | :--- |
 | phone | < 640 px | below `sm` |
-| tablet | 640–1023 px | `sm` to below `lg` |
-| desktop | ≥ 1024 px | `lg` and up |
+| tablet | 640–879 px | `sm` to below `lg` |
+| desktop | ≥ 880 px | `lg` and up |
 
 ## Shell
 

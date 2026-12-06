@@ -18,8 +18,8 @@ interface ResponsiveDialogProps {
   children?: ReactNode
   /** Buttons; shown at the bottom. */
   footer?: ReactNode
-  /** `lg` is wider on a tablet / desktop (an editor inside); a phone sheet is always full width. */
-  size?: "md" | "lg"
+  /** `lg` is wider on a tablet / desktop (an editor inside), `xl` wider still (a two-column list); a phone sheet is always full width. */
+  size?: "md" | "lg" | "xl"
 }
 
 /**
@@ -46,7 +46,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, child
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={size === "lg" ? "sm:max-w-2xl" : undefined}>
+      <DialogContent className={size === "xl" ? "sm:max-w-[min(80vw,67rem)]" : size === "lg" ? "sm:max-w-2xl" : undefined}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}

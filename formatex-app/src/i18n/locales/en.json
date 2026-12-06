@@ -94,6 +94,7 @@
     "exportFailed": "Export failed",
     "exportHtml": "Export HTML",
     "sync": "Sync files from the internet",
+    "more": "More",
     "synced": "Updated {{count}} file(s) from the internet",
     "syncFailed": "Sync failed",
     "remoteFiles": "Files from the internet",
@@ -294,7 +295,10 @@
     "direction": "Text direction: {{value}} (click to change)",
     "dir_auto": "automatic",
     "dir_rtl": "right to left",
-    "dir_ltr": "left to right"
+    "dir_ltr": "left to right",
+    "wrapAuto": "Line wrap is always on with automatic direction",
+    "wrapOn": "Line wrap: on (click to turn off)",
+    "wrapOff": "Line wrap: off (click to turn on)"
   },
   "tags": {
     "title": "Tags",
@@ -506,5 +510,66 @@
     "caseSensitive": "Match case",
     "regexp": "Regular expression",
     "wholeWord": "Whole word"
+  },
+  "help": {
+    "help": "Help",
+    "shortcuts": "Keyboard shortcuts",
+    "about": "About Formatex",
+    "tagline": "Write Markdown, get a typeset PDF",
+    "mouse": {
+      "click": "Click",
+      "wheel": "Wheel"
+    },
+    "groups": {
+      "format": "Formatting",
+      "edit": "Editing",
+      "select": "Selection and cursors",
+      "search": "Find",
+      "fold": "Folding",
+      "view": "Zoom",
+      "files": "File tree"
+    },
+    "keys": {
+      "bold": "Bold",
+      "italic": "Italic",
+      "parens": "Toggle ( ) around the selection",
+      "brackets": "Toggle [ ] around the selection",
+      "braces": "Toggle { } around the selection",
+      "surround": "Typed over a selection: wrap it",
+      "tag": "Typed over a selection: wrap it in a tag",
+      "undo": "Undo",
+      "redo": "Redo",
+      "indent": "Indent",
+      "outdent": "Outdent",
+      "moveLine": "Move the line up / down",
+      "copyLine": "Copy the line up / down",
+      "deleteLine": "Delete the line",
+      "lineBelow": "New line below",
+      "comment": "Comment out",
+      "complete": "Show suggestions",
+      "arrows": "Next / previous character in the text",
+      "nextMatch": "Add the next match to the selection",
+      "allMatches": "Select every match",
+      "addCursor": "Add a cursor",
+      "oneCursor": "Back to one cursor",
+      "selectLine": "Select the line",
+      "selectAll": "Select all",
+      "find": "Find and replace",
+      "findNext": "Next match",
+      "findPrevious": "Previous match",
+      "goToLine": "Go to line",
+      "fold": "Fold",
+      "unfold": "Unfold",
+      "foldAll": "Fold all",
+      "unfoldAll": "Unfold all",
+      "codeZoomIn": "Zoom in code",
+      "codeZoomOut": "Zoom out code",
+      "codeZoomReset": "Reset code zoom",
+      "previewZoom": "Zoom the preview (over it)",
+      "fileCopy": "Copy, cut, paste",
+      "fileRename": "Rename",
+      "fileDelete": "Delete",
+      "fileSelectAll": "Select all files"
+    }
   }
 }

@@ -600,7 +600,14 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
         case "emphasis": return withInline(true, () => <em>{children()}</em>)
         case "delete": return withInline(true, () => <del>{children()}</del>)
         case "heading": return withInline(true, () => renderHeading(node, c, effective(node), headingTop))
-        case "link": return withInline(true, () => <a href={safeUrl(node.url)} title={node.title ?? undefined}>{children()}</a>)
+        case "link": return withInline(true, () => {
+          const href = safeUrl(node.url)
+          // A web link carries the same icon as <a href="https://...">
+          const external = /^https?:\/\//i.test(href ?? "")
+          return external
+            ? <a href={href} title={node.title ?? undefined} className="fx-link fx-link-external" target="_blank" rel="noopener noreferrer"><span className="fx-link-icon"><Kit.Icon name="link" /></span>{children()}</a>
+            : <a href={href} title={node.title ?? undefined}>{children()}</a>
+        })
         case "image": return <img src={assetFor(node.url ?? "", false, node.at?.file || document.file)} alt={node.alt ?? ""} title={node.title ?? undefined} />
         case "inlineCode": return <code className="fx-inline-code" dir="ltr">{node.value}</code>
         case "code": return node.lang === "mermaid" ? c.graphic(node) : renderFence(node, c, effective(node))
@@ -857,6 +864,16 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
     ...(hasChrome ? ["Inter", "IRANSansX"] : []),
     ...(options.html.toolbar ? Object.values(data.feels ?? {}).flatMap(feel => [feel.latin, feel.persian, feel.code]) : []),
   ]
+  // [font] latin-weight, latin-bold-weight, persian-weight, persian-bold-weight: the weight of the face each family is embedded as
+  // regular (400) and bold (700), as `family=regular,bold` entries. A family used for both languages takes the Latin weights.
+  const weights = (document.tokens.weights ?? {}) as Record<string, number | null | undefined>
+  const weightEntries = new Map<string, string>()
+  for (const [language, families] of [["latin", fontNames([document.tokens.latin])], ["persian", fontNames([document.tokens.persian])]] as const) {
+    const regular = weights[language], bold = weights[`${language}-bold`]
+    if (typeof regular !== "number" && typeof bold !== "number") continue
+    for (const family of families) if (!weightEntries.has(family.toLowerCase())) weightEntries.set(family.toLowerCase(), `${typeof regular === "number" ? regular : 400},${typeof bold === "number" ? bold : 700}`)
+  }
+  const weightsMeta = weightEntries.size ? [...weightEntries].map(([family, pair]) => `${family}=${pair}`).join("|") : undefined
   const dynamicGlyphs = new Set<string>()
   const addGlyph = (glyph: string | undefined) => {
     if (!glyph) return
@@ -906,7 +923,7 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
   // The shell is hydrated: preserve React's text boundaries and useId markers.
   // Document components above remain static and independently patchable.
   const shell = renderToString(<DocumentShell data={data} content={content} />)
-  const html = renderToStaticMarkup(<html lang={language} dir={dir} className={document.tokens.dark ? "dark" : undefined} data-feel={data.feel} data-width={defaultWidth !== "standard" ? defaultWidth : undefined}><head><meta charSet="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="fx-doc-id" content={docHash} /><meta name="fx-fonts" content={Array.from(new Set(fontNames([document.tokens.latin, document.tokens.persian, document.tokens.code, ...viewerFonts, "Vazir Code", ...math.families, ...iconFonts]))).join("|")} />{dynamicGlyphAttr && <meta name="fx-icon-glyphs" data-fa={dynamicGlyphAttr} />}<style dangerouslySetInnerHTML={{ __html: style + backgroundCss }} /></head><body><div id="fx-shell" dangerouslySetInnerHTML={{ __html: shell }} /></body></html>)
+  const html = renderToStaticMarkup(<html lang={language} dir={dir} className={document.tokens.dark ? "dark" : undefined} data-feel={data.feel} data-width={defaultWidth !== "standard" ? defaultWidth : undefined}><head><meta charSet="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="fx-doc-id" content={docHash} /><meta name="fx-fonts" content={Array.from(new Set(fontNames([document.tokens.latin, document.tokens.persian, document.tokens.code, ...viewerFonts, "Vazir Code", ...math.families, ...iconFonts]))).join("|")} />{weightsMeta && <meta name="fx-font-weights" content={weightsMeta} />}{dynamicGlyphAttr && <meta name="fx-icon-glyphs" data-fa={dynamicGlyphAttr} />}<style dangerouslySetInnerHTML={{ __html: style + backgroundCss }} /></head><body><div id="fx-shell" dangerouslySetInnerHTML={{ __html: shell }} /></body></html>)
   const payload = `<script id="fx-shell-data" type="application/json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`
   const runtime = options.runtime ? `<script>${options.runtime.replace(/<\/script/gi, "<\\/script")}</script>` : ""
   const sourceMap: Record<string, unknown> = {}

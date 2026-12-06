@@ -80,7 +80,7 @@ export const overrideGutter = [
     initialSpacer: () => new OverrideMarker({ path: "", line: 0, override: { path: "", value: "", line: 0, leaf: true } }, ""),
   }),
   EditorView.baseTheme({
-    ".cm-override-gutter": { width: "18px" },
+    ".cm-override-gutter": { width: "calc(18px * var(--editor-zoom, 1))" },
     ".cm-override-gutter .cm-gutterElement": { display: "flex", alignItems: "center", justifyContent: "center" },
     ".cm-override-mark": { display: "flex", color: "var(--info)", background: "none", border: "none", padding: "0", cursor: "pointer", opacity: "1" },
   }),

@@ -6,19 +6,23 @@ import { StreamLanguage } from "@codemirror/language"
 import { toml } from "@codemirror/legacy-modes/mode/toml"
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search"
 import { createEditorSearchPanel } from "./searchPanel"
-import { Annotation, Compartment, EditorState, Transaction, type Extension } from "@codemirror/state"
-import { drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers, placeholder as placeholderExtension } from "@codemirror/view"
+import { Annotation, Compartment, EditorState, Prec, Transaction, type Extension } from "@codemirror/state"
+import { drawSelection, EditorView, keymap, lineNumbers, placeholder as placeholderExtension, scrollPastEnd } from "@codemirror/view"
 import { useTranslation } from "react-i18next"
 import { overrideGutter, overrideInfo, overrideLabel, setFrontMatter, type OverrideRequest } from "@/lib/editor/overrideGutter"
 import type { FrontMatterEntry } from "@/lib/editor/overrides"
 import { bracketKeymap, toggleWrap } from "@/lib/editor/format"
+import { logicalCursorKeymap, multipleSelections } from "@/lib/editor/logicalCursor"
 import { insertTag, TAG_DRAG_TYPE } from "@/lib/editor/insertTag"
 import { frontMatterMount } from "@/components/editor/frontMatterMount"
-import { bidiIsolate } from "@/lib/editor/bidiIsolate"
+import { bidiIsolate, forcedDirection, strictDirection } from "@/lib/editor/bidiIsolate"
+import { highlightActiveLineWhenCollapsed } from "@/lib/editor/activeLine"
 import { colorSwatches, type ColorRequest } from "@/lib/editor/colorSwatches"
 import { livePreview, type ConfigureRequest } from "@/lib/editor/livePreview"
 import { minimap, minimapTheme } from "@/lib/editor/minimap"
 import { indentGuides } from "@/lib/editor/indentGuides"
+import { selectionBackground } from "@/lib/editor/selectionLayer"
+import { keepScrollWidth } from "@/lib/editor/keepScrollWidth"
 import { captureEditorZoomAnchor, consumePendingEditorZoomAnchor, editorZoomShortcuts, type EditorZoomAnchor } from "@/lib/editor/editorZoom"
 import { useSettingsStore } from "@/stores/useSettingsStore"
 import { pasteImage } from "@/lib/editor/pasteImage"
@@ -87,6 +91,8 @@ interface CodeEditorProps {
   problems?: readonly Problem[]
   /** Base direction: "auto" lets every line follow its own first letter; "rtl" / "ltr" force it on the whole editor. */
   direction?: "auto" | "rtl" | "ltr"
+  /** Long lines wrap (default) or run on with a sideways scroll. */
+  wrap?: boolean
   className?: string
 }
 
@@ -111,7 +117,7 @@ function languageFor(kind: FileKind, path: string): Extension {
  * CodeMirror 6 with the engine's autocomplete. Text in either direction: each line takes the direction of its own first strong
  * letter, so a Persian paragraph and an English one in the same file both read correctly.
  */
-export function CodeEditor({ path, value, kind, onChange, files, reveal, placeholder, lineNumbers: showLineNumbers = true, primary = false, visual = false, minimap: showMinimap = false, onConfigure, onPickColor, onOverrideInfo, frontMatter, problems, direction = "auto", className }: CodeEditorProps) {
+export function CodeEditor({ path, value, kind, onChange, files, reveal, placeholder, lineNumbers: showLineNumbers = true, primary = false, visual = false, minimap: showMinimap = false, onConfigure, onPickColor, onOverrideInfo, frontMatter, problems, direction = "auto", wrap = true, className }: CodeEditorProps) {
   const { t, i18n } = useTranslation()
   // The tags autocomplete knows: the built-in ones and the user's components (the app refreshes it when a component changes)
   const schema = useSchemaStore((state) => state.schema)
@@ -126,10 +132,17 @@ export function CodeEditor({ path, value, kind, onChange, files, reveal, placeho
   // The direction too: switched without rebuilding. Forced, the whole editor (gutter included) takes that direction
   const [dir] = useState(() => new Compartment())
   // Only Markdown is prose: settings and code files (config.toml, Typst) are always left-to-right, whatever the setting says
-  const dirExtension = (setting: "auto" | "rtl" | "ltr", fileKind: FileKind): Extension => {
+  // Right to left with no wrapping: every line starts at the right, code too (a long line has one edge to start from); wrapped, code stays left to right
+  const dirExtension = (setting: "auto" | "rtl" | "ltr", fileKind: FileKind, wrapped: boolean): Extension => {
     const value = fileKind === "markdown" ? setting : "ltr"
-    return value === "auto" ? EditorView.perLineTextDirection.of(true) : [EditorView.perLineTextDirection.of(false), EditorView.editorAttributes.of({ dir: value })]
+    return value === "auto"
+      ? EditorView.perLineTextDirection.of(true)
+      : [EditorView.perLineTextDirection.of(true), forcedDirection.of(value), strictDirection.of(value === "rtl" && !wrapped), EditorView.editorAttributes.of({ dir: value })]
   }
+  // Automatic direction always wraps: only a forced direction can run on
+  const wrapsFor = (setting: "auto" | "rtl" | "ltr", fileKind: FileKind): boolean => (fileKind === "markdown" && setting === "auto") || wrap
+  // Line wrapping is switched without rebuilding too
+  const [wrapping] = useState(() => new Compartment())
   // The live preview is switched on and off without rebuilding the editor
   const [live] = useState(() => new Compartment())
   const [mini] = useState(() => new Compartment())
@@ -145,20 +158,27 @@ export function CodeEditor({ path, value, kind, onChange, files, reveal, placeho
         showLineNumbers ? lineNumbers() : [],
         history(),
         // A finger selects with the system's own highlight and handles: the drawn one (below the text, per line) misses lines there
-        hasFinePointer() ? drawSelection() : primary ? touchSelection : [],
-        highlightActiveLine(),
+        hasFinePointer() ? [drawSelection(), selectionBackground()] : primary ? touchSelection : [],
+        highlightActiveLineWhenCollapsed,
         highlightSelectionMatches(),
-        search({ top: true, createPanel: createEditorSearchPanel }),
+        // The next or previous match comes to the middle, not to the edge (where it can sit under the panel or the pinned headings)
+        search({ top: true, createPanel: createEditorSearchPanel, scrollToMatch: (range) => EditorView.scrollIntoView(range, { y: "center" }) }),
         // A bracket or a quote typed over a selection goes around it; in Markdown `<` writes a tag around it, and tags fold, with a marker beside the line
         surroundOnType,
         // A line behind every level of indentation, like VS Code
-        indentGuides(),
         editorZoomShortcuts(),
         // Alt + 9 / [ / ] toggle round, square and curly brackets around the selection
         keymap.of(bracketKeymap),
+        // The arrows follow the order of the text; Ctrl+D and Alt+click add selections
+        Prec.high(keymap.of(logicalCursorKeymap)),
+        multipleSelections,
         fileKind === "markdown" ? [tagFolding(), variableMarks(), mathSyntax(), tagWrapOnType(), pasteImage()] : [],
-        EditorView.lineWrapping,
-        dir.of(dirExtension(direction, fileKind)),
+        indentGuides(),
+        keepScrollWidth(),
+        wrapping.of(wrapsFor(direction, fileKind) ? EditorView.lineWrapping : []),
+        // The text scrolls on past its end, until its last line is at the top
+        scrollPastEnd(),
+        dir.of(dirExtension(direction, fileKind, wrapsFor(direction, fileKind))),
         EditorView.contentAttributes.of({ spellcheck: "false", autocorrect: "off", autocapitalize: "off" }),
         placeholder ? placeholderExtension(placeholder) : [],
         languageFor(fileKind, filePath),
@@ -282,9 +302,11 @@ export function CodeEditor({ path, value, kind, onChange, files, reveal, placeho
   }, [visual])
 
   useEffect(() => {
-    view.current?.dispatch({ effects: dir.reconfigure(dirExtension(direction, current.current.kind)) })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the setting switches the direction
-  }, [direction])
+    const kind = current.current.kind
+    const wrapped = wrapsFor(direction, kind)
+    view.current?.dispatch({ effects: [dir.reconfigure(dirExtension(direction, kind, wrapped)), wrapping.reconfigure(wrapped ? EditorView.lineWrapping : [])] })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the settings switch the direction and the wrapping
+  }, [direction, wrap])
 
   useEffect(() => {
     view.current?.dispatch({ effects: mini.reconfigure(showMinimap ? [minimap, minimapTheme] : []) })
@@ -297,7 +319,7 @@ export function CodeEditor({ path, value, kind, onChange, files, reveal, placeho
     states.current.set(current.current.path, editor.state)
     current.current = { path, kind }
     editor.setState(states.current.get(path) ?? createState(value, kind, path))
-    editor.dispatch({ effects: [live.reconfigure(liveExtension(kind, visual)), dir.reconfigure(dirExtension(direction, kind))] })
+    editor.dispatch({ effects: [live.reconfigure(liveExtension(kind, visual)), dir.reconfigure(dirExtension(direction, kind, wrapsFor(direction, kind))), wrapping.reconfigure(wrapsFor(direction, kind) ? EditorView.lineWrapping : [])] })
     if (latest.current.primary) publishHistory(editor.state)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a different file replaces the state
   }, [path])

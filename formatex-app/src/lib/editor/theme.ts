@@ -6,6 +6,10 @@ import { tags as t } from "@lezer/highlight"
  * The editor's look. Every color is a CSS variable of the app (`index.css`), so light / dark follow the theme with no
  * reconfiguration. Compact: small monospace text, thin gutter, no borders.
  */
+/** A size in px that follows the editor zoom, like the text does. */
+const zoomed = (px: number) => `calc(${px}px * var(--editor-zoom, 1))`
+const zoomedBox = (width: number, height = width) => ({ width: zoomed(width), height: zoomed(height) })
+
 export const editorTheme = EditorView.theme({
   "&": {
     height: "100%",
@@ -17,7 +21,7 @@ export const editorTheme = EditorView.theme({
     fontSize: "calc(13px * var(--editor-zoom, 1))",
   },
   "&.cm-focused": { outline: "none" },
-  ".cm-scroller": { fontFamily: "ui-monospace, 'Cascadia Mono', Menlo, Consolas, 'Vazir Code', monospace", lineHeight: "1.65", overflow: "auto" },
+  ".cm-scroller": { fontFamily: "ui-monospace, 'Cascadia Mono', Menlo, Consolas, 'Vazir Code', monospace", lineHeight: "1.65", overflow: "auto", overflowAnchor: "none" },
   ".cm-content": { caretColor: "var(--foreground)", padding: "8px 0" },
   ".cm-line": { padding: "0 12px" },
   ".cm-cursor": { borderLeftColor: "var(--foreground)" },
@@ -32,8 +36,14 @@ export const editorTheme = EditorView.theme({
   ".cm-lineNumbers .cm-gutterElement": { padding: "0 6px 0 10px", minWidth: "28px", fontSize: "calc(11px * var(--editor-zoom, 1))" },
   ".cm-placeholder": { color: "var(--muted-foreground)" },
 
+  // Icons and their buttons grow with the zoom (their SVG sizes are attributes, which a rule here overrides)
+  ".cm-fold-marker svg": zoomedBox(14),
+  ".cm-lp-chip svg, .cm-lp-gear svg, .cm-override-mark svg": zoomedBox(13),
+  ".cm-lp-table-tool svg": zoomedBox(15),
+  ".cm-sticky-icon svg": zoomedBox(13),
+
   // Folding: a chevron beside a line that can fold (down: shown, toward the end: folded), and the mark left where lines are hidden
-  ".cm-foldGutter .cm-gutterElement": { display: "flex", alignItems: "center", justifyContent: "center", padding: "0 3px", minWidth: "18px", cursor: "pointer" },
+  ".cm-foldGutter .cm-gutterElement": { display: "flex", alignItems: "center", justifyContent: "center", padding: "0 3px", minWidth: zoomed(18), cursor: "pointer" },
   ".cm-fold-marker": { display: "inline-flex", color: "var(--muted-foreground)", opacity: "0.55", transition: "opacity 120ms, color 120ms, transform 120ms" },
   ".cm-fold-open": { transform: "rotate(90deg)" },
   ".cm-fold-closed": { color: "var(--primary)", opacity: "1" },
@@ -197,6 +207,14 @@ export const editorTheme = EditorView.theme({
   },
   ".cm-panel.cm-search button[name=close]:hover": { backgroundColor: "var(--muted)", color: "var(--foreground)" },
   ".cm-searchMatch": { backgroundColor: "color-mix(in oklab, var(--primary) 25%, transparent)" },
+  // The match find is on now: solid blue with its text in the page's color (dark on light blue in dark mode, white on blue in
+  // light mode), so it reads at a glance; the colors of the syntax inside it give way too
+  ".cm-searchMatch.cm-searchMatch-selected": {
+    backgroundColor: "var(--info)",
+    outline: "1px solid var(--info)",
+    borderRadius: "2px",
+  },
+  ".cm-searchMatch.cm-searchMatch-selected, .cm-searchMatch.cm-searchMatch-selected *": { color: "var(--background) !important" },
 })
 
 const highlightStyle = HighlightStyle.define([

@@ -35,6 +35,8 @@ Fonts have separate licenses; the presence of a font in the engine does not gran
 
 HTML preview and export prefer the exact requested font family before alias fallbacks. If `CMU Serif` is installed or imported, its faces are used rather than replacing it with New Computer Modern. When the requested family is missing and a fallback alias is used, the embedded `@font-face` retains the requested CSS family name so the browser can resolve the document's font stack. The formal feel still defaults to New Computer Modern; unrelated pages do not embed CMU Serif automatically or duplicate the same New Computer Modern bytes under an unconditional CMU alias.
 
+Pelak is drawn one step heavier than other fonts, in every feel: the font store (`src-tauri/src/fonts.rs`, `lighter_by`) lists each Pelak face 100 lighter than its real weight, bundled, installed or imported, so regular text finds Pelak Medium and bold finds Pelak ExtraBold (bundled for this). The PDF and the HTML export both select from that list; other fonts are unchanged.
+
 Regular/bold faces are selected independently by nearest weight per required style, so a real CMU Serif regular face at weight 500 is included. Stock NewCM CFF outlines rejected by the tested browser are replaced only for HTML embedding by four quadratic-outline assets in `src-tauri/web-fonts/`, generated with fontTools by `scripts/prepare-html-serif.py`. Metrics and shaping tables are preserved, curve error is bounded at one font unit (about 0.001 em), and the internal family is renamed `Formatex NewCM Web` while CSS retains the requested family. Original PDF fonts are unchanged. See [the measured HTML update](../html-export-improvements-2026-11-11.md).
 
 ## Performance

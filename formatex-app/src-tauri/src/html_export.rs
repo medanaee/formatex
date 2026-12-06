@@ -2,7 +2,7 @@
 //! The renderer names its required families in fx-fonts. Export embeds subset WOFF faces;
 //! preview caches complete faces across edits and sends them only when requirements change.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 use std::io::Write as _;
 use std::sync::{Arc, LazyLock, Mutex, Weak};
@@ -36,6 +36,23 @@ fn font_families(html: &str) -> Vec<String> {
         remaining = &remaining[start + length + 1..];
     }
     families
+}
+
+/// The weights `<meta name="fx-font-weights">` gives each family (`family=regular,bold`, lowercase names): the faces nearest to them are
+/// embedded as the page's regular (400) and bold (700). A family it does not name keeps 400 and 700.
+fn font_weights(html: &str) -> HashMap<String, (u16, u16)> {
+    let marker = "name=\"fx-font-weights\" content=\"";
+    let mut weights = HashMap::new();
+    let Some(start) = html.find(marker).map(|at| at + marker.len()) else { return weights };
+    let Some(length) = html[start..].find('"') else { return weights };
+    for entry in html[start..start + length].split('|') {
+        let Some((family, pair)) = entry.split_once('=') else { continue };
+        let Some((regular, bold)) = pair.split_once(',') else { continue };
+        if let (Ok(regular), Ok(bold)) = (regular.trim().parse(), bold.trim().parse()) {
+            weights.insert(family.trim().to_lowercase(), (regular, bold));
+        }
+    }
+    weights
 }
 
 /// Whether the text of the page uses italic anywhere (the stylesheet always mentions it, so only the page itself is looked at).
@@ -329,6 +346,7 @@ fn font_faces_for(html: &str, store: &FontStore, subset: bool) -> String {
     let fa_chars = icon_chars(html);
     let mut css = String::new();
     let mut done = HashSet::new();
+    let weights = font_weights(html);
     for family in font_families(html) {
         // A page uses the regular and the bold face: a family with eighteen weights would add megabytes nobody reads. A family that has
         // neither gets the two faces nearest to regular. The italic faces come only when the page has italic text.
@@ -351,10 +369,12 @@ fn font_faces_for(html: &str, store: &FontStore, subset: bool) -> String {
         let mut chosen = Vec::new();
         for style in [FontStyle::Normal, FontStyle::Italic] {
             if style == FontStyle::Italic && !italic { continue; }
-            for css_weight in [400u16, 700u16] {
+            let (regular, bold) = weights.get(&family.to_lowercase()).copied().unwrap_or((400, 700));
+            // The face nearest to the configured weight is embedded as the page's regular (400) or bold (700)
+            for (css_weight, target) in [(400u16, regular), (700u16, bold)] {
                 let nearest = all.iter().copied()
                     .filter(|&index| book.info(index).is_some_and(|info| info.variant.style == style || (style == FontStyle::Italic && info.variant.style == FontStyle::Oblique)))
-                    .min_by_key(|&index| weight(index).abs_diff(css_weight));
+                    .min_by_key(|&index| weight(index).abs_diff(target));
                 if let Some(index) = nearest {
                     if !chosen.iter().any(|&(seen, _)| seen == index) { chosen.push((index, css_weight)); }
                 }
@@ -440,7 +460,9 @@ static PREVIEW_FONTS: LazyLock<Mutex<Vec<PreviewFontEntry>>> = LazyLock::new(|| 
 pub fn preview_fonts(html: &str, store: &Arc<FontStore>, known: Option<&str>) -> (String, Option<String>) {
     let mut fa_sorted: Vec<char> = icon_chars(html).into_iter().collect();
     fa_sorted.sort_unstable();
-    let requirements = format!("{:?}|{}|{:?}", font_families(html), uses_italic(html), fa_sorted);
+    let mut weights: Vec<_> = font_weights(html).into_iter().collect();
+    weights.sort();
+    let requirements = format!("{:?}|{}|{:?}|{:?}", font_families(html), uses_italic(html), fa_sorted, weights);
     let mut cache = PREVIEW_FONTS.lock().unwrap_or_else(|e| e.into_inner());
     cache.retain(|entry| entry.store.strong_count() > 0);
     let weak = Arc::downgrade(store);
@@ -495,6 +517,11 @@ mod tests {
         let html = r#"<html><head></head><body><meta name="fx-fonts" content="Inter| IRANSansX |Anonymous Pro"></body></html>"#;
         assert_eq!(font_families(html), vec!["Inter", "IRANSansX", "Anonymous Pro"]);
         assert!(font_families("<html></html>").is_empty());
+        let weighted = r#"<meta name="fx-font-weights" content="lexend=500,800|Vazirmatn = 300, 700|broken|x=1">"#;
+        assert_eq!(font_weights(weighted).get("lexend"), Some(&(500, 800)));
+        assert_eq!(font_weights(weighted).get("vazirmatn"), Some(&(300, 700)));
+        assert_eq!(font_weights(weighted).len(), 2);
+        assert!(font_weights("<html></html>").is_empty());
     }
 
     #[test]

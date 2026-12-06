@@ -568,18 +568,20 @@ function buildUnsafe(state: EditorState, schema: Schema): DecorationSet {
       if (heading) {
         const line = doc.lineAt(from)
         out.push(Decoration.line({ class: `cm-lp-h cm-lp-h${heading[1]}` }).range(line.from))
-        if (!lineTouched(from)) {
-          const mark = node.node.getChild("HeaderMark")
-          if (mark && !overlaps(mark.from, mark.to + 1)) out.push(hide.range(mark.from, Math.min(mark.to + 1, line.to)))
-          // `{#id fill=true}` at the end of the line: a settings chip; with none, a gear on hover
-          const options = /(\s*)(\{[^{}]*\})\s*$/.exec(line.text)
-          const closingMarks = line.text.slice(mark ? mark.to - line.from : 0)
-          if (options && closingMarks.includes("{")) {
+        const mark = node.node.getChild("HeaderMark")
+        const touched = lineTouched(from)
+        if (!touched && mark && !overlaps(mark.from, mark.to + 1)) out.push(hide.range(mark.from, Math.min(mark.to + 1, line.to)))
+        // `{#id fill=true}` at the end of the line: a settings chip; with none, a gear on hover. The line with the cursor keeps its gear
+        // (a finger has no hover) but shows its `{...}` as text, to be edited
+        const options = /(\s*)(\{[^{}]*\})\s*$/.exec(line.text)
+        const closingMarks = line.text.slice(mark ? mark.to - line.from : 0)
+        if (options && closingMarks.includes("{")) {
+          if (!touched) {
             const start = line.from + options.index
             out.push(Decoration.replace({ widget: new OptionsWidget("heading", options[0], parseOptions(options[2].slice(1, -1))) }).range(start, line.to))
-          } else {
-            out.push(Decoration.widget({ widget: new OptionsWidget("heading", "", []), side: 1 }).range(line.to))
           }
+        } else {
+          out.push(Decoration.widget({ widget: new OptionsWidget("heading", "", []), side: 1 }).range(line.to))
         }
         return
       }
@@ -602,7 +604,7 @@ function buildUnsafe(state: EditorState, schema: Schema): DecorationSet {
         }
       } else if (name === "ListMark" && /^[-*+]$/.test(text.slice(from, to)) && !lineTouched(from)) {
         out.push(Decoration.replace({ widget: new BulletWidget() }).range(from, to))
-      } else if (name === "Paragraph" && node.node.parent?.name === "Document" && !lineTouched(from)) {
+      } else if (name === "Paragraph" && node.node.parent?.name === "Document") {
         // Body text: a gear (on hover) wraps it in a <p>. Not what is no paragraph of the text: a tag or an option line, a list written
         // with Persian digits, a `{{ }}`, an equation. Stop before any standalone tag line (e.g. `</box>` with no blank line above it)
         // so wrapping never crosses an enclosing component's closing tag.
@@ -729,8 +731,8 @@ const liveTheme = EditorView.theme({
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    width: "20px",
-    height: "20px",
+    width: "calc(20px * var(--editor-zoom, 1))",
+    height: "calc(20px * var(--editor-zoom, 1))",
     border: "none",
     borderRadius: "5px",
     background: "transparent",
@@ -742,7 +744,8 @@ const liveTheme = EditorView.theme({
   // The gear is always there, quiet until the line is looked at; a plain paragraph's only shows when it is
   ".cm-lp-opts-empty": { opacity: "0.5" },
   ".cm-lp-opts-hover": { opacity: "0" },
-  ".cm-line:hover .cm-lp-opts-empty, .cm-line:hover .cm-lp-opts-hover": { opacity: "1" },
+  // The mouse shows it on hover; a finger has no hover, so the paragraph with the cursor shows it
+  ".cm-line:hover .cm-lp-opts-empty, .cm-line:hover .cm-lp-opts-hover, .cm-line.cm-activeLine .cm-lp-opts-empty, .cm-line.cm-activeLine .cm-lp-opts-hover": { opacity: "1" },
 
 
   ".cm-lp-math": { cursor: "text", direction: "ltr", unicodeBidi: "isolate" },

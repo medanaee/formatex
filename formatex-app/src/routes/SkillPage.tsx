@@ -115,11 +115,11 @@ export function SkillPage() {
         title={t("skill.title")}
         actions={
           <>
-            <Button variant="outline" size="sm" onClick={() => void copy()} title={t("skill.copy")} aria-label={t("skill.copy")}>
+            <Button variant="outline" size="sm" onClick={() => void copy()} title={t("skill.copy")} aria-label={t("skill.copy")} className="max-sm:size-10 max-sm:px-0 max-sm:has-data-[icon=inline-start]:px-0">
               {copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
               <span className="hidden sm:inline">{copied ? t("skill.copied") : t("skill.copy")}</span>
             </Button>
-            <Button size="sm" onClick={() => void saveBytes(new TextEncoder().encode(text), FILE_NAME, "text/markdown")} title={t("skill.download")} aria-label={t("skill.download")}>
+            <Button size="sm" onClick={() => void saveBytes(new TextEncoder().encode(text), FILE_NAME, "text/markdown")} title={t("skill.download")} aria-label={t("skill.download")} className="max-sm:size-10 max-sm:px-0 max-sm:has-data-[icon=inline-start]:px-0">
               <FileDown data-icon="inline-start" />
               <span className="hidden sm:inline">{FILE_NAME}</span>
             </Button>

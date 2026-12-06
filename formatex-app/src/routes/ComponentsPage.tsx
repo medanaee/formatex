@@ -305,7 +305,7 @@ export function ComponentsPage() {
         <PageHeader
           title={t("components.title")}
           actions={
-            <Button size="lg" onClick={() => setCreating(true)}>
+            <Button size="lg" onClick={() => setCreating(true)} className="max-sm:size-10 max-sm:px-0 max-sm:has-data-[icon=inline-start]:px-0">
               <Plus data-icon="inline-start" />
               <span className="hidden sm:inline">{t("components.new")}</span>
               <span className="sr-only sm:hidden">{t("components.new")}</span>

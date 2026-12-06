@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { detectMarkdownLineDir } from "./bidiIsolate"
+import { detectMarkdownLineDir, templateRegions } from "./bidiIsolate"
 
 describe("detectMarkdownLineDir", () => {
   it("detects RTL when Persian prose follows leading Markdown markers or inline code", () => {
@@ -22,5 +22,26 @@ describe("detectMarkdownLineDir", () => {
     expect(detectMarkdownLineDir("", "rtl")).toBe("rtl")
     expect(detectMarkdownLineDir("12345", "rtl")).toBe("rtl")
     expect(detectMarkdownLineDir("", "ltr")).toBe("ltr")
+  })
+})
+
+describe("templateRegions", () => {
+  it("finds {{ }} and {% %} with their bracket content, ignoring }} inside content and strings", () => {
+    const text = 'a {{ x | f([سلام }} دنیا]) }} b {% if "]" %}'
+    const [first, second] = templateRegions(text)
+    expect(text.slice(first.from, first.to)).toBe("{{ x | f([سلام }} دنیا]) }}")
+    expect(first.content.map(([a, b]) => text.slice(a, b))).toEqual(["سلام }} دنیا"])
+    expect(text.slice(second.from, second.to)).toBe('{% if "]" %}')
+    expect(second.content).toEqual([])
+  })
+
+  it("finds the code written inside a content block", () => {
+    const text = "{% if (a) #[ سلام {{ x }} دنیا ] %}"
+    const [region] = templateRegions(text)
+    expect(region.inner.map((r) => text.slice(r.from, r.to))).toEqual(["{{ x }}"])
+  })
+
+  it("ignores an unclosed opener", () => {
+    expect(templateRegions("{{ never closed [x]")).toEqual([])
   })
 })

@@ -1,7 +1,7 @@
 import { indentUnit } from "@codemirror/language"
 import { EditorState } from "@codemirror/state"
 import { describe, expect, it } from "vitest"
-import { guideColumns, leadingColumns, levelOffsets, unitColumns } from "./indentGuides"
+import { guideColumns, guideSourceLine, leadingColumns, levelOffsets, unitColumns } from "./indentGuides"
 
 describe("leadingColumns", () => {
   it("counts spaces and tabs", () => {
@@ -56,5 +56,14 @@ describe("levelOffsets", () => {
   it("keeps a guide on a blank line that is shorter than the guides it carries", () => {
     expect(levelOffsets("", 4, 2, 4)).toEqual([0, 0])
     expect(levelOffsets("  ", 4, 2, 4)).toEqual([0, 2])
+  })
+})
+
+describe("guideSourceLine", () => {
+  it("is the line itself, or for a blank line the neighbour with fewer columns", () => {
+    const doc = EditorState.create({ doc: ["a", "    deep", "", "  shallow", "", ""].join(String.fromCharCode(10)) }).doc
+    expect(guideSourceLine(doc, 2, 2)).toBe(2)
+    expect(guideSourceLine(doc, 3, 2)).toBe(4)
+    expect(guideSourceLine(doc, 5, 2)).toBe(5)
   })
 })

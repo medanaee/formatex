@@ -318,7 +318,7 @@ export const tableEditorTheme = EditorView.baseTheme({
     zIndex: "6",
   },
   ".cm-lp-table-active .cm-lp-table-bar, .cm-lp-table:hover .cm-lp-table-bar": { display: "flex" },
-  ".cm-lp-table-tool": { display: "inline-flex", alignItems: "center", justifyContent: "center", width: "26px", height: "24px", border: "none", borderRadius: "6px", background: "transparent", color: "var(--muted-foreground)", cursor: "pointer" },
+  ".cm-lp-table-tool": { display: "inline-flex", alignItems: "center", justifyContent: "center", width: "calc(26px * var(--editor-zoom, 1))", height: "calc(24px * var(--editor-zoom, 1))", border: "none", borderRadius: "6px", background: "transparent", color: "var(--muted-foreground)", cursor: "pointer" },
   ".cm-lp-table-tool:hover": { backgroundColor: "var(--accent)", color: "var(--foreground)" },
   ".cm-lp-table-add": { display: "flex", alignItems: "center", justifyContent: "center", border: "1px dashed var(--border)", borderRadius: "6px", background: "transparent", color: "var(--muted-foreground)", cursor: "pointer", opacity: "0.55" },
   ".cm-lp-table-add:hover": { opacity: "1", backgroundColor: "var(--accent)", color: "var(--foreground)" },

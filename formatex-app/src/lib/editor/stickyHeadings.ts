@@ -37,7 +37,7 @@ function stickyPanel(view: EditorView): Panel {
         row.type = "button"
         row.className = `cm-sticky-row cm-sticky-h${heading.level}`
         row.title = heading.title
-        row.style.paddingInlineStart = `${6 + (heading.level - 1) * 12}px`
+        row.style.paddingInlineStart = `calc(${6 + (heading.level - 1) * 12}px * var(--editor-zoom, 1))`
         row.innerHTML = `<span class="cm-sticky-icon">${icon(heading.level)}</span>`
         const text = document.createElement("span")
         text.className = "cm-sticky-text"
@@ -97,20 +97,20 @@ export const stickyTheme = EditorView.baseTheme({
   ".cm-sticky-row": {
     display: "flex",
     alignItems: "center",
-    gap: "6px",
+    gap: "calc(6px * var(--editor-zoom, 1))",
     width: "100%",
-    height: "22px",
-    padding: "0 8px",
+    height: "calc(22px * var(--editor-zoom, 1))",
+    padding: "0 calc(8px * var(--editor-zoom, 1))",
     border: "none",
     background: "transparent",
     color: "var(--muted-foreground)",
-    fontSize: "11.5px",
+    fontSize: "calc(11.5px * var(--editor-zoom, 1))",
     textAlign: "start",
     cursor: "pointer",
   },
   ".cm-sticky-row:hover": { backgroundColor: "var(--muted)", color: "var(--foreground)" },
   ".cm-sticky-icon": { display: "inline-flex", flexShrink: "0", opacity: "0.8" },
-  ".cm-sticky-n": { fontSize: "9px", fontWeight: "700" },
+  ".cm-sticky-n": { fontSize: "calc(9px * var(--editor-zoom, 1))", fontWeight: "700" },
   ".cm-sticky-text": { minWidth: "0", flex: "1", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   ".cm-sticky-h1": { fontWeight: "700", color: "var(--foreground)" },
   ".cm-sticky-h2": { fontWeight: "600" },

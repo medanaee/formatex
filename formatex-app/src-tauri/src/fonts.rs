@@ -11,7 +11,7 @@ use std::sync::{Arc, RwLock};
 use include_dir::{Dir, include_dir};
 use serde::Serialize;
 use typst::foundations::Bytes;
-use typst::text::{Font, FontInfo};
+use typst::text::{Font, FontInfo, FontWeight};
 use typst_kit::fonts::{self, FontPath, FontStore};
 
 /// The fonts that ship with the app (`formatex-app/fonts`): the families the engine's feels, code blocks and icons use, so a
@@ -97,16 +97,35 @@ fn bundled() -> impl Iterator<Item = (Font, FontInfo)> {
         })
 }
 
+/// How much lighter than its real weight a family is listed. Pelak's regular and bold read thin, so each of its faces is listed one
+/// step lighter: a request for regular (400) finds its Medium, bold (700) its ExtraBold. Only the listing changes, the font files
+/// do not; the PDF and the HTML export (which declares a Persian face at its listed weight) both read it.
+fn lighter_by(family: &str) -> u16 {
+    if family.eq_ignore_ascii_case("Pelak") { 100 } else { 0 }
+}
+
+/// Lists a face at the weight `lighter_by` gives its family; installed and imported copies too, so they match the bundled ones.
+fn listed<T>(entries: impl IntoIterator<Item = (T, FontInfo)>) -> impl Iterator<Item = (T, FontInfo)> {
+    entries.into_iter().map(|(source, mut info)| {
+        let shift = lighter_by(&info.family);
+        if shift > 0 {
+            let weight = info.variant.weight.to_number().saturating_sub(shift).max(100);
+            info.variant.weight = FontWeight::from_number(weight);
+        }
+        (source, info)
+    })
+}
+
 fn build(fonts_dir: &Path) -> FontStore {
     let mut store = FontStore::new();
     if fonts_dir.exists() {
-        store.extend(fonts::scan(fonts_dir));
+        store.extend(listed(fonts::scan(fonts_dir)));
     }
-    store.extend(fonts::system());
+    store.extend(listed(fonts::system()));
     #[cfg(target_os = "android")]
-    store.extend(fonts::scan(Path::new("/system/fonts")));
+    store.extend(listed(fonts::scan(Path::new("/system/fonts"))));
     // The app's own fonts come after the user's and the system's (those win), before the few Typst embeds
-    store.extend(bundled());
+    store.extend(listed(bundled()));
     store.extend(fonts::embedded());
     store
 }
@@ -123,5 +142,27 @@ mod tests {
             assert!(families.iter().any(|family| family.starts_with(wanted)), "{wanted} is not bundled: {families:?}");
         }
         assert!(families.iter().any(|family| family.starts_with("Font Awesome 7 Pro")), "{families:?}");
+    }
+
+    /// Pelak, and only Pelak, is drawn one step heavier: regular finds its Medium, bold its ExtraBold.
+    #[test]
+    fn pelak_is_drawn_one_step_heavier() {
+        let store = build(&std::env::temp_dir().join("formatex-fonts-weight-test"));
+        let book = store.book();
+        let picked = |family: &str, weight: u16| {
+            let variant = typst::text::FontVariant { weight: FontWeight::from_number(weight), ..Default::default() };
+            let index = book.select(&family.to_lowercase(), variant).expect(family);
+            store.font(index).expect(family).info().variant.weight.to_number()
+        };
+        assert_eq!(picked("Pelak", 400), 500);
+        assert_eq!(picked("Pelak", 700), 800);
+        // Every other face is listed at its own weight
+        let mut index = 0;
+        while let Some(info) = book.info(index) {
+            if !info.family.eq_ignore_ascii_case("Pelak") {
+                assert_eq!(info.variant.weight, store.font(index).expect(&info.family).info().variant.weight, "{}", info.family);
+            }
+            index += 1;
+        }
     }
 }

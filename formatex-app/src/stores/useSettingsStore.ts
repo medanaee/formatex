@@ -39,6 +39,8 @@ interface SettingsState {
   frontMatterOpen: boolean
   /** Base direction of the text editor: each line by its own letters, or everything right-to-left / left-to-right. */
   editorDirection: "auto" | "rtl" | "ltr"
+  /** Long lines wrap in the text editor (on), or run on with a sideways scroll. */
+  editorWrap: boolean
   /** The editor's side panel: the project's files, its headings, or the tag palette. */
   sidebarTab: SidebarTab
   /** Width of the editor's side panel in px, and the share of the editor row the preview takes in percent (desktop). */
@@ -70,6 +72,7 @@ interface SettingsState {
   setFrontMatterOpen: (open: boolean) => void
   setVisualEditor: (visual: boolean) => void
   setEditorDirection: (direction: "auto" | "rtl" | "ltr") => void
+  setEditorWrap: (wrap: boolean) => void
   setSidebarTab: (tab: SidebarTab) => void
   setTreeWidth: (width: number) => void
   setPreviewPercent: (percent: number) => void
@@ -95,6 +98,7 @@ export const useSettingsStore = create<SettingsState>()(
       sidebarOpen: true,
       visualEditor: false,
       editorDirection: "auto",
+      editorWrap: true,
       sidebarTab: "files",
       treeWidth: 240,
       previewPercent: 45,
@@ -123,6 +127,7 @@ export const useSettingsStore = create<SettingsState>()(
       setFrontMatterOpen: (frontMatterOpen) => set({ frontMatterOpen }),
       setVisualEditor: (visualEditor) => set({ visualEditor }),
       setEditorDirection: (editorDirection) => set({ editorDirection }),
+      setEditorWrap: (editorWrap) => set({ editorWrap }),
       setSidebarTab: (sidebarTab) => set({ sidebarTab }),
       setTreeWidth: (width) => set({ treeWidth: Math.round(Math.min(Math.max(width, 160), 480)) }),
       setPreviewPercent: (percent) => set({ previewPercent: Math.round(Math.min(Math.max(percent, 20), 70)) }),
@@ -160,6 +165,7 @@ export const useSettingsStore = create<SettingsState>()(
         // A stored value from an older / newer version may not be valid any more
         if (typeof state.previewZoom !== "number" && state.previewZoom !== "width" && state.previewZoom !== "page") state.previewZoom = 100
         if (typeof state.editorZoom !== "number" || !(state.editorZoom >= 50 && state.editorZoom <= 300)) state.editorZoom = 100
+        if (typeof state.editorWrap !== "boolean") state.editorWrap = true
         if (!LIBRARY_VIEWS.includes(state.libraryView)) state.libraryView = "grid"
         if (!isThemePreference(state.theme)) state.theme = "system"
         if (!isWindowGlass(state.windowGlass)) state.windowGlass = "none"

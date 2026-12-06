@@ -61,7 +61,35 @@ export const resetEditorZoom = (): void => useSettingsStore.getState().setEditor
  * (`event.code`), so they work with a Persian layout too.
  */
 export function editorZoomShortcuts(): Extension {
-  return EditorView.domEventHandlers({
+  // A pinch with two fingers zooms like Ctrl + plus / minus; the page itself must not zoom, so the editor takes over that gesture
+  let pinch: { distance: number; zoom: number } | null = null
+  const spread = (touches: TouchList) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY)
+  const pinchHandlers = EditorView.domEventHandlers({
+    touchstart(event) {
+      pinch = event.touches.length === 2 ? { distance: spread(event.touches), zoom: useSettingsStore.getState().editorZoom } : null
+      return false
+    },
+    touchmove(event, view) {
+      if (!pinch || event.touches.length !== 2 || pinch.distance <= 0) return false
+      event.preventDefault()
+      const target = Math.round(pinch.zoom * (spread(event.touches) / pinch.distance))
+      const { editorZoom, setEditorZoom } = useSettingsStore.getState()
+      if (Math.min(Math.max(target, EDITOR_ZOOM_MIN), EDITOR_ZOOM_MAX) === editorZoom) return true
+      const middle = { x: (event.touches[0].clientX + event.touches[1].clientX) / 2, y: (event.touches[0].clientY + event.touches[1].clientY) / 2 }
+      setPendingEditorZoomAnchor(view, captureEditorZoomAnchor(view, middle))
+      setEditorZoom(target)
+      return true
+    },
+    touchend(event) {
+      if (event.touches.length < 2) pinch = null
+      return false
+    },
+    touchcancel() {
+      pinch = null
+      return false
+    },
+  })
+  return [EditorView.theme({ ".cm-scroller": { touchAction: "pan-x pan-y" } }), pinchHandlers, EditorView.domEventHandlers({
     keydown(event, view) {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return false
       if (event.code !== "Equal" && event.code !== "NumpadAdd" && event.code !== "Minus" && event.code !== "NumpadSubtract" && event.code !== "Digit0" && event.code !== "Numpad0") {
@@ -81,5 +109,5 @@ export function editorZoomShortcuts(): Extension {
       stepEditorZoom(event.deltaY < 0 ? 1 : -1)
       return true
     },
-  })
+  })]
 }

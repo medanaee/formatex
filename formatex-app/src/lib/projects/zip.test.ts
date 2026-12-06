@@ -30,6 +30,21 @@ describe("reading a zip", () => {
   })
 })
 
+describe("limits", () => {
+  it("refuses a zip whose directory declares more than it may hold, before inflating anything", () => {
+    const bytes = zipSync({ "main.md": strToU8("small") })
+    // Raise the uncompressed size in the central directory (offset 24 of its entry) to 301 MB
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    for (let i = bytes.length - 22; i >= 0; i--) {
+      if (view.getUint32(i, true) === 0x02014b50) {
+        view.setUint32(i + 24, 301 * 1024 * 1024, true)
+        break
+      }
+    }
+    expect(() => readProjectZip(bytes, "x")).toThrow("too large")
+  })
+})
+
 describe("export and import", () => {
   it("brings a project back with its title, main file and files, text and binary", async () => {
     const fs = await openProjectFs("zip-src")

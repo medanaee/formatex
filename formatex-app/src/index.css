@@ -22,6 +22,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  /* Must equal BREAKPOINTS.desktop in lib/formFactor.ts */
+  --breakpoint-lg: 880px;
     --font-heading: var(--font-sans);
     --font-sans: 'Inter', 'Vazirmatn', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);

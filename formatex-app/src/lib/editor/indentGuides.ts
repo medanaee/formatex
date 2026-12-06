@@ -63,13 +63,34 @@ export function levelOffsets(text: string, tabSize: number, unit: number, column
   return offsets
 }
 
+/**
+ * The line whose text the guides of a line are measured from: the line itself, or for a blank line the nearest line with text that
+ * has fewer columns (the one `guideColumns` takes its depth from), so a guide on a blank line stands exactly under the guides above and below.
+ */
+export function guideSourceLine(doc: Text, lineNumber: number, tabSize: number): number {
+  if (leadingColumns(doc.line(lineNumber).text, tabSize) !== null) return lineNumber
+  const around = (step: number): { n: number; columns: number } | null => {
+    for (let n = lineNumber + step, seen = 0; n >= 1 && n <= doc.lines && seen < 40; n += step, seen++) {
+      const columns = leadingColumns(doc.line(n).text, tabSize)
+      if (columns !== null) return { n, columns }
+    }
+    return null
+  }
+  const before = around(-1)
+  const after = around(1)
+  if (!before || !after) return lineNumber
+  return before.columns <= after.columns ? before.n : after.n
+}
+
 const remeasured = StateEffect.define<null>()
 
 const COLOR = "var(--ig, rgba(128,128,128,.3))"
 
 /** The background of a line: a one-pixel line at each of the measured places (in pixels from the line's left edge). */
 function layers(xs: number[]): string {
-  return xs.map((x) => `linear-gradient(${COLOR}, ${COLOR}) ${Math.round(x)}px 0 / 1px 1lh no-repeat`).join(", ")
+  // On whole device pixels: at a zoom like 125 % a 1px line on a CSS pixel is blurred over two device pixels, one guide brighter than the next
+  const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1
+  return xs.map((x) => `linear-gradient(${COLOR}, ${COLOR}) ${Math.round(x * dpr) / dpr}px 0 / ${1 / dpr}px 1lh no-repeat`).join(", ")
 }
 
 /**
@@ -113,12 +134,13 @@ export function indentGuides(): Extension {
               const columns = guideColumns(state.doc, line.number, state.tabSize, unit)
               if (columns <= 0) continue
               const known = this.measured.get(line.from)
+              const key = line.text + "\n" + state.doc.line(guideSourceLine(state.doc, line.number, state.tabSize)).text
               const attributes: Record<string, string> =
-                known && known.text === line.text
+                known && known.text === key
                   ? { style: `background:${layers(known.xs)}` }
                   : // Before the measure: by `ch`, from the side the line starts on
                     { style: `--ig-w:${columns}ch;--ig-u:${unit}ch` }
-              builder.add(line.from, line.from, Decoration.line({ class: known && known.text === line.text ? "cm-indent-guides-measured" : isRtl(line.text) ? "cm-indent-guides cm-indent-guides-rtl" : "cm-indent-guides", attributes }))
+              builder.add(line.from, line.from, Decoration.line({ class: known && known.text === key ? "cm-indent-guides-measured" : isRtl(line.text) ? "cm-indent-guides cm-indent-guides-rtl" : "cm-indent-guides", attributes }))
             }
           }
           return builder.finish()
@@ -139,13 +161,18 @@ export function indentGuides(): Extension {
                   const dom = v.domAtPos(line.from).node
                   const element = (dom instanceof Element ? dom : dom.parentElement)?.closest(".cm-line")
                   if (!element) continue
-                  const origin = element.getBoundingClientRect().left
+                  // A blank line takes its guides from the line next to it, measured on that line
+                  const source = state.doc.line(guideSourceLine(state.doc, line.number, state.tabSize))
+                  const sourceDom = v.domAtPos(source.from).node
+                  const sourceElement = (sourceDom instanceof Element ? sourceDom : sourceDom.parentElement)?.closest(".cm-line")
+                  if (!sourceElement) continue
+                  const origin = sourceElement.getBoundingClientRect().left
                   const xs: number[] = []
-                  for (const offset of levelOffsets(line.text, state.tabSize, unit, columns)) {
-                    const at = v.coordsAtPos(line.from + offset)
+                  for (const offset of levelOffsets(source.text, state.tabSize, unit, columns)) {
+                    const at = v.coordsAtPos(source.from + offset)
                     if (at) xs.push(at.left - origin)
                   }
-                  if (xs.length) found.set(line.from, { text: line.text, xs })
+                  if (xs.length) found.set(line.from, { text: line.text + "\n" + source.text, xs })
                 }
               }
               return found

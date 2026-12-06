@@ -212,8 +212,8 @@ html[data-fx-shell] .fx-fn-pop { display: none !important; }
 .fx-outline-children { margin-inline-start: .6rem; padding-inline-start: .5rem; border-inline-start: 1.5px solid color-mix(in srgb,var(--rule) 92%,transparent); transition: border-color .14s ease; }
 .fx-outline-item:hover > .fx-outline-children { border-inline-start-color: color-mix(in srgb,var(--accent) 42%,var(--rule)); }
 .fx-outline-row { display: flex; align-items: stretch; gap: 2px; }
-.fx-outline-toggle { flex: 0 0 auto; align-self: stretch; display: inline-flex; align-items: center; justify-content: center; width: 1.25rem; margin-block: 1px; padding: 0; border: 1px solid transparent; border-radius: 5px; color: var(--muted); background: transparent; }
-.fx-outline .fx-outline-toggle[aria-expanded=true] { background: transparent; color: var(--muted); border-color: color-mix(in srgb,var(--rule) 92%,transparent); }
+.fx-outline-toggle { flex: 0 0 auto; align-self: stretch; display: inline-flex; align-items: center; justify-content: center; width: 1.25rem; margin-block: 1px; padding: 0; border: 0; border-radius: 5px; color: var(--muted); background: transparent; }
+.fx-outline .fx-outline-toggle[aria-expanded=true] { background: transparent; color: var(--muted); }
 .fx-outline .fx-outline-toggle:hover { background: color-mix(in srgb,var(--fg) 5.5%,transparent); color: var(--fg); }
 .fx-outline-toggle svg { width: 13px; height: 13px; transition: transform .15s ease; }
 .fx-outline-item.is-collapsed > .fx-outline-row > .fx-outline-toggle svg { transform: rotate(-90deg); }
@@ -307,3 +307,5 @@ html[data-fx-loupe="1"] .fx-doc { cursor: none; }
 .fx-loupe-ctrl-val { min-width: 2.4rem; text-align: center; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; user-select: none; }
 @media(max-width:639px) { .fx-loupe-handle { width: 88px; height: 88px; } }
 @media print { .fx-toolbar,.fx-outline,.fx-reading-progress,.fx-lightbox,.fx-loupe,.fx-code .fx-copy,.fx-code-corner:not(:has(.fx-code-badge)) { display: none; } .fx-code-corner-both .fx-copy + .fx-code-badge { border-left: 0; } .fx-doc { padding: 0; max-width: none; } .fx-cover { break-after: page; } }
+.fx-doc .fx-link-external { display: inline-flex; align-items: baseline; gap: .22em; }
+.fx-doc .fx-link-icon { display: inline-flex; align-items: center; font-size: .85em; color: var(--accent); vertical-align: -.05em; }

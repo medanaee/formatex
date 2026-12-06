@@ -484,9 +484,14 @@ feel = "standard"   # formal | standard | friendly
 latin = "Lexend"           # English text (default: the feel's font)
 persian = "Ray"            # Persian text (default: the feel's font)
 code = "Anonymous Pro"     # code blocks and inline code (default: Anonymous Pro in formal, Vazir Code in standard/friendly)
+latin-weight = 400         # weight of regular English text, 100 to 900 (default: the font's regular)
+latin-bold-weight = 700    # weight of bold English text and headings (default: 700)
+persian-weight = 400       # weight of regular Persian text (default: the font's regular)
+persian-bold-weight = 700  # weight of bold Persian text and headings (default: 700)
 ```
 
 - کلیدهایی که نباشند مقدار پیش‌فرضشان را می‌گیرند.
+- چهار کلید `*-weight` وزن متن معمولی و پررنگ را برای انگلیسی و فارسی جدا تعیین می‌کنند، از ۱۰۰ (نازک) تا ۹۰۰ (سیاه). وزنی که فونت ندارد در PDF و در خروجی HTML هر دو به نزدیک‌ترین وزن آن می‌رود. کد را تغییر نمی‌دهند و `weight`ای که خودتان روی یک تگ گذاشته‌اید (هر چیزی میان معمولی و پررنگ) همان می‌ماند. در HTML فونتی که برای هر دو زبان به کار رفته وزن‌های انگلیسی را می‌گیرد.
 - فونت پیش‌فرض کد از `feel` پیروی می‌کند: **Anonymous Pro** در `formal`، و **Vazir Code** در `standard` و `friendly`. متن فارسی درون کدهای درون‌خطی و بلوک‌های کد در همهٔ حالت‌ها (از جمله `formal` و بازنویسی سفارشی `[font] code`) به‌طور خودکار به **Vazir Code** برمی‌گردد.
 - اپ در صورت وجود، دقیقاً خانوادهٔ فونت درخواست‌شده، از جمله `CMU Serif`، را جاسازی می‌کند؛ فقط خانوادهٔ ناموجود از جایگزین هم‌نام استفاده می‌کند. جایگزین با نام CSS خانوادهٔ درخواستی ثبت می‌شود تا سند رسمی بی‌صدا به فونت نامرتبط مرورگر برنگردد. خانوادهٔ لاتین پیش‌فرض حالت رسمی همچنان New Computer Modern است.
 - جاسازی فونت HTML نزدیک‌ترین وزن معمولی/پررنگ را برای هر حالت انتخاب می‌کند؛ از جمله CMU Serif که وزن معمولی آن ۵۰۰ است. New Computer Modern اصلی فقط در HTML از نسخه‌های با منحنی درجه‌دو و سازگار با مرورگر استفاده می‌کند؛ اندازه‌گیری‌ها و شکل‌دهی حروف حفظ می‌شوند و فونت‌های اصلی PDF تغییر نمی‌کنند.
