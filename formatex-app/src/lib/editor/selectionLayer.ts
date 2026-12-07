@@ -79,8 +79,8 @@ function rectangles(view: EditorView, range: SelectionRange): RectangleMarker[] 
       const goesOn = range.to > line.to && end > line.to
       const ltrLine = view.textDirectionAt(line.from) === Direction.LTR
       const block = view.lineBlockAt(line.from)
-      const blockTop = contentRect.top + block.top
-      const blockBottom = contentRect.top + block.bottom
+      const blockTop = view.documentTop + block.top
+      const blockBottom = view.documentTop + block.bottom
       const rows = a < b ? rowsOf(view, a, b) : []
       if (!rows.length) {
         // An empty line (or one with nothing of it selected): the break alone

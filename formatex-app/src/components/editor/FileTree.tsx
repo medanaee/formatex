@@ -387,7 +387,7 @@ export function FileTree({ onOpen }: { /** Called after a file is chosen (a phon
           const isComp = isDir && componentFolders.has(entry.path)
           const isMain = entry.path === mainFile
           const isSelected = selected.has(entry.path)
-          const cut = clipboard?.mode === "cut" && clipboard.paths.includes(entry.path)
+          const cut = clipboard?.mode === "cut" && clipboard.projectId === projectId && clipboard.paths.includes(entry.path)
           const many = isSelected && chosen.length > 1
           const targetPaths = many ? chosen : [entry.path]
           const deletable = targetPaths.filter((path) => !locked(path))

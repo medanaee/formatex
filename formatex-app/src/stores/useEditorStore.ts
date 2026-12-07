@@ -80,7 +80,8 @@ interface EditorState {
   /** The file the user last changed the text of; the preview follows it once rebuilt. */
   lastEdit: { path: string; id: number } | null
   /** Files copied or cut in the tree, waiting for a paste. */
-  clipboard: { paths: string[]; mode: "copy" | "cut" } | null
+  /** Files copied or cut in the tree, with the project they stand in (a paste may land in another project, an app one or a folder). */
+  clipboard: { paths: string[]; mode: "copy" | "cut"; projectId: string | null } | null
 
   open: (projectId: string) => Promise<void>
   close: () => Promise<void>
@@ -425,6 +426,47 @@ export const useEditorStore = create<EditorState>()((set, get) => {
     }
   }
 
+  /** Pastes what was copied or cut in another project (an app project or a folder, to either): the files are copied, and a cut removes them from there once they are in. */
+  async function pasteFromProject(clipboard: { paths: string[]; mode: "copy" | "cut"; projectId: string | null }, targetDir: string): Promise<string[]> {
+    if (!fs || !clipboard.projectId) return []
+    const source = await openProjectFs(clipboard.projectId).catch(() => null)
+    if (!source) return []
+    await flush()
+    const entries = await source.list().catch(() => [])
+    const taken = new Set(get().files.map((file) => file.path))
+    const pasted: string[] = []
+    const done: string[] = []
+    for (const path of topLevel(clipboard.paths)) {
+      const entry = entries.find((candidate) => candidate.path === path)
+      if (!entry) continue
+      const name = baseName(path)
+      if (targetDir === "" && get().kind !== "typst" && isReservedPath(name)) continue
+      const target = joinPath(targetDir, uniqueName(name, targetDir, taken))
+      if (entry.kind === "dir") {
+        await fs.createDir(target)
+        for (const child of entries.filter((candidate) => candidate.path.startsWith(`${path}/`))) {
+          const to = target + child.path.slice(path.length)
+          if (child.kind === "dir") await fs.createDir(to)
+          else await fs.writeBytes(to, await source.readBytes(child.path))
+        }
+      } else {
+        await fs.writeBytes(target, await source.readBytes(path))
+      }
+      taken.add(target)
+      pasted.push(target)
+      done.push(path)
+    }
+    // A cut leaves its place only after the copy is whole
+    if (clipboard.mode === "cut") {
+      for (const path of done) await source.remove(path).catch(() => undefined)
+      set({ clipboard: null })
+    }
+    await refreshFiles()
+    touch()
+    get().compile()
+    return pasted
+  }
+
   return {
     projectId: null,
     mainFile: "main.md",
@@ -480,7 +522,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
           ? CONFIG_FILE
           : firstText
       written.clear()
-      set({ projectId, kind, mainFile, files, activePath: null, texts: {}, conflicts: {}, replaced: {}, saveState: "saved", pages: [], diagnostics: [], markers: [], ok: true, elapsedMs: null, exportStatus: "idle", exportMessage: null, exportHtmlStatus: "idle", exportHtmlMessage: null, reveal: null, lastEdit: null, clipboard: null })
+      set({ projectId, kind, mainFile, files, activePath: null, texts: {}, conflicts: {}, replaced: {}, saveState: "saved", pages: [], diagnostics: [], markers: [], ok: true, elapsedMs: null, exportStatus: "idle", exportMessage: null, exportHtmlStatus: "idle", exportHtmlMessage: null, reveal: null, lastEdit: null })
       if (active) await get().select(active)
       get().compile()
       // A project in a folder of the user's can be changed from outside the app: it is watched while it is open
@@ -696,7 +738,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
     },
 
     setClipboard: (paths, mode) => {
-      set({ clipboard: paths.length ? { paths, mode } : null })
+      set({ clipboard: paths.length ? { paths, mode, projectId: get().projectId } : null })
       // The system clipboard is replaced too, so an image copied before this is not taken for newer than this copy
       if (paths.length) void navigator.clipboard?.writeText(paths.join(" ")).catch(() => undefined)
     },
@@ -734,6 +776,8 @@ export const useEditorStore = create<EditorState>()((set, get) => {
     paste: async (targetDir) => {
       const clipboard = get().clipboard
       if (!clipboard) return []
+      // Copied in another project: its files are read from there
+      if (clipboard.projectId && clipboard.projectId !== get().projectId) return pasteFromProject(clipboard, targetDir)
       if (clipboard.mode === "cut") {
         set({ clipboard: null })
         return get().moveEntries(clipboard.paths, targetDir)
