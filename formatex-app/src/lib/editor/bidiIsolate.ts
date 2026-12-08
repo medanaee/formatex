@@ -180,7 +180,7 @@ export function detectMarkdownLineDir(rawLine: string, fallback: "rtl" | "ltr" =
   const stripped = rawLine
     .replace(LEADING_MD_RE, "")
     .replace(/`[^`\n]+`/g, " ")
-    .replace(/\$\$?[^$\n]+\$?\$|%%?[^%\n]+%?%/g, " ")
+    .replace(/\$\$[^$\n]+\$\$|(?<!\$)\$(?!\$)[^$\n]+(?<!\$)\$(?!\$)|%%[^%\n]+%%|(?<!%)%(?!%)[^%\n]+(?<!%)%(?!%)/g, " ")
     .replace(/<\/?[A-Za-z][\w-]*(?:"[^"\n]*"|'[^'\n]*'|[^<>"'\n])*>/g, " ")
     .replace(/https?:\/\/\S+/g, " ")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
@@ -277,7 +277,7 @@ export function build(view: EditorView, fits = 0): DecorationSet {
     }
   }
 
-  const maths = mathRegions(fullText).filter((region) => region.from > frontEnd)
+  const maths = mathRegions(fullText).filter((region) => region.closed && region.from > frontEnd)
   // The lines that read left to right: a content block's right-to-left run is not put over them (tags, code, math)
   const ltrLines = new Set(out.filter((range) => range.value === ltrLine).map((range) => doc.lineAt(range.from).number))
   const insideMath = (from: number, to: number) => maths.some((region) => from >= region.from && to <= region.to)

@@ -40,6 +40,28 @@ describe("math regions", () => {
     expect(mathAt(text, text.length)?.kind).toBe("typst")
     expect(typstNameAt(text, text.length)?.name).toBe("bar.v.t")
   })
+
+  it("does not let an empty $$ in prose swallow the rest of the line or document", () => {
+    const line = "*  همچنین به دلیل وجود $(\\varnothing + R\\varnothing)^*$ می تواند هر تعداد $B$ بیاید و سپس یک $R\\varnothing$ بیاید و در نهایت بینهایت بار $$ می‌آید، دنباله نامتناهی بدون $D$ دقیقاً متعلق به $R\\varnothing = W$ است."
+    const regions = mathRegions(line)
+    expect(regions.map((region) => line.slice(region.innerFrom, region.innerTo))).toEqual([
+      "(\\varnothing + R\\varnothing)^*",
+      "B",
+      "R\\varnothing",
+      "D",
+      "R\\varnothing = W",
+    ])
+    expect(regions.every((region) => region.closed)).toBe(true)
+
+    const twoEmpty = "متن $$ اول و $D$ و $$ دوم\nخط بعد $E$"
+    expect(mathRegions(twoEmpty).map((region) => twoEmpty.slice(region.innerFrom, region.innerTo))).toEqual(["D", "E"])
+
+    const lineStartEmpty = "$$ می‌آید، بدون $D$ و $W$"
+    expect(mathRegions(lineStartEmpty).map((region) => lineStartEmpty.slice(region.innerFrom, region.innerTo))).toEqual(["D", "W"])
+
+    const emptyQuad = "متن $$$$ و $x$"
+    expect(mathRegions(emptyQuad).map((region) => emptyQuad.slice(region.innerFrom, region.innerTo))).toEqual(["x"])
+  })
 })
 
 describe("math syntax colors", () => {

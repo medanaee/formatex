@@ -133,6 +133,16 @@ function lineEnd(text: string, index: number): number {
   return end < 0 ? text.length : end
 }
 
+const RTL_PROSE_CHAR = /[\p{Script=Arabic}\u200F\u061C]/u
+const PURE_RTL_PROSE = /^[\s\p{Script=Arabic}\u200F\u061C،؛؟.!,:;]+$/u
+
+function hasUnescapedSingle(text: string, char: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === char && text[i + 1] !== char && !escaped(text, i)) return true
+  }
+  return false
+}
+
 /** Every equation, closed or still being typed. Regions do not overlap. */
 export function mathRegions(text: string): MathRegion[] {
   const src = shield(text)
@@ -147,19 +157,62 @@ export function mathRegions(text: string): MathRegion[] {
     const kind: MathKind = char === "$" ? "latex" : "typst"
     if (src[i + 1] === char) {
       const innerFrom = i + 2
-      let close = -1
-      for (let j = innerFrom; j < src.length; j++) {
-        if (src.startsWith(char + char, j) && !escaped(src, j)) {
-          close = j
+      const lineStart = src.lastIndexOf("\n", i - 1) + 1
+      const lineEndPos = lineEnd(src, innerFrom)
+      const beforeOnLine = src.slice(lineStart, i)
+      const afterOnLine = src.slice(innerFrom, lineEndPos)
+      const atLineStart = beforeOnLine.trim() === ""
+      const standaloneOpen = atLineStart && afterOnLine.trim() === ""
+
+      const findClose = (limit: number): number => {
+        for (let j = innerFrom; j < limit; j++) {
+          if (src.startsWith(char + char, j) && !escaped(src, j)) return j
+        }
+        return -1
+      }
+
+      if (standaloneOpen) {
+        const close = findClose(src.length)
+        if (close < 0) {
+          regions.push({ from: i, to: src.length, innerFrom, innerTo: src.length, kind, display: true, closed: false })
           break
         }
+        regions.push({ from: i, to: close + 2, innerFrom, innerTo: close, kind, display: true, closed: true })
+        i = close + 2
+        continue
       }
-      if (close < 0) {
-        regions.push({ from: i, to: src.length, innerFrom, innerTo: src.length, kind, display: true, closed: false })
-        break
+
+      const sameLineClose = findClose(lineEndPos)
+      if (sameLineClose >= 0) {
+        const inner = src.slice(innerFrom, sameLineClose)
+        const invalidInlineDisplay = !atLineStart && ((char === "$" && hasUnescapedSingle(inner, "$")) || PURE_RTL_PROSE.test(inner))
+        if (inner.trim() === "" || invalidInlineDisplay) {
+          i += 2
+          continue
+        }
+        regions.push({ from: i, to: sameLineClose + 2, innerFrom, innerTo: sameLineClose, kind, display: true, closed: true })
+        i = sameLineClose + 2
+        continue
       }
-      regions.push({ from: i, to: close + 2, innerFrom, innerTo: close, kind, display: true, closed: true })
-      i = close + 2
+
+      // An unclosed `$$` or `%%` inside a prose line (or before RTL prose / single `$`) is not a display equation:
+      // consuming the rest of the document would hide later equations and flip their bidi direction.
+      if (!atLineStart || RTL_PROSE_CHAR.test(afterOnLine) || (char === "$" && hasUnescapedSingle(afterOnLine, "$"))) {
+        i += 2
+        continue
+      }
+
+      const blankLine = /\r?\n[ \t]*\r?\n/.exec(src.slice(lineEndPos))
+      const blockLimit = blankLine ? lineEndPos + blankLine.index : src.length
+      const blockClose = findClose(blockLimit)
+      if (blockClose >= 0) {
+        regions.push({ from: i, to: blockClose + 2, innerFrom, innerTo: blockClose, kind, display: true, closed: true })
+        i = blockClose + 2
+        continue
+      }
+
+      regions.push({ from: i, to: lineEndPos, innerFrom, innerTo: lineEndPos, kind, display: true, closed: false })
+      i = lineEndPos
       continue
     }
     if (char === "%" && (alnum(src[i - 1]) || src[i - 1] === '"' || src[i - 1] === "'" || src[i - 1] === "{")) {

@@ -99,4 +99,16 @@ describe("English phrases in a Persian line", () => {
     const view = editor(`English line with words\nفارسی ${long} فارسی`, 0)
     expect(phrases(view)).toEqual([])
   })
+
+  it("isolates closed formulas around an empty $$ without flipping the trailing Persian prose", () => {
+    const line = "*  همچنین به دلیل وجود $(\\varnothing + R\\varnothing)^*$ می تواند هر تعداد $B$ بیاید و سپس یک $R\\varnothing$ بیاید و در نهایت بینهایت بار $$ می‌آید، دنباله نامتناهی بدون $D$ دقیقاً متعلق به $R\\varnothing = W$ است."
+    const view = editor(line, 0)
+    expect(marked(view, "cm-ltr-run")).toEqual([
+      "$(\\varnothing + R\\varnothing)^*$",
+      "$B$",
+      "$R\\varnothing$",
+      "$D$",
+      "$R\\varnothing = W$",
+    ])
+  })
 })

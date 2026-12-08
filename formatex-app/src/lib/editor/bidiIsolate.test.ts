@@ -8,6 +8,7 @@ describe("detectMarkdownLineDir", () => {
     expect(detectMarkdownLineDir("1. `TTL` (۸ بیت): طول عمر بسته است")).toBe("rtl")
     expect(detectMarkdownLineDir("> **نکته:** `Router` در لایه ۳ کار می‌کند")).toBe("rtl")
     expect(detectMarkdownLineDir("| ستون اول | `IPv4` | توضیح فارسی |")).toBe("rtl")
+    expect(detectMarkdownLineDir("$$ می‌آید، بدون $D$ دقیقاً متعلق به $W$ است.")).toBe("rtl")
   })
 
   it("detects LTR for English prose and pure markup/tag lines", () => {
