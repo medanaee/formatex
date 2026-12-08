@@ -46,6 +46,52 @@ function rowsOf(view: EditorView, from: number, to: number): Box[][] {
   return rows.sort((x, y) => x[0].top - y[0].top).map(joinRow)
 }
 
+/** Snaps a coordinate to the nearest physical device pixel so touching rectangles meet with no hairline gap or overlap. */
+export function snapPixel(value: number, dpr = typeof window !== "undefined" && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1): number {
+  const scale = dpr > 0 ? dpr : 1
+  return Math.round(value * scale) / scale
+}
+
+/**
+ * Aligns the vertical bounds of selected visual rows on a line so consecutive rows and adjacent lines share exact seams:
+ * - Outer rows snap to the line's `[blockTop, blockBottom]` when the selection reaches that edge of the line.
+ * - Adjacent wrapped rows of the same line share the midpoint between their initial edges.
+ */
+export function alignRowBounds(
+  rows: Box[][],
+  lineHeight: number,
+  blockTop: number,
+  blockBottom: number,
+  atLineStart: boolean,
+  atLineEnd: boolean,
+): { tops: number[]; bottoms: number[] } {
+  const heights = rows.map((row) => {
+    const rowTop = Math.min(...row.map((box) => box.top))
+    const rowBottom = Math.max(...row.map((box) => box.bottom))
+    const glyph = rowBottom - rowTop
+    return Math.max(Number.isFinite(lineHeight) ? lineHeight : glyph * 1.4, glyph)
+  })
+  const tops = rows.map((row, i) => {
+    const mid = (Math.min(...row.map((box) => box.top)) + Math.max(...row.map((box) => box.bottom))) / 2
+    return mid - heights[i] / 2
+  })
+  const bottoms = rows.map((row, i) => {
+    const mid = (Math.min(...row.map((box) => box.top)) + Math.max(...row.map((box) => box.bottom))) / 2
+    return mid + heights[i] / 2
+  })
+  if (rows.length > 0) {
+    if (atLineStart || Math.abs(tops[0] - blockTop) < heights[0] * 0.6) tops[0] = blockTop
+    const last = rows.length - 1
+    if (atLineEnd || Math.abs(blockBottom - bottoms[last]) < heights[last] * 0.6) bottoms[last] = blockBottom
+    for (let i = 0; i < last; i++) {
+      const seam = (bottoms[i] + tops[i + 1]) / 2
+      bottoms[i] = seam
+      tops[i + 1] = seam
+    }
+  }
+  return { tops, bottoms }
+}
+
 function rectangles(view: EditorView, range: SelectionRange): RectangleMarker[] {
   if (range.to <= view.viewport.from || range.from >= view.viewport.to) return []
   const from = Math.max(range.from, view.viewport.from)
@@ -63,8 +109,15 @@ function rectangles(view: EditorView, range: SelectionRange): RectangleMarker[] 
   const leftSide = contentRect.left + (lineStyle ? parseInt(lineStyle.paddingLeft) + Math.min(0, parseInt(lineStyle.textIndent)) : 0)
   const rightSide = contentRect.right - (lineStyle ? parseInt(lineStyle.paddingRight) : 0)
 
+  const dpr = typeof window !== "undefined" && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1
   const out: RectangleMarker[] = []
-  const piece = (box: Box) => out.push(new RectangleMarker("cm-selectionBackground", box.left - base.left, box.top - base.top, Math.max(0, box.right - box.left), box.bottom - box.top))
+  const piece = (box: Box) => {
+    const left = snapPixel(box.left - base.left, dpr)
+    const right = snapPixel(box.right - base.left, dpr)
+    const top = snapPixel(box.top - base.top, dpr)
+    const bottom = snapPixel(box.bottom - base.top, dpr)
+    out.push(new RectangleMarker("cm-selectionBackground", left, top, Math.max(0, right - left), Math.max(0, bottom - top)))
+  }
 
   for (const visible of view.visibleRanges) {
     const start = Math.max(visible.from, from)
@@ -91,16 +144,11 @@ function rectangles(view: EditorView, range: SelectionRange): RectangleMarker[] 
         }
         continue
       }
-      // Each row fills the height of a line (line-height) around the middle of its glyph boxes, so rows meet without gaps or overlap
+      // Each row fills its share of the line box, snapped to exact seams with adjacent rows and lines.
       const element = (view.domAtPos(line.from).node as Node)
       const lineEl = (element instanceof Element ? element : element.parentElement)?.closest(".cm-line")
       const lh = lineEl ? parseFloat(window.getComputedStyle(lineEl).lineHeight) : NaN
-      const heights = rows.map((row) => {
-        const glyph = Math.max(...row.map((box) => box.bottom - box.top))
-        return Math.max(Number.isFinite(lh) ? lh : glyph * 1.4, glyph)
-      })
-      const tops = rows.map((row, i) => (row[0].top + row[0].bottom) / 2 - heights[i] / 2)
-      const bottoms = rows.map((row, i) => (row[0].top + row[0].bottom) / 2 + heights[i] / 2)
+      const { tops, bottoms } = alignRowBounds(rows, lh, blockTop, blockBottom, a === line.from, b === line.to)
       rows.forEach((row, i) => {
         const boxes = row.map((box) => ({ ...box, top: tops[i], bottom: bottoms[i] }))
         // The break after the line fills to the edge where the line ends: the last row of the line
@@ -121,7 +169,7 @@ export function selectionBackground() {
       above: false,
       class: "cm-fx-selectionLayer",
       markers: (view) => view.state.selection.ranges.flatMap((range) => (range.empty ? [] : rectangles(view, range))),
-      update: (update) => update.docChanged || update.selectionSet || update.viewportChanged,
+      update: (update) => update.docChanged || update.selectionSet || update.viewportChanged || update.geometryChanged,
     }),
     EditorView.theme({
       ".cm-scroller > .cm-selectionLayer": { display: "none" },

@@ -256,3 +256,40 @@ fn pdf_thematic_breaks_have_their_own_source_markers() {
     }
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn pdf_display_math_without_blank_lines_has_no_extra_vertical_gap() {
+    let (engine, root) = fixture();
+    let project = root.join("documents/p");
+
+    let compile_svg = |source: &str| {
+        fs::write(project.join("main.md"), source).unwrap();
+        let built = compile_as(&engine, "p", "main.md", Inputs::new(), HashMap::new(), false).unwrap();
+        let doc = built.document.unwrap_or_else(|| panic!("{:?}", built.diagnostics.iter().map(|d| &d.message).collect::<Vec<_>>()));
+        (links::glyph_geometry(&doc.pages()[0]), typst_svg::svg(&doc.pages()[0], &SvgOptions::default()))
+    };
+
+    // Consecutive `$$...$$` lines without blank lines must lay out identically to blank-line-separated blocks.
+    let (tight_geom, _) = compile_svg("$$a = 1$$\n$$b = 2$$\n");
+    let (spaced_geom, _) = compile_svg("$$a = 1$$\n\n$$b = 2$$\n");
+    assert_eq!(tight_geom, spaced_geom, "consecutive display equations must not insert a blank line");
+
+    // Following prose immediately after `$$...$$` must not gain an extra line break gap.
+    let (_, prose_tight_svg) = compile_svg("First\n$$a = 1$$\nSecond\n");
+    let (_, prose_spaced_svg) = compile_svg("First\n\n$$a = 1$$\n\nSecond\n");
+    let y_bounds = |svg: &str| {
+        let mut ys: Vec<f64> = svg
+            .split("transform=\"matrix(1 0 0 -1 ")
+            .skip(1)
+            .filter_map(|part| part.split(')').next()?.split_whitespace().nth(1)?.parse::<f64>().ok())
+            .filter(|&y| y < 700.0)
+            .collect();
+        ys.sort_by(f64::total_cmp);
+        (*ys.first().unwrap(), *ys.last().unwrap())
+    };
+    let (tight_top, tight_bot) = y_bounds(&prose_tight_svg);
+    let (spaced_top, spaced_bot) = y_bounds(&prose_spaced_svg);
+    assert!(((tight_bot - tight_top) - (spaced_bot - spaced_top)).abs() < 2.0, "tight span {} vs spaced span {}", tight_bot - tight_top, spaced_bot - spaced_top);
+
+    fs::remove_dir_all(root).unwrap();
+}

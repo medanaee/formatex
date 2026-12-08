@@ -296,6 +296,11 @@ impl<'a> DocumentParser<'a> {
             let close_math = display_line && line.trim_end().ends_with('}');
             let start = if standalone { Some(line_start + prefix) } else if heading || close_math { line.rfind('{').map(|at| line_start + at) } else { None };
             if let Some(start) = start {
+                if protected_end(start).is_some() { continue; }
+                if close_math && !standalone && !heading {
+                    let before = text[line_start..start].trim_end();
+                    if !before.ends_with("$$") && !before.ends_with("%%") { continue; }
+                }
                 if let Some(end) = attribute_end(text, start) {
                     if !text[end..offset].trim().is_empty() { continue; }
                     let attrs = grammar::attributes(&text[start+1..end-1], base + start + 1).map_err(|(at, error)| self.error(at, error))?;
@@ -828,6 +833,22 @@ mod tests {
         let math_nodes: Vec<_> = url_doc.children[0].children.iter().filter(|n| n.kind == "inlineMath").collect();
         assert_eq!(math_nodes.len(), 1);
         assert_eq!(math_nodes[0].value.as_deref(), Some("x^2"));
+    }
+
+    #[test]
+    fn braces_inside_display_math_are_not_parsed_as_equation_attributes() {
+        let aligned = parse("$$\\begin{aligned}\na &= 1 \\\\\nb &= 2\n\\end{aligned}$$\n");
+        let eq = aligned.children.iter().find_map(|node| node.children.iter().find(|child| child.kind == "math")).unwrap();
+        assert!(eq.value.as_deref().unwrap().contains("\\begin{aligned}"));
+
+        let labelled = parse("$$ \\begin{aligned}\na &= 1\n\\end{aligned}\n$$ {#eq-aligned}\n");
+        let eq2 = labelled.children.iter().find_map(|node| node.children.iter().find(|child| child.kind == "math")).unwrap();
+        assert!(eq2.value.as_deref().unwrap().contains("\\begin{aligned}"));
+        assert_eq!(eq2.props["id"], "eq-aligned");
+
+        let grouped = parse("$$ {a + b}\n$$\n");
+        let eq3 = grouped.children.iter().find_map(|node| node.children.iter().find(|child| child.kind == "math")).unwrap();
+        assert_eq!(eq3.value.as_deref().map(str::trim), Some("{a + b}"));
     }
     #[test]
     fn bare_task_lists_support_tab_subtasks_and_braced_config() {

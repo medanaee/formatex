@@ -179,7 +179,27 @@
     // Nested PDF links override the outer destination. Preserve real links and let
     // their labels use the bounded fallback instead of stealing their hit areas.
     let child-mapping = map-text and node.type != "link" and not (node.type == "component" and (node.name in ("a", "ref", "def") or node.name in pdf-local-tags))
-    let render-nodes(nodes, accent: task-accent, strike-done: task-strike, holes: rt-holes) = nodes.map(child => render-node(child, parent: node.at("name", default: node.type), scope-dir: child-dir, map-text: child-mapping, task-accent: accent, task-strike: strike-done, rt-holes: holes)).join()
+    let is-blank-text(n) = n.type == "text" and n.at("value", default: "").trim() == ""
+    let near-math(nodes, i) = {
+      let prev = none
+      let j = i - 1
+      while j >= 0 {
+        let sibling = nodes.at(j)
+        if sibling.type != "sourceMarker" and not is-blank-text(sibling) { prev = sibling; break }
+        j -= 1
+      }
+      let next = none
+      let k = i + 1
+      while k < nodes.len() {
+        let sibling = nodes.at(k)
+        if sibling.type != "sourceMarker" and not is-blank-text(sibling) { next = sibling; break }
+        k += 1
+      }
+      (prev != none and prev.type == "math") or (next != none and next.type == "math")
+    }
+    let render-nodes(nodes, accent: task-accent, strike-done: task-strike, holes: rt-holes) = {
+      nodes.enumerate().filter(((i, child)) => not (is-blank-text(child) and near-math(nodes, i))).map(((_, child)) => render-node(child, parent: node.at("name", default: node.type), scope-dir: child-dir, map-text: child-mapping, task-accent: accent, task-strike: strike-done, rt-holes: holes)).join()
+    }
     let kind = node.type
     if kind == "sourceMarker" { return if sys.inputs.at("markers", default: "0") == "1" { fx-mark(node.at.file + ":" + str(node.at.line)) } }
     let children() = render-nodes(node.at("children", default: ()))
