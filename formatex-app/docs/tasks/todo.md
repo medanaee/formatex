@@ -7,6 +7,7 @@ Update this file at the end of every session: tick what is done, add what you fo
 
 ## Editor keys and Help menu (2026-12-05)
 
+- [x] 0.10.4: empty or unclosed `$$` in prose no longer swallows the rest of the line or flips trailing Persian text LTR.
 - [x] 0.10.3: select-all highlight no longer doubles on empty lines; copy / cut / paste of files and folders works between projects (app and folder, any combination).
 - [x] 0.10.2: completion no longer freezes the editor on a stray quote where an attribute name should start (`<fig id="a" ">`); 0.10.1 dropped the scroll-width guard.
 - [x] 0.10.0: touch selection and pinch zoom, per-side indent guides, template code direction, line-wrap toggle, mouse selection layer for mixed-direction lines, horizontal scroll-jump guard (no wrap), zip import limits.
