@@ -7,8 +7,8 @@ const NAME = "formatex"
 
 const DESCRIPTION = {
   writing: {
-    en: "Writes and edits documents for Formatex, an app that typesets Markdown with HTML-like components into an exact bilingual Persian and English PDF. Use it whenever a task touches a Formatex project: the main Markdown file, config.toml, front matter, components (tags), references, citations, figures, tables, lists, themes or direction.",
-    fa: "برای نوشتن و ویرایش سند در فرمتکس (Formatex) به کار می‌رود، برنامه‌ای که Markdown را با کامپوننت‌های شبیه HTML به یک PDF دقیق فارسی و انگلیسی تبدیل می‌کند. هر وقت کاری به یک پروژهٔ فرمتکس مربوط شد از آن استفاده کنید: فایل اصلی Markdown، config.toml، front matter، کامپوننت‌ها (تگ‌ها)، ارجاع، استناد، شکل، جدول، فهرست، تم یا جهت متن.",
+    en: "Writes and edits documents for Formatex, an app that turns Markdown with HTML-like components into an exact bilingual Persian and English PDF or an interactive HTML document. Use it whenever a task touches a Formatex project: the main Markdown file, config.toml, front matter, components (tags), reactive state and {% %} JS/TS control flow, inline <react> TSX components, references, citations, figures, tables, lists, themes or direction.",
+    fa: "برای نوشتن و ویرایش سند در فرمتکس (Formatex) به کار می‌رود، برنامه‌ای که Markdown را با کامپوننت‌های شبیه HTML به PDF دقیق دوزبانه (فارسی و انگلیسی) یا سند تعاملی HTML تبدیل می‌کند. هر وقت کاری به یک پروژهٔ فرمتکس مربوط شد از آن استفاده کنید: فایل اصلی Markdown، config.toml، front matter، کامپوننت‌ها (تگ‌ها)، وضعیت واکنش‌گرا و کنترل جریان {% %} با JS/TS، کامپوننت‌های <react>، ارجاع، استناد، شکل، جدول، فهرست، تم یا جهت متن.",
   },
   building: {
     en: "Builds Formatex folder packages with manifest.toml, schema.json, docs.json, typst.typ, html.tsx and html.css; shared data, per-output implementations and Markdown front-matter declarations. Use it when a task asks for a new tag or edits a component package.",
@@ -42,7 +42,7 @@ ${title}
 `
 }
 
-const INTRO_EN = `You write the **content** of a Formatex document: one Markdown file (with a YAML front matter block on top) and, when asked, the project's \`config.toml\`. Formatex turns them into a typeset PDF, Persian and English side by side, right to left and left to right. You never touch how the typesetting works; you only use what this skill lists. **Use only the tags, attributes, settings and values listed here. Do not invent any.**
+const INTRO_EN = `You write the **content** of a Formatex document: one Markdown file (with a YAML front matter block on top) and, when asked, the project's \`config.toml\`. Formatex turns them into a typeset bilingual PDF and an interactive HTML document, Persian and English side by side, right to left and left to right. You never touch how the typesetting works; you only use what this skill lists. **Use only the tags, attributes, settings and values listed here. Do not invent any.**
 
 ## The project
 
@@ -137,9 +137,29 @@ The front matter must be the very first thing in the file, between two \`---\` l
 
 - Put BibTeX entries in the \`.bib\` file named in the front matter (\`bibliography: file:\`) and cite with \`<cite key="key1"></cite>\`. A document that cites needs exactly one \`<bibliography></bibliography>\`, at the end, and every key must exist in the \`.bib\` file.
 - A numbered figure is \`<fig id="fig-x"> <img src="images/x.png"> <caption>...</caption> </fig>\`. Instead of \`<img>\`, a \`<fig>\` can hold a \`<cetz>\` drawing, a \`<lilaq>\` plot or a \`\`\`mermaid block.
-- For flowcharts, sequence, class, state, ER and pie diagrams prefer a \`\`\`mermaid block; quote its labels that have Persian text or spaces (\`A["ورود مقاله"]\`) and keep the diagram narrow. Use \`<cetz>\` for custom geometric drawings.`
+- For flowcharts, sequence, class, state, ER and pie diagrams prefer a \`\`\`mermaid block; quote its labels that have Persian text or spaces (\`A["ورود مقاله"]\`) and keep the diagram narrow. Use \`<cetz>\` for custom geometric drawings.
 
-const INTRO_FA = `شما **محتوای** یک سند فرمتکس را می‌نویسید: یک فایل Markdown (با یک بلوک YAML front matter در بالا) و، اگر خواسته شد، فایل \`config.toml\` پروژه. فرمتکس آن‌ها را به یک PDF حروف‌چینی‌شده تبدیل می‌کند، فارسی و انگلیسی کنار هم، راست‌به‌چپ و چپ‌به‌راست. به چگونگی حروف‌چینی کاری ندارید؛ فقط از چیزهایی استفاده می‌کنید که این skill فهرست کرده است. **فقط از تگ‌ها، ویژگی‌ها، تنظیم‌ها و مقدارهایی استفاده کنید که اینجا آمده؛ هیچ‌کدام را از خودتان نسازید.**
+### Interactive HTML, reactive flow \`{% %}\` and \`<react>\`
+
+- **\`{{ ... }}\` vs \`{% ... %}\`:** \`{{ ... }}\` runs in Typst at compile time for both PDF and HTML (reading \`vars\`, \`setting.*\`, etc.). \`{% ... %}\` runs live JavaScript/TypeScript in HTML (TS types are stripped automatically). In PDF, \`state\` uses its fixed initial values and HTML-only interactive tags are omitted.
+- **Reactive \`state\` and \`state-types\`:** declare initial reactive values in YAML front matter or \`config.toml\` under \`state:\`, and optional validation/persistence rules under \`state-types:\` (same syntax as \`var-types\`: \`int(min, max)\`, \`number(min, max)\`, \`bool\`, \`string\`, \`length\`, \`color\`, \`json\`, \`enum[a, b]\`, \`arr(T)\`; use \`{ type: int(0, 10), persist: true }\` to persist in \`localStorage\`).
+- **Inline expressions & flow control with \`{% ... %}\`:** write inline expressions (\`Total: {% count * price %}\`) or block control flow on its own line (\`if\`/\`else\`, \`for\`, \`while\`, \`.map(...)\`). Inside \`{% ... %}\`, wrap Markdown or components in \`#[ ... ]\` slots (which can nest \`{% ... %}\` again):
+  \`\`\`markdown
+  {% if (score >= 50) #[
+  <alert type="success">Passed with **{% score %}**!</alert>
+  ] else #[
+  <alert type="warning">Try again.</alert>
+  ] %}
+
+  {% for (const item of items) #[
+  - {% item %}
+  ] %}
+  \`\`\`
+- **Scope inside \`{% ... %}\`:** all \`state\` and \`vars\` keys directly as variables, plus \`state\`, \`vars\`, \`set(name, valueOrUpdater)\`, \`emit(event, payload?)\`, \`on(event, reducer?, initial?)\`, and \`code(val)\` (renders inline code).
+- **Interactive components, binding & events:** inputs (\`<slider>\`, \`<toggle>\`, \`<segmented>\`, \`<inputbox>\`, \`<textbox>\`) support two-way \`bind="stateKey"\`. Use \`emit="eventName"\` / \`listen="eventName"\` for the event bus (e.g. \`<btn emit="notify" payload="Saved!" />\` with \`<toast listen="notify" />\`), event handlers (\`onclick="{% set('count', c => c + 1) %}"\`, \`onchange\`, \`oninput\`, \`onsubmit\`), and reactive attribute interpolation (\`color="{% ok ? 'green' : 'red' %}"\`).
+- **Real React (TSX) with \`<react>\`:** write a TypeScript + JSX component inside \`<react>...</react>\` or load a project file with \`<react src="widgets/Counter.tsx" />\` (add \`inline="true"\` for inline \`<span>\`). Custom attributes on \`<react start="0">\` are passed as React \`props\` (along with \`node\` and \`context\`). Allowed imports are \`"react"\`, \`"formatex"\` (\`useDocState\`, \`useDocStore\`, \`useBoundState\`, \`useEvent\`, \`useEventValue\`, \`emitEvent\`, \`getDocStateValue\`, \`setDocState\`, \`Icon\`, ...), and \`"formatex/ui"\`. If \`export default\` is omitted, the body is auto-wrapped in a default component with common React hooks and \`useDocState\` / \`emitEvent\` / \`Icon\` pre-imported. HTML-only (skipped in PDF).`
+
+const INTRO_FA = `شما **محتوای** یک سند فرمتکس را می‌نویسید: یک فایل Markdown (با یک بلوک YAML front matter در بالا) و، اگر خواسته شد، فایل \`config.toml\` پروژه. فرمتکس آن‌ها را به یک PDF حروف‌چینی‌شده و یک سند تعاملی HTML تبدیل می‌کند، فارسی و انگلیسی کنار هم، راست‌به‌چپ و چپ‌به‌راست. به چگونگی حروف‌چینی کاری ندارید؛ فقط از چیزهایی استفاده می‌کنید که این skill فهرست کرده است. **فقط از تگ‌ها، ویژگی‌ها، تنظیم‌ها و مقدارهایی استفاده کنید که اینجا آمده؛ هیچ‌کدام را از خودتان نسازید.**
 
 ## پروژه
 
@@ -236,19 +256,43 @@ front matter باید اولین چیز فایل باشد، میان دو خط \
 
 - ورودی‌های BibTeX را در فایل \`.bib\` بگذارید که در front matter آمده (\`bibliography: file:\`) و با \`<cite key="key1"></cite>\` استناد دهید. سندی که استناد دارد دقیقاً یک \`<bibliography></bibliography>\` در پایان لازم دارد و هر کلید باید در فایل \`.bib\` باشد.
 - شکل شماره‌دار \`<fig id="fig-x"> <img src="images/x.png"> <caption>...</caption> </fig>\` است. به‌جای \`<img>\` یک \`<fig>\` می‌تواند رسم \`<cetz>\`، نمودار \`<lilaq>\` یا یک بلوک \`\`\`mermaid بگیرد.
-- برای نمودار گردش، توالی، کلاس، حالت، ER و دایره‌ای بلوک \`\`\`mermaid را ترجیح بدهید؛ برچسب‌هایی که متن فارسی یا فاصله دارند را در گیومه بگذارید (\`A["ورود مقاله"]\`) و نمودار را باریک نگه دارید. برای رسم‌های هندسیِ دلخواه \`<cetz>\` را به کار ببرید.`
+- برای نمودار گردش، توالی، کلاس، حالت، ER و دایره‌ای بلوک \`\`\`mermaid را ترجیح بدهید؛ برچسب‌هایی که متن فارسی یا فاصله دارند را در گیومه بگذارید (\`A["ورود مقاله"]\`) و نمودار را باریک نگه دارید. برای رسم‌های هندسیِ دلخواه \`<cetz>\` را به کار ببرید.
+
+### خروجی تعاملی HTML، کنترل جریان \`{% %}\` و \`<react>\`
+
+- **تفاوت \`{{ ... }}\` و \`{% ... %}\`:** \`{{ ... }}\` در زمان ساخت درون Typst برای هر دو خروجی PDF و HTML اجرا می‌شود (دسترسی به \`vars\`، \`setting.*\` و ...). \`{% ... %}\` کد زندهٔ JavaScript/TypeScript در خروجی HTML است (انواع TS خودکار حذف می‌شوند). در PDF مقدار اولیهٔ ثابت \`state\` اعمال می‌شود و تگ‌های فقط HTML حذف می‌شوند.
+- **وضعیت واکنش‌گرا (\`state\` و \`state-types\`):** مقدارهای اولیه را در YAML front matter یا \`config.toml\` زیر \`state:\` و قاعده‌های نوع/ذخیره‌سازی را زیر \`state-types:\` بنویسید (هم‌شکل \`var-types\`: \`int(min, max)\`، \`number(min, max)\`، \`bool\`، \`string\`، \`length\`، \`color\`، \`json\`، \`enum[a, b]\`، \`arr(T)\`؛ برای ذخیره در \`localStorage\` بنویسید \`{ type: int(0, 10), persist: true }\`).
+- **عبارت درون‌خطی و کنترل جریان با \`{% ... %}\`:** هم به‌صورت درون‌خطی (\`جمع: {% count * price %}\`) و هم به‌صورت بلوکی در خط جداگانه (\`if\`/\`else\`، \`for\`، \`while\`، \`.map(...)\`) کار می‌کند. درون \`{% ... %}\`، محتوای Markdown یا کامپوننت را داخل \`#[ ... ]\` بگذارید (داخل آن دوباره \`{% ... %}\` مجاز است):
+  \`\`\`markdown
+  {% if (score >= 50) #[
+  <alert type="success">قبول با نمرهٔ **{% score %}**!</alert>
+  ] else #[
+  <alert type="warning">دوباره تلاش کنید.</alert>
+  ] %}
+
+  {% for (const item of items) #[
+  - {% item %}
+  ] %}
+  \`\`\`
+- **متغیرها و توابع داخلی \`{% ... %}\`:** همهٔ کلیدهای \`state\` و \`vars\` مستقیم به‌عنوان متغیر، به‌علاوهٔ \`state\`، \`vars\`، \`set(name, valueOrUpdater)\`، \`emit(event, payload?)\`، \`on(event, reducer?, initial?)\` و \`code(val)\` (نمایش به‌صورت کد درون‌خطی).
+- **کامپوننت‌های تعاملی، اتصال و رویدادها:** ورودی‌ها (\`<slider>\`، \`<toggle>\`، \`<segmented>\`، \`<inputbox>\`، \`<textbox>\`) از اتصال دوطرفهٔ \`bind="stateKey"\` پشتیبانی می‌کنند. برای گذرگاه رویداد از \`emit="eventName"\` و \`listen="eventName"\` (مثلاً \`<btn emit="notify" payload="ذخیره شد!" />\` همراه با \`<toast listen="notify" />\`)، از هندلرهای \`onclick="{% set('count', c => c + 1) %}"\` / \`onchange\` / \`oninput\` / \`onsubmit\` و از درج واکنش‌گرا در هر ویژگی (\`color="{% ok ? 'green' : 'red' %}"\`) استفاده کنید.
+- **کامپوننت واقعی React (TSX) با \`<react>\`:** کد TypeScript + JSX را مستقیم داخل \`<react>...</react>\` بنویسید یا از فایل پروژه بخوانید: \`<react src="widgets/Counter.tsx" />\` (با \`inline="true"\` درون \`<span>\` رندر می‌شود). هر ویژگی دلخواه روی \`<react start="0">\` به‌عنوان \`props\` به کامپوننت می‌رسد (به‌همراه \`node\` و \`context\`). importهای مجاز \`"react"\`، \`"formatex"\` (\`useDocState\`، \`useDocStore\`، \`useBoundState\`، \`useEvent\`، \`useEventValue\`، \`emitEvent\`، \`getDocStateValue\`، \`setDocState\`، \`Icon\` و ...) و \`"formatex/ui"\` هستند. اگر \`export default\` ننویسید، بدنه خودکار داخل یک کامپوننت پیش‌فرض با هوک‌های رایج React و \`useDocState\` / \`emitEvent\` / \`Icon\` پیچیده می‌شود. فقط مخصوص HTML است و در PDF نادیده گرفته می‌شود.`
 
 const INTRO_SHORT_EN = `You write the **content** of a Formatex document: one Markdown file (YAML front matter on top) and, when asked, \`config.toml\`. **Use only the tags, attributes and settings listed here; do not invent any.** Relative paths in a \`.md\` file resolve relative to that file's folder (start with \`/\` for the project root); paths in \`config.toml\` are relative to the project root. Read \`config.toml\` (its \`source\` is the compiled file) and the existing document first, and keep its style.
 
 Settings: shared root/tables, output overrides under \`html\` / \`typ\`; paged keys/header/footer under \`typ\`, HTML-only props with \`html\` prefix. Keep \`setting.html.code.copy-button\`. Declare six-file component folder packages in Markdown front matter.
 
-Rules: open and close every tag (\`<toc></toc>\`); leave a blank line after an opening tag and before a closing tag whenever it contains Markdown; quote every attribute value (\`radius="6"\`); give an \`id\` to what you refer to and use \`<ref to="id"></ref>\`; never type numbers into headings; a Persian paragraph must start with a Persian word; front matter is the first thing in the file, between two \`---\` lines.`
+Rules: open and close every tag (\`<toc></toc>\`); leave a blank line after an opening tag and before a closing tag whenever it contains Markdown; quote every attribute value (\`radius="6"\`); give an \`id\` to what you refer to and use \`<ref to="id"></ref>\`; never type numbers into headings; a Persian paragraph must start with a Persian word; front matter is the first thing in the file, between two \`---\` lines.
+
+Interactive HTML: declare reactive \`state\` / \`state-types\` in front matter or \`config.toml\`. Use \`{% ... %}\` for live JS/TS expressions, control flow (\`if\`/\`for\` with \`#[ ... ]\` Markdown slots), and helpers (\`set\`, \`emit\`, \`on\`, \`code\`); use \`bind\`, \`emit\`, \`listen\`, \`onclick\`/\`onchange\` on interactive tags; write inline or \`src="..."\` TSX components with \`<react>\` (HTML-only; omitted in PDF).`
 
 const INTRO_SHORT_FA = `شما **محتوای** یک سند فرمتکس را می‌نویسید: یک فایل Markdown (با YAML front matter در بالا) و، اگر خواسته شد، \`config.toml\`. **فقط از تگ‌ها، ویژگی‌ها و تنظیم‌هایی استفاده کنید که اینجا آمده؛ هیچ‌کدام را نسازید.** مسیرهای نسبی در هر فایل \`.md\` نسبت به پوشهٔ همان فایل‌اند (با \`/\` در ابتدا از ریشهٔ پروژه)؛ مسیرهای \`config.toml\` نسبت به ریشهٔ پروژه‌اند. اول \`config.toml\` (کلید \`source\` فایلِ ساخته‌شده است) و سند موجود را بخوانید و سبکش را نگه دارید.
 
 تنظیم: ریشه/جدول مشترک و بازنویسی خروجی زیر \`html\` / \`typ\`؛ کلید صفحه/سربرگ/پابرگ زیر \`typ\` و ویژگی فقط HTML با پیشوند \`html\`. \`setting.html.code.copy-button\` را نگه دارید. پوشهٔ بستهٔ شش‌فایلی را در front matterِ Markdown معرفی کنید.
 
-قاعده‌ها: هر تگ را باز و بسته کنید (\`<toc></toc>\`)؛ هر وقت داخل تگ Markdown هست بعد از تگ بازکننده و پیش از تگ بسته‌کننده خط خالی بگذارید؛ مقدار هر ویژگی را در گیومه بنویسید (\`radius="6"\`)؛ به آنچه ارجاع می‌دهید \`id\` بدهید و \`<ref to="id"></ref>\` بنویسید؛ در تیتر شماره تایپ نکنید؛ پاراگراف فارسی باید با واژهٔ فارسی شروع شود؛ front matter اولین چیز فایل است، میان دو خط \`---\`.`
+قاعده‌ها: هر تگ را باز و بسته کنید (\`<toc></toc>\`)؛ هر وقت داخل تگ Markdown هست بعد از تگ بازکننده و پیش از تگ بسته‌کننده خط خالی بگذارید؛ مقدار هر ویژگی را در گیومه بنویسید (\`radius="6"\`)؛ به آنچه ارجاع می‌دهید \`id\` بدهید و \`<ref to="id"></ref>\` بنویسید؛ در تیتر شماره تایپ نکنید؛ پاراگراف فارسی باید با واژهٔ فارسی شروع شود؛ front matter اولین چیز فایل است، میان دو خط \`---\`.
+
+خروجی تعاملی HTML: متغیرهای \`state\` / \`state-types\` را در front matter یا \`config.toml\` تعریف کنید. برای عبارت و کنترل جریان زندهٔ JS/TS (مثل \`if\`/\`for\` با بلوک‌های \`#[ ... ]\`) و توابع \`set\`، \`emit\`، \`on\`، \`code\` از \`{% ... %}\`، روی تگ‌های تعاملی از \`bind\`، \`emit\`، \`listen\`، \`onclick\`/\`onchange\`، و برای کامپوننت TSX درون‌خطی یا با \`src="..."\` از \`<react>\` استفاده کنید (فقط HTML؛ در PDF حذف می‌شود).`
 
 const OUTRO_EN = `## Common mistakes
 
@@ -259,6 +303,7 @@ const OUTRO_EN = `## Common mistakes
 - A Persian paragraph that starts with an English word, a Latin number, code or a tag.
 - An attribute or value that is not in this reference, or a tag copied from another tool.
 - A broken relative path (remember: paths in a \`.md\` file resolve relative to that file's folder, or from the project root when starting with \`/\`), or an OS absolute path without \`file://\`.
+- Confusing compile-time Typst \`{{ ... }}\` with HTML runtime JS/TS \`{% ... %}\`, leaving a \`#[ ... ]\` slot unclosed inside \`{% ... %}\`, or referencing an HTML-only target in PDF.
 
 ## Checklist
 
@@ -274,6 +319,7 @@ Before you finish, check every line. Fix what fails.
 - [ ] Every \`<cite key>\` exists in the \`.bib\` file, and \`<bibliography>\` appears once, at the end.
 - [ ] Image, data, code and \`<include>\` paths resolve correctly relative to each \`.md\` file (or with leading \`/\` from the project root) and the files exist.
 - [ ] Shared/output/local precedence and \`html\` / \`typ\` domains are correct; no root paged keys or bare HTML-only props.
+- [ ] Any \`{% ... %}\` expressions/slots (\`#[...]\`), \`state\`/\`state-types\`, \`bind\`/\`emit\`/\`listen\` props and \`<react>\` blocks use valid syntax and do not break PDF references.
 - [ ] Components are used only where plain Markdown is not enough.
 - [ ] The text of the user's request is done, and nothing else was changed.`
 
@@ -286,6 +332,7 @@ const OUTRO_FA = `## اشتباهات رایج
 - پاراگراف فارسی که با واژهٔ انگلیسی، عدد لاتین، کد یا تگ شروع می‌شود.
 - ویژگی یا مقداری که در این مرجع نیست، یا تگی که از ابزار دیگری آورده شده.
 - مسیر نسبی نادرست (مسیرها در هر فایل \`.md\` نسبت به پوشهٔ همان فایل‌اند یا با \`/\` از ریشهٔ پروژه)، یا مسیر مطلق سیستم‌عامل بدون \`file://\`.
+- اشتباه گرفتن \`{{ ... }}\` (Typst در زمان ساخت) با \`{% ... %}\` (JS/TS در زمان اجرا در HTML)، باز ماندن \`#[ ... ]\` داخل \`{% ... %}\` یا ارجاع به هدف فقط HTML در PDF.
 
 ## فهرست بررسی
 
@@ -301,6 +348,7 @@ const OUTRO_FA = `## اشتباهات رایج
 - [ ] هر \`<cite key>\` در فایل \`.bib\` هست و \`<bibliography>\` یک بار و در پایان آمده.
 - [ ] مسیر تصویر، داده، کد و \`<include>\` نسبت به هر فایل \`.md\` (یا با \`/\` از ریشهٔ پروژه) درست است و فایل‌ها هستند.
 - [ ] تقدم مشترک/خروجی/محلی و حوزهٔ \`html\` / \`typ\` درست است؛ کلید صفحه‌بندی در ریشه یا ویژگی فقط HTML بدون پیشوند نیست.
+- [ ] عبارت‌ها و بلوک‌های \`{% ... %}\` / \`#[...]\`، \`state\`/\`state-types\`، ویژگی‌های \`bind\`/\`emit\`/\`listen\` و \`<react>\` نحو درست دارند و ارجاع PDF را خراب نمی‌کنند.
 - [ ] کامپوننت فقط جایی آمده که Markdown ساده کافی نبود.
 - [ ] خواستهٔ کاربر انجام شده و چیز دیگری عوض نشده است.`
 

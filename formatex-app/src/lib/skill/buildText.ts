@@ -103,7 +103,7 @@ Tag names use lowercase letters, digits and \`-\`, beginning with a letter. Chec
     min: "minimal",
     text: `### Shared contract and two implementations
 
-- \`manifest.toml\` names the package and references \`typ\`, \`html\`, \`css\`, \`schema\`, \`docs\` files. Use \`typ = "typst.typ"\` and \`html = "html.tsx"\`; \`typ = false\` or \`html = false\` declares an absent implementation.
+- \`manifest.toml\` names the package and references \`typ\`, \`html\`, \`css\`, \`schema\`, \`docs\` files. Use \`typ = "typst.typ"\` and \`html = "html.tsx"\`; \`typ = false\` or \`html = false\` declares an absent implementation. Set \`interactive = true\` when \`html.tsx\` needs live client-side React island hydration (for one-off document widgets, prefer inline \`<react>\` over a full package).
 - \`schema.json\` owns tag kinds, properties, defaults, allowed values, domains and scoped-child rules. \`docs.json\` owns English/Persian Markdown descriptions and usage examples. Keep these data separate from both implementations.
 - \`typst.typ\` exports the package's \`<name>-tags\` dictionary \`(tag: (attrs, body) => content)\` for PDF; import \`/src/kit.typ\` and use its helpers. \`html.tsx\` exports either a default React component \`({ node, context }) => JSX\` (single-tag packages) or a tag-to-component dictionary \`export default { tagA: ComponentA, tagB: ComponentB }\` (preferred for multi-tag packages); render \`context.children(node)\` rather than parsing Markdown.
 - \`html.css\` contains component styles; Tailwind classes in TSX are compiled into the required static CSS.
@@ -150,11 +150,11 @@ Core owns common preparation/parser/IR/schema; the PDF backend owns layout. Do n
     min: "standard",
     text: `### HTML implementation
 
-\`html.tsx\` renders the shared IR node with \`{ node, context }\`. Export a single default function for one tag (\`export default function Component({ node, context })\`) or, for multi-tag packages, export a tag-to-component dictionary (\`export default { tagA: ComponentA, tagB: ComponentB }\`). Use \`context.props(node)\` for resolved typed props and \`context.children(node)\` for structured children. It may use the allowed React/document runtime imports and public document UI surface, with Tailwind and \`html.css\`; it must not import app/Tauri/editor state or parse source Markdown.
+\`html.tsx\` renders the shared IR node with \`{ node, context }\`. Export a single default function for one tag (\`export default function Component({ node, context })\`) or, for multi-tag packages, export a tag-to-component dictionary (\`export default { tagA: ComponentA, tagB: ComponentB }\`). Use \`context.props(node)\` for resolved typed props and \`context.children(node)\` for structured children. Allowed imports are \`"react"\`, \`"formatex"\` (\`useDocState\`, \`useDocStore\`, \`useBoundState\`, \`useEvent\`, \`useEventValue\`, \`emitEvent\`, \`fireClickAction\`, \`getDocStateValue\`, \`setDocState\`, \`renderBuiltin\`, \`paintOf\`, \`lengthCss\`, \`radiusStyle\`, \`flowDir\`, \`digits\`, \`textOf\`, and UI primitives such as \`Icon\`), and \`"formatex/ui"\`, with Tailwind and \`html.css\`; it must not import app/Tauri/editor state or parse source Markdown.
 
 HTML owns reflow and displayed asset dimensions; Typst owns a requested drawing's interior. Preserve intrinsic dimensions and aspect ratio and avoid duplicate captions/SVG IDs. Use the existing context/asset service rather than starting a compiler process or reading arbitrary host files.
 
-The base shell/viewer belongs to the independent React HTML engine, not each tag. Offline export includes its supported runtime/assets and required static Tailwind CSS, without a Tailwind CDN/compiler on the reader's device. Check custom interactive behavior explicitly; static React markup alone does not preserve arbitrary event handlers.`,
+The base shell/viewer belongs to the independent React HTML engine, not each tag. Offline export includes its supported runtime/assets, hydrated island modules, and required static Tailwind CSS, without a Tailwind CDN/compiler on the reader's device. Set \`interactive = true\` in \`manifest.toml\` (and \`"interactive": true\` in \`schema.json\`) whenever a component uses React hooks, document state, event bus, or DOM event handlers; otherwise it is rendered as static markup.`,
   },
   {
     min: "standard",
@@ -218,7 +218,7 @@ components:
     min: "minimal",
     text: `### قرارداد مشترک و دو پیاده‌سازی
 
-- \`manifest.toml\` نام بسته و فایل‌های \`typ\`، \`html\`، \`css\`، \`schema\` و \`docs\` را معرفی می‌کند. از \`typ = "typst.typ"\` و \`html = "html.tsx"\` استفاده کنید؛ \`typ = false\` یا \`html = false\` یعنی آن پیاده‌سازی وجود ندارد.
+- \`manifest.toml\` نام بسته و فایل‌های \`typ\`، \`html\`، \`css\`، \`schema\` و \`docs\` را معرفی می‌کند. از \`typ = "typst.typ"\` و \`html = "html.tsx"\` استفاده کنید؛ \`typ = false\` یا \`html = false\` یعنی آن پیاده‌سازی وجود ندارد. اگر \`html.tsx\` به هیدراته‌شدن زندهٔ React (island) نیاز دارد \`interactive = true\` بگذارید (برای ویجت تک‌مصرفی در یک سند، \`<react>\` درون‌خطی ساده‌تر از بستهٔ کامل است).
 - \`schema.json\` نوع تگ، ویژگی، پیش‌فرض، مقدار مجاز، حوزه و قاعدهٔ فرزند محدود به والد را دارد. \`docs.json\` توضیح Markdown و نمونهٔ فارسی/انگلیسی را نگه می‌دارد. این داده‌ها را از هر دو پیاده‌سازی جدا نگه دارید.
 - \`typst.typ\` دیکشنری \`<name>-tags\` به‌شکل \`(tag: (attrs, body) => content)\` برای PDF دارد؛ \`/src/kit.typ\` و کمک‌کننده‌هایش را به کار ببرید. \`html.tsx\` یا یک کامپوننت پیش‌فرض React با \`{ node, context }\` می‌دهد (برای پکیج تک‌تگی) یا یک دیکشنری از نام تگ به کامپوننت \`export default { tagA: ComponentA, tagB: ComponentB }\` (روش تمیزتر و پیشنهادی برای پکیج‌های چندتگی)؛ \`context.children(node)\` را رندر کنید.
 - \`html.css\` سبک کامپوننت است؛ کلاس‌های Tailwind در TSX به CSS ثابت لازم تبدیل می‌شوند.
@@ -265,11 +265,11 @@ manifest مرجع نام فایل و وجود پیاده‌سازی است. بس
     min: "standard",
     text: `### پیاده‌سازی HTML
 
-\`html.tsx\` گرهٔ IR مشترک را با \`{ node, context }\` رندر می‌کند. برای پکیج تک‌تگی یک تابع پیش‌فرض (\`export default function Component({ node, context })\`) و برای پکیج‌های چندتگی یک دیکشنری از نام تگ به کامپوننت (\`export default { tagA: ComponentA, tagB: ComponentB }\`) خروجی دهید. ویژگی حل‌شدهٔ نوع‌دار را با \`context.props(node)\` و فرزند ساختاری را با \`context.children(node)\` بگیرید. importهای مجاز React/زمان اجرای سند و UI عمومی، Tailwind و \`html.css\` قابل استفاده‌اند؛ import وضعیت اپ/Tauri/ویرایشگر یا پارس Markdown منبع مجاز نیست.
+\`html.tsx\` گرهٔ IR مشترک را با \`{ node, context }\` رندر می‌کند. برای پکیج تک‌تگی یک تابع پیش‌فرض (\`export default function Component({ node, context })\`) و برای پکیج‌های چندتگی یک دیکشنری از نام تگ به کامپوننت (\`export default { tagA: ComponentA, tagB: ComponentB }\`) خروجی دهید. ویژگی حل‌شدهٔ نوع‌دار را با \`context.props(node)\` و فرزند ساختاری را با \`context.children(node)\` بگیرید. importهای مجاز \`"react"\`، \`"formatex"\` (\`useDocState\`، \`useDocStore\`، \`useBoundState\`، \`useEvent\`، \`useEventValue\`، \`emitEvent\`، \`fireClickAction\`، \`getDocStateValue\`، \`setDocState\`، \`renderBuiltin\`، \`paintOf\`، \`lengthCss\`، \`radiusStyle\`، \`flowDir\`، \`digits\`، \`textOf\` و اجزای UI مثل \`Icon\`) و \`"formatex/ui"\` همراه با Tailwind و \`html.css\` هستند؛ import وضعیت اپ/Tauri/ویرایشگر یا پارس Markdown منبع مجاز نیست.
 
 HTML مالک جریان متن و اندازهٔ نمایشی دارایی است و Typst مالک داخل رسم درخواستی. اندازه و نسبت ذاتی را نگه دارید و عنوان یا شناسهٔ SVG را دوباره نسازید. از سرویس بافت/دارایی موجود استفاده کنید، نه فرایند کامپایلر یا خواندن دلخواه فایل میزبان.
 
-پوسته/نمایشگر متعلق به موتور React مستقل است، نه هر تگ. خروجی آفلاین زمان اجرا/دارایی پشتیبانی‌شده و CSS ثابت Tailwind را همراه دارد؛ CDN یا کامپایلر Tailwind در دستگاه خواننده ندارد. رفتار تعاملی دلخواه را جدا بررسی کنید؛ HTML ثابت React خودبه‌خود هر event handler را حفظ نمی‌کند.`,
+پوسته/نمایشگر متعلق به موتور React مستقل است، نه هر تگ. خروجی آفلاین زمان اجرا/دارایی پشتیبانی‌شده، ماژول‌های island و CSS ثابت Tailwind را همراه دارد؛ CDN یا کامپایلر Tailwind در دستگاه خواننده ندارد. هر وقت کامپوننت از هوک‌های React، وضعیت سند، گذرگاه رویداد یا event handler استفاده می‌کند، در \`manifest.toml\` مقدار \`interactive = true\` (و در \`schema.json\` مقدار \`"interactive": true\`) بگذارید؛ وگرنه به‌صورت HTML ایستا رندر می‌شود.`,
   },
   {
     min: "standard",

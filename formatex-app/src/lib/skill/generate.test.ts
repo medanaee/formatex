@@ -146,4 +146,35 @@ describe("skill generator", () => {
     const code = sources(root).join("\n")
     for (const name of KIT_NAMES) expect(code, `${name} is defined`).toMatch(new RegExp(String.raw`^#let ${name.replace(/-/g, String.raw`\-`)}\b`, "m"))
   })
+
+  it("places all built-in components in known groups and groups interactive tags together", () => {
+    const components = skillComponents(schema)
+    const custom = components.filter((c) => c.group === "custom").map((c) => c.name)
+    expect(custom).toEqual([])
+    const interactive = new Set(components.filter((c) => c.group === "interactive").map((c) => c.name))
+    for (const name of ["react", "btn", "slider", "toggle", "accordion", "tabs", "quiz", "toast"]) {
+      expect(interactive.has(name), `${name} is in interactive group`).toBe(true)
+    }
+  })
+
+  it("documents reactive {% %} flow control, state, interactive tags, and <react> in both languages", () => {
+    for (const language of ["en", "fa"] as const) {
+      const standard = make("standard", language, new Set(["react", "btn"]))
+      expect(standard).toContain("{% ... %}")
+      expect(standard).toContain("#[ ... ]")
+      expect(standard).toContain("state-types")
+      expect(standard).toContain("<react>")
+      expect(standard).toContain("useDocState")
+      expect(standard).toContain("interactive")
+      expect(standard).toContain("HTML-only")
+
+      const minimal = make("minimal", language, new Set(["react", "btn"]))
+      expect(minimal).toContain("{% ... %}")
+      expect(minimal).toContain("[interactive, HTML-only]")
+
+      const building = makeBuilding("standard", language)
+      expect(building).toContain("interactive = true")
+      expect(building).toContain("useDocState")
+    }
+  })
 })

@@ -31,11 +31,12 @@ export interface SkillOptions {
 }
 
 /** Where a component stands in the picker. */
-export type ComponentGroup = "document" | "layout" | "figures" | "writing" | "custom"
+export type ComponentGroup = "document" | "layout" | "figures" | "writing" | "interactive" | "custom"
 
 const GROUPS: Record<string, ComponentGroup> = {
   docheader: "document",
   picheader: "document",
+  cover: "document",
   toc: "document",
   "figure-lists": "document",
   citations: "document",
@@ -45,18 +46,19 @@ const GROUPS: Record<string, ComponentGroup> = {
   internal: "document",
   space: "document",
   lists: "document",
+  paragraph: "document",
+  counter: "document",
+  digit: "document",
   align: "layout",
   dir: "layout",
   div: "layout",
   box: "layout",
   grid: "layout",
+  hr: "layout",
   alert: "layout",
   steps: "layout",
   compare: "layout",
   progress: "layout",
-  accordion: "layout",
-  tabs: "layout",
-  reveal: "layout",
   stat: "layout",
   fig: "figures",
   img: "figures",
@@ -71,8 +73,6 @@ const GROUPS: Record<string, ComponentGroup> = {
   def: "writing",
   todo: "writing",
   exercise: "writing",
-  quiz: "writing",
-  flashcard: "writing",
   pullquote: "writing",
   letter: "writing",
   chat: "writing",
@@ -80,19 +80,25 @@ const GROUPS: Record<string, ComponentGroup> = {
   badge: "writing",
   pill: "writing",
   icon: "writing",
-  note: "writing",
-  stickynote: "writing",
-  copybox: "writing",
-  btn: "writing",
-  slider: "writing",
-  segmented: "writing",
-  toggle: "writing",
-  inputbox: "writing",
-  textbox: "writing",
-  toast: "writing",
+  react: "interactive",
+  btn: "interactive",
+  slider: "interactive",
+  toggle: "interactive",
+  segmented: "interactive",
+  inputbox: "interactive",
+  textbox: "interactive",
+  toast: "interactive",
+  accordion: "interactive",
+  tabs: "interactive",
+  reveal: "interactive",
+  quiz: "interactive",
+  flashcard: "interactive",
+  copybox: "interactive",
+  note: "interactive",
+  stickynote: "interactive",
 }
 
-export const COMPONENT_GROUPS: readonly ComponentGroup[] = ["document", "layout", "figures", "writing", "custom"]
+export const COMPONENT_GROUPS: readonly ComponentGroup[] = ["document", "layout", "figures", "writing", "interactive", "custom"]
 
 export interface SkillComponent {
   name: string
@@ -204,6 +210,8 @@ function componentSection(schema: Schema, component: SkillComponent, options: Wr
     const spec = schema.tags[tag]
     const kind = spec.kind === "void" ? "self-closing" : spec.kind
     const where = [
+      spec.interactive ? "interactive" : "",
+      spec.htmlOnly ? "HTML-only" : "",
       spec.scoped ? `only inside ${(spec.parents ?? []).map((p) => `\`<${shown(schema, p)}>\``).join(", ") || "its parent"}` : "",
       spec.children?.length ? `may hold ${spec.children.map((c) => `\`<${shown(schema, c)}>\``).join(", ")}` : "",
     ].filter(Boolean)
@@ -232,7 +240,9 @@ function minimalComponents(schema: Schema, components: SkillComponent[], languag
     for (const tag of component.tags.filter((t) => schema.tags[t])) {
       const spec = schema.tags[tag]
       const attrs = Object.keys(spec.attrs)
-      lines.push(`- \`${openTag(tag, spec)}\`: ${line(spec.description, language)}${attrs.length ? ` (${attrs.join(", ")})` : ""}`)
+      const badges = [spec.interactive ? "interactive" : "", spec.htmlOnly ? "HTML-only" : ""].filter(Boolean)
+      const badgeText = badges.length ? ` [${badges.join(", ")}]` : ""
+      lines.push(`- \`${openTag(tag, spec)}\`${badgeText}: ${line(spec.description, language)}${attrs.length ? ` (${attrs.join(", ")})` : ""}`)
     }
   }
   return lines.join("\n")

@@ -220,6 +220,7 @@
       "layout": "Layout",
       "figures": "Figures and code",
       "writing": "Writing",
+      "interactive": "Interactive",
       "custom": "Your own"
     },
     "copy": "Copy",
