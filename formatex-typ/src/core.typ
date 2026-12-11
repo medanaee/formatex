@@ -234,14 +234,14 @@
     table: "lined",
     header: none,
     steps: "soft",
-    latin: "Inter", persian: "IRANSansX", code-font: "Vazir Code",
+    latin: "Inter", persian: "IRANSansX", code-font: "JetBrains Mono",
   ),
   friendly: (
     code: 14pt * zoom, inline: 4pt * zoom, badge: 9pt * zoom, alert: 16pt * zoom, theorem: 14pt * zoom, box: 14pt * zoom, image: 16pt * zoom, frame: 24pt * zoom, band: 14pt * zoom, heading: 10pt * zoom,
     table: "card",
     header: none,
     steps: "solid",
-    latin: "Lexend", persian: "Pelak", code-font: "Vazir Code",
+    latin: "Lexend", persian: "Pelak", code-font: "JetBrains Mono",
   ),
 )
 // Color presets for <alert type>, <box color>, [heading] color and the like: the Tailwind palette.

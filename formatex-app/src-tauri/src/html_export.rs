@@ -431,12 +431,14 @@ fn font_faces_for(html: &str, store: &FontStore, subset: bool) -> String {
                 FontStyle::Oblique => "oblique",
             };
             let encoded_bytes = STANDARD.encode(&bytes);
+            let size_adjust = if family.eq_ignore_ascii_case("Vazir Code") { " size-adjust: 112%;" } else { "" };
             let _ = write!(
                 css,
-                "@font-face {{ font-family: \"{}\"; font-weight: {}; font-style: {}; font-display: swap; src: url(data:{};base64,{}) format(\"{}\"); }}\n",
+                "@font-face {{ font-family: \"{}\"; font-weight: {}; font-style: {};{} font-display: swap; src: url(data:{};base64,{}) format(\"{}\"); }}\n",
                 family,
                 effective_weight,
                 style,
+                size_adjust,
                 mime,
                 encoded_bytes,
                 format,

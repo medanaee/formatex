@@ -64,9 +64,10 @@
   })
 }
 
-// Sizes columns the way browsers do: if everything fits, each column grows in proportion to
-// its natural width; otherwise narrow columns keep their width and wide ones share the rest.
-#let table-full-width(it, available, inset-x) = {
+// Sizes columns the way browsers do: when `stretch` is true and everything fits, each column
+// grows in proportion to its natural width; when the table exceeds `available`, narrow columns
+// keep their natural width (up to an equal share) and wide ones share the rest.
+#let table-size-columns(it, available, inset-x, stretch: true) = {
   let fields = it.fields()
   let children = fields.remove("children")
   let n = if type(it.columns) == int { it.columns } else { it.columns.len() }
@@ -79,11 +80,15 @@
   }
   let total = natural.sum()
   let share = available / n
-  fields.insert("columns", if total <= available {
-    natural.map(w => w + (available - total) * (w / total))
+  if total <= available {
+    if stretch and total > 0pt {
+      fields.insert("columns", natural.map(w => w + (available - total) * (w / total)))
+    } else {
+      fields.insert("columns", natural)
+    }
   } else {
-    natural.map(w => if w <= share { w } else { (w / 1pt) * 1fr })
-  })
+    fields.insert("columns", natural.map(w => if w <= share { w } else { calc.sqrt(w / 1pt) * 1fr }))
+  }
   table(..fields, ..children)
 }
 
@@ -97,16 +102,19 @@
   if n == 400 and regular != none { regular } else if n >= 700 and bold != none { bold } else { current }
 }
 #let code-font-first = lower(if type(code-font) == array { code-font.first() } else { code-font })
+#let code-persian-first = lower(code-persian-font)
+#let code-is-vazir = code-font-first == code-persian-first
+#let code-scale = if code-is-vazir { 1.12 } else { 1.0 }
 #let per-language-weights(body) = if not custom-weights { body } else {
   set strong(delta: 0)
   show strong: it => { set text(weight: "bold"); it }
   show regex("[\p{Arabic}‌‍]+"): it => context {
-    if text.font.first() == code-font-first { return it }
+    if text.font.first() in (code-font-first, code-persian-first) { return it }
     set text(weight: mapped-weight(text.weight, persian-weight, persian-bold-weight))
     it
   }
   show regex("[^\p{Arabic}‌‍\s]+"): it => context {
-    if text.font.first() == code-font-first { return it }
+    if text.font.first() in (code-font-first, code-persian-first) { return it }
     set text(weight: mapped-weight(text.weight, latin-weight, latin-bold-weight))
     it
   }
@@ -200,7 +208,8 @@
   }
 
   show raw.where(block: true): it => {
-    set text(dir: ltr, size: 8pt * zoom, font: (code-font, code-persian-font, persian-font), tracking: 0pt)
+    set text(dir: ltr, size: 8pt * zoom * code-scale, font: (code-font, code-persian-font, persian-font), tracking: 0pt)
+    show regex("[\p{Arabic}‌‍]+"): s => if code-is-vazir { s } else { text(font: (code-persian-font, persian-font), size: 1.12em, s) }
     // Code lines stay left-aligned inside a centered <align>.
     set align(left)
     set par(justify: false)
@@ -245,15 +254,56 @@
   }
 
   show raw.where(block: false): it => {
-    set text(dir: ltr, font: (code-font, code-persian-font, persian-font), size: 9pt * zoom, tracking: 0pt)
-    box(
-      fill: theme.code-bg,
-      stroke: 0.5pt * zoom + theme.code-stroke,
-      radius: feel.inline,
-      inset: (x: 3pt * zoom, y: 0pt),
-      outset: (y: 3pt * zoom),
-      it
-    )
+    let body = it.text
+      .replace(regex("\\S{17,}"), m => {
+        m.text
+          .replace(regex("([a-z0-9])([A-Z])"), c => c.captures.at(0) + "\u{200b}" + c.captures.at(1))
+          .replace(regex("([_./:-])"), c => c.captures.at(0) + "\u{200b}")
+      })
+      // Replace regular spaces (Bidi class WS) with NBSP (class CS) + ZWSP (class BN) so UAX #9 Rule L1
+      // never resets trailing line-break whitespace to RTL and draws a separate highlight sliver.
+      .replace(" ", "\u{00a0}\u{200b}")
+    let has-fa = it.text.match(regex("[\p{Arabic}]")) != none
+    let has-latin = it.text.match(regex("[A-Za-z0-9]")) != none
+    let mixed = has-fa and has-latin
+    show regex("[\p{Arabic}‌‍]+(?: [\p{Arabic}‌‍]+)*"): s => if code-is-vazir { s } else { text(font: (code-persian-font, persian-font), size: 1.12em, s) }
+    if mixed {
+      // Mixed LTR+RTL code uses one atomic box so Typst's highlight doesn't draw overlapping borders between bidi runs.
+      set text(dir: ltr, font: (code-font, code-persian-font, persian-font), size: 9pt * zoom * code-scale, tracking: 0pt)
+      box(
+        fill: theme.code-bg,
+        stroke: 0.5pt * zoom + theme.code-stroke,
+        radius: feel.inline,
+        inset: (x: 3pt * zoom, y: 0pt),
+        outset: (y: 3pt * zoom),
+        text(body),
+      )
+    } else if has-fa {
+      // Pure Persian code stays a single Vazir Code run inside a bordered highlight.
+      "\u{2060}\u{2067}\u{2060}"
+      highlight(
+        fill: theme.code-bg,
+        stroke: 0.5pt * zoom + theme.code-stroke,
+        radius: feel.inline,
+        extent: 1.5pt * zoom,
+        top-edge: "ascender",
+        bottom-edge: "descender",
+        text(font: (code-persian-font, code-font, persian-font), size: 9pt * zoom * 1.12, tracking: 0pt, body),
+      )
+      "\u{2060}\u{2069}\u{2060}"
+    } else {
+      "\u{2060}\u{2066}\u{2060}"
+      highlight(
+        fill: theme.code-bg,
+        stroke: 0.5pt * zoom + theme.code-stroke,
+        radius: feel.inline,
+        extent: 1.5pt * zoom,
+        top-edge: "ascender",
+        bottom-edge: "descender",
+        text(font: (code-font, code-persian-font, persian-font), size: 9pt * zoom * code-scale, tracking: 0pt, body),
+      )
+      "\u{2060}\u{2069}\u{2060}"
+    }
   }
 
   show quote.where(block: true): it => context {
@@ -276,6 +326,12 @@
       )
     )
   }
+
+  // Tables, code listings and lists wrapped in `figure` (when given an id, caption or number)
+  // must still break across pages; Typst makes `figure` unbreakable by default.
+  show figure.where(kind: table): set block(breakable: true)
+  show figure.where(kind: raw): set block(breakable: true)
+  show figure.where(kind: "list"): set block(breakable: true)
 
   // rules = academic top/bottom rules; lined = light frame, tinted header, row lines;
   // card = rounded card, colored header, striped rows.
@@ -364,8 +420,8 @@
     let spanning = span == "all" and column-count > 1
     let float-wide(body) = place(auto, scope: "parent", float: true, clearance: 1.5em, body)
 
-    if full and not has-cols and not table-has-widths(it) {
-      let rebuilt = layout(region => table-full-width(it, region.width, inset-x.to-absolute()))
+    if not has-cols and not table-has-widths(it) {
+      let rebuilt = layout(region => table-size-columns(it, region.width, inset-x.to-absolute(), stretch: full))
       if spanning { float-wide(rebuilt) } else { rebuilt }
     } else {
       let framed = if style == "rules" {
@@ -385,7 +441,7 @@
         block(width: if full { 100% } else { auto }, fig)
       }
       let aligned = align(align-names.at(a), placed)
-      if spanning and not (full and not has-cols and table-has-widths(it)) { float-wide(aligned) } else { aligned }
+      if spanning and not (not has-cols and table-has-widths(it)) { float-wide(aligned) } else { aligned }
       table-options.update((:))
     }
   }

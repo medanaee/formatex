@@ -815,7 +815,7 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
   const dir = String(document.settings.dir ?? "auto")
   const fontNames = (values: unknown[]): string[] => values.flat(Infinity).filter((value): value is string => typeof value === "string" && !!value)
   const font = fontNames([document.tokens.latin ?? "Inter", document.tokens.persian ?? "Vazirmatn"]).map(v => JSON.stringify(v)).join(",")
-  const codeFonts = Array.from(new Set(fontNames([document.tokens.code ?? "Vazir Code", "Vazir Code"])))
+  const codeFonts = Array.from(new Set(fontNames([document.tokens.code ?? "JetBrains Mono", "Vazir Code"])))
   const variables = Object.entries(document.tokens).filter(([k]) => ["bg", "fg", "muted", "accent", "secondary", "heading", "rule", "code-bg", "code-stroke"].includes(k)).map(([k, v]) => `--${k}:${v}`).join(";")
   const style = `:root{${variables};--font-body:${font},serif;--font-code:${codeFonts.map(v => JSON.stringify(v)).join(",")},monospace;--radius:${Number(document.tokens.radius ?? 0)}px}@layer formatex{${css}\n.fx-doc p{unicode-bidi:${dir === "auto" ? "plaintext" : "normal"}}\n${math.css}}` + (options.css ?? "")
   const hasMathOrCode = (node: Node): boolean => node.type === "inlineMath" || node.type === "math" || node.type === "inlineCode" || !!node.children?.some(hasMathOrCode)
