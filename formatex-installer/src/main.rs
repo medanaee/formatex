@@ -207,31 +207,6 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
 
-    // Native Frameless Window Drag (Win32 HTCAPTION on Windows, winit drag_window on Wayland/X11)
-    {
-        #[cfg(not(windows))]
-        let ui_weak = ui.as_weak();
-        ui.on_start_drag(move || {
-            #[cfg(windows)]
-            win32_nc_action(2);
-            #[cfg(not(windows))]
-            if let Some(ui) = ui_weak.upgrade() {
-                use slint::platform::{PointerEventButton, WindowEvent};
-                use slint::winit_030::WinitWindowAccessor;
-                let win = ui.window();
-                let _ = win.with_winit_window(|w| {
-                    let _ = w.drag_window();
-                });
-                // Wayland/X11 compositor takes over the pointer during drag_window() and consumes
-                // the real mouse release; release Slint's TouchArea grab immediately so clicks stay responsive.
-                win.dispatch_event(WindowEvent::PointerReleased {
-                    position: slint::LogicalPosition::new(0.0, 0.0),
-                    button: PointerEventButton::Left,
-                });
-            }
-        });
-    }
-
     // Apply native Windows 11 DWM rounded corners once the window is created
     #[cfg(windows)]
     let _corner_timer = {
@@ -247,24 +222,6 @@ fn main() -> Result<(), slint::PlatformError> {
     };
 
     ui.run()
-}
-
-#[cfg(windows)]
-fn win32_nc_action(hit_test: usize) {
-    unsafe {
-        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetActiveWindow, ReleaseCapture};
-        use windows_sys::Win32::UI::WindowsAndMessaging::{
-            PostMessageW, SendMessageW, WM_LBUTTONUP, WM_NCLBUTTONDOWN,
-        };
-        let hwnd = GetActiveWindow();
-        if !hwnd.is_null() {
-            ReleaseCapture();
-            SendMessageW(hwnd, WM_NCLBUTTONDOWN, hit_test, 0);
-            // Win32's modal drag/resize loop consumes the real WM_LBUTTONUP;
-            // synthesize it back to winit/Slint so TouchArea never stays stuck pressed.
-            PostMessageW(hwnd, WM_LBUTTONUP, 0, 0);
-        }
-    }
 }
 
 #[cfg(windows)]

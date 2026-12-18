@@ -13,7 +13,7 @@ name = "formatex-pack"
 path = "src/bin/pack.rs"
 
 [dependencies]
-slint = { version = "1.14", default-features = false, features = ["compat-1-2", "backend-winit", "renderer-software", "std", "unstable-winit-030"] }
+slint = { version = "1.14", default-features = false, features = ["compat-1-2", "backend-winit", "renderer-software", "std"] }
 xz2 = { version = "0.1", features = ["static"] }
 sha2 = "0.10"
 arboard = "3"
