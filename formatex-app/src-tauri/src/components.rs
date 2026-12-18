@@ -33,6 +33,12 @@ struct Manifest {
     /// Where a component came from: "user" or "store". Built-ins are not listed.
     #[serde(default)]
     origins: BTreeMap<String, String>,
+    /// Optional per-package tag prefix (e.g. "ui-" -> <ui-card>). "f-" is reserved for Formatex built-ins.
+    #[serde(default)]
+    prefixes: BTreeMap<String, String>,
+    /// Content hashes of the last seeded built-in packages: unmodified built-ins auto-update on app upgrade.
+    #[serde(default)]
+    seeded_hashes: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Serialize)]
@@ -41,10 +47,16 @@ pub struct ComponentInfo {
     pub name: String,
     /// "builtin", "user" or "store"
     pub origin: String,
-    /// A built-in that the user replaced with their own version.
+    /// A built-in whose files on disk differ from the bundled version.
     pub modified: bool,
     pub enabled: bool,
     pub tags: Vec<String>,
+    /// Optional tag prefix assigned to this package (e.g. "ui-").
+    pub prefix: Option<String>,
+    /// Optional README file path declared in manifest.toml (e.g. "README.md").
+    pub readme: Option<String>,
+    /// Optional icon file path declared in manifest.toml (e.g. "icon.svg").
+    pub icon: Option<String>,
     /// Why the component is left out of the registry (missing `-tags`, a tag declared twice, ...).
     pub problem: Option<String>,
 }
@@ -80,6 +92,7 @@ struct Parsed {
     schema: bool,
     /// `<name>-docs`: what the component is for, in both languages, and an example (the skill generator reads it).
     docs: bool,
+    interactive: bool,
     order: i32,
     tags: Vec<String>,
 }
@@ -121,6 +134,7 @@ fn parse(name: &str, text: &str) -> Parsed {
         scope: has("scope\\b"),
         schema: has("schema\\s*="),
         docs: has("docs\\s*="),
+        interactive: false,
         order,
         tags,
     }
@@ -131,14 +145,86 @@ pub fn valid_name(name: &str) -> bool {
     Regex::new(r"^[a-z][a-z0-9-]{0,39}$").unwrap().is_match(name)
 }
 
+/// Validates an optional tag prefix (e.g. "ui-"). Empty clears the prefix; "f-" is reserved for Formatex built-ins.
+pub fn valid_prefix(prefix: &str, is_builtin: bool) -> Result<(), String> {
+    if prefix.is_empty() {
+        return Ok(());
+    }
+    if !Regex::new(r"^[a-z][a-z0-9-]{0,15}-$").unwrap().is_match(prefix) {
+        return Err("Prefix must start with a lowercase letter, contain only lowercase letters, digits or '-', and end with '-' (e.g. \"ui-\")".into());
+    }
+    if !is_builtin && prefix.starts_with("f-") {
+        return Err("Prefix \"f-\" is reserved for Formatex built-in components".into());
+    }
+    Ok(())
+}
+
+/// Deterministic FNV-1a 64-bit hash over a package's known files (used to detect user edits vs unmodified built-ins).
+fn fnv1a_package(files: &[(&str, &[u8])]) -> String {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for (name, bytes) in files {
+        for &b in name.as_bytes() {
+            hash ^= b as u64;
+            hash = hash.wrapping_mul(0x100000001b3);
+        }
+        hash ^= 0xff;
+        hash = hash.wrapping_mul(0x100000001b3);
+        for &b in *bytes {
+            hash ^= b as u64;
+            hash = hash.wrapping_mul(0x100000001b3);
+        }
+        hash ^= 0xfe;
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    format!("{hash:016x}")
+}
+
+fn builtin_package_files(name: &str) -> Vec<(&'static str, &'static [u8])> {
+    COMPONENT_FILES
+        .iter()
+        .filter_map(|&file| engine::file(&format!("components/{name}/{file}")).map(|bytes| (file, bytes)))
+        .collect()
+}
+
+fn builtin_package_hash(name: &str) -> String {
+    let files = builtin_package_files(name);
+    fnv1a_package(&files)
+}
+
+fn disk_package_hash(pkg_dir: &std::path::Path) -> Option<String> {
+    if !pkg_dir.is_dir() {
+        return None;
+    }
+    let mut owned: Vec<(&'static str, Vec<u8>)> = Vec::new();
+    for &file in &COMPONENT_FILES {
+        if let Ok(bytes) = fs::read(pkg_dir.join(file)) {
+            owned.push((file, bytes));
+        }
+    }
+    if owned.is_empty() {
+        return None;
+    }
+    let refs: Vec<(&str, &[u8])> = owned.iter().map(|(f, b)| (*f, b.as_slice())).collect();
+    Some(fnv1a_package(&refs))
+}
+
+fn safe_relative_asset(value: Option<&toml::Value>) -> Option<String> {
+    let s = value.and_then(toml::Value::as_str)?.trim();
+    if s.is_empty() || s.contains("..") || s.contains('/') || s.contains('\\') || s.contains(':') {
+        return None;
+    }
+    Some(s.to_string())
+}
+
 struct Entry {
     name: String,
+    prefix: Option<String>,
     parsed: Parsed,
 }
 
 /// The text of `components/_registry.typ` for the components given, and the problems that left some of them out.
 fn generate_registry(entries: &[Entry]) -> String {
-    let mut out = String::from("#import \"/components/_catalog.typ\": *\n");
+    let mut out = String::from("#import \"/components/_catalog.typ\": *\n#let _pfx-tags(t, s, p) = t.pairs().map(((k, v)) => (if s.at(k, default: (:)).at(\"scoped\", default: false) { k } else { p + k }, v)).to-dict()\n");
     for entry in entries.iter().filter(|entry| entry.parsed.has_tags) {
         let mut names = vec![format!("{}-tags", entry.name)];
         if entry.parsed.rules { names.push(format!("{}-rules", entry.name)); }
@@ -147,7 +233,19 @@ fn generate_registry(entries: &[Entry]) -> String {
     }
     out += "#import \"/src/lib/schema.typ\": wrap-tags\n";
     let join = |parts: Vec<String>| std::iter::once("(:)".to_string()).chain(parts).collect::<Vec<_>>().join(" + ");
-    out += &format!("#let raw-tags = {}\n", join(entries.iter().filter(|e| e.parsed.has_tags).map(|e| format!("{}-tags", e.name)).collect()));
+    out += &format!(
+        "#let raw-tags = {}\n",
+        join(
+            entries
+                .iter()
+                .filter(|e| e.parsed.has_tags)
+                .map(|e| match &e.prefix {
+                    Some(p) => format!("_pfx-tags({}-tags, json(\"/components/{}/schema.json\"), {:?})", e.name, e.name, p),
+                    None => format!("{}-tags", e.name),
+                })
+                .collect()
+        )
+    );
     out += "#let html-tags = wrap-tags(raw-tags, all-schemas)\n";
     out += &format!("#let scope-extras = {}\n", join(entries.iter().filter(|e| e.parsed.scope).map(|e| format!("{}-scope", e.name)).collect()));
     out += "#let all-rules(doc) = {\n";
@@ -173,8 +271,60 @@ impl ComponentLibrary {
             check: Mutex::new(()),
             generation: AtomicU64::new(0),
         };
+        library.seed_builtins();
         library.reload();
         library
+    }
+
+    /// Global components folder on disk (`<app data>/components/`).
+    pub fn dir(&self) -> &std::path::Path {
+        &self.dir
+    }
+
+    /// Materializes every built-in component package into `<app data>/components/<name>/` so users and external editors
+    /// can inspect and edit them directly. Unmodified built-ins auto-update on app upgrades; user-edited ones are preserved.
+    fn seed_builtins(&self) {
+        if fs::create_dir_all(&self.dir).is_err() {
+            return;
+        }
+        let mut manifest: Manifest = fs::read_to_string(self.manifest_path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        let mut manifest_dirty = false;
+        for (name, _) in engine::builtin_components() {
+            let embedded = builtin_package_files(&name);
+            if embedded.is_empty() {
+                continue;
+            }
+            let target_hash = fnv1a_package(&embedded);
+            let pkg_dir = self.dir.join(&name);
+            let current_hash = disk_package_hash(&pkg_dir);
+            let should_write = match current_hash.as_deref() {
+                None => true,
+                Some(disk) if disk == target_hash => {
+                    if manifest.seeded_hashes.get(&name).map(String::as_str) != Some(target_hash.as_str()) {
+                        manifest.seeded_hashes.insert(name.clone(), target_hash.clone());
+                        manifest_dirty = true;
+                    }
+                    false
+                }
+                Some(disk) => manifest.seeded_hashes.get(&name).map(String::as_str) == Some(disk),
+            };
+            if should_write && fs::create_dir_all(&pkg_dir).is_ok() {
+                let mut ok = true;
+                for (file, bytes) in &embedded {
+                    if fs::write(pkg_dir.join(file), bytes).is_err() {
+                        ok = false;
+                        break;
+                    }
+                }
+                if ok {
+                    manifest.seeded_hashes.insert(name, target_hash);
+                    manifest_dirty = true;
+                }
+            }
+        }
+        if manifest_dirty {
+            let _ = fs::write(self.manifest_path(), serde_json::to_string_pretty(&manifest).unwrap());
+        }
     }
 
     fn manifest_path(&self) -> PathBuf {
@@ -213,7 +363,20 @@ impl ComponentLibrary {
             let contract = self.package_file(name, "schema.json").and_then(|source| serde_json::from_str::<serde_json::Value>(&source).ok());
             parsed.schema = contract.as_ref().is_some_and(|value| value.is_object());
             parsed.docs = self.package_file(name, "docs.json").is_some();
-            if let Some(object) = contract.as_ref().and_then(|value| value.as_object()) { parsed.tags = object.keys().cloned().collect(); }
+            parsed.interactive = package_manifest.as_ref().and_then(|value| value.get("interactive")).and_then(toml::Value::as_bool) == Some(true);
+            let pkg_prefix = manifest.prefixes.get(name).filter(|p| !p.is_empty()).cloned();
+            if let Some(object) = contract.as_ref().and_then(|value| value.as_object()) {
+                parsed.tags = object
+                    .iter()
+                    .map(|(tag, spec)| {
+                        let is_scoped = spec.get("scoped").and_then(serde_json::Value::as_bool) == Some(true);
+                        match (&pkg_prefix, is_scoped) {
+                            (Some(p), false) => format!("{p}{tag}"),
+                            _ => tag.clone(),
+                        }
+                    })
+                    .collect();
+            }
             let enabled = !manifest.disabled.contains(name);
             let mut problem = None;
             if package_manifest.is_none() {
@@ -232,29 +395,44 @@ impl ComponentLibrary {
             } else {
                 manifest.origins.get(name).cloned().unwrap_or_else(|| "user".to_string())
             };
+            let modified = builtin.contains_key(name)
+                && disk_package_hash(&self.dir.join(name)).as_deref() != Some(builtin_package_hash(name).as_str());
+            let prefix = manifest.prefixes.get(name).filter(|p| !p.is_empty()).cloned();
+            let readme = safe_relative_asset(package_manifest.as_ref().and_then(|v| v.get("readme")));
+            let icon = safe_relative_asset(package_manifest.as_ref().and_then(|v| v.get("icon")));
             infos.push(ComponentInfo {
                 name: name.clone(),
                 origin,
-                modified: builtin.contains_key(name) && user.contains_key(name),
+                modified,
                 enabled,
                 tags: parsed.tags.clone(),
+                prefix,
+                readme,
+                icon,
                 problem: problem.clone(),
             });
             if enabled && problem.is_none() {
                 for tag in &parsed.tags {
                     declared.insert(tag.clone(), name.clone());
                 }
-                included.push(Entry { name: name.clone(), parsed });
+                included.push(Entry { name: name.clone(), prefix: pkg_prefix, parsed });
             }
         }
 
         let registry = generate_registry(&included);
         let sum = |values: Vec<String>| std::iter::once("(:)".to_string()).chain(values).collect::<Vec<_>>().join(" + ");
-        let mut catalog = format!("// Generated data-only catalog.\n#let all-schemas = {}\n#let component-tags = ({})\n#let component-docs = ({})\n",
-            sum(included.iter().filter(|entry| entry.parsed.schema).map(|entry| format!("json(\"/components/{}/schema.json\")", entry.name)).collect()),
-            included.iter().map(|entry| format!("{}: json(\"/components/{}/schema.json\").keys()", entry.name, entry.name)).collect::<Vec<_>>().join(", "),
-            included.iter().filter(|entry| entry.parsed.docs).map(|entry| format!("{}: json(\"/components/{}/docs.json\")", entry.name, entry.name)).collect::<Vec<_>>().join(", "));
-        catalog += &format!("#let html-only-tags = {}\n", sum(included.iter().filter(|entry| !entry.parsed.has_tags).map(|entry| format!("json(\"/components/{}/schema.json\").keys()", entry.name)).collect()).replace("(:)", "()"));
+        let schema_expr = |entry: &Entry| match &entry.prefix {
+            Some(p) => format!("_pfx-schema(json(\"/components/{}/schema.json\"), {:?})", entry.name, p),
+            None => format!("json(\"/components/{}/schema.json\")", entry.name),
+        };
+        let mut catalog = format!(
+            "// Generated data-only catalog.\n#let _pfx-schema(s, p) = s.pairs().map(((k, v)) => (if v.at(\"scoped\", default: false) {{ k }} else {{ p + k }}, v)).to-dict()\n#let all-schemas = {}\n#let component-tags = ({})\n#let component-docs = ({})\n",
+            sum(included.iter().filter(|entry| entry.parsed.schema).map(schema_expr).collect()),
+            included.iter().map(|entry| format!("{}: ({}).keys()", entry.name, schema_expr(entry))).collect::<Vec<_>>().join(", "),
+            included.iter().filter(|entry| entry.parsed.docs).map(|entry| format!("{}: json(\"/components/{}/docs.json\")", entry.name, entry.name)).collect::<Vec<_>>().join(", ")
+        );
+        catalog += &format!("#let html-only-tags = {}\n", sum(included.iter().filter(|entry| !entry.parsed.has_tags).map(|entry| format!("({}).keys()", schema_expr(entry))).collect()).replace("(:)", "()"));
+        catalog += &format!("#let interactive-tags = {}\n", sum(included.iter().filter(|entry| entry.parsed.interactive || !entry.parsed.has_tags).map(|entry| format!("({}).keys()", schema_expr(entry))).collect()).replace("(:)", "()"));
         let themes_typ = themes::generate(&builtin_themes(), &self.themes.read().unwrap_or_else(|e| e.into_inner()));
         *self.state.write().unwrap_or_else(|e| e.into_inner()) = LibState { registry, catalog, themes_typ, infos };
         *self.schema.lock().unwrap_or_else(|e| e.into_inner()) = None;
@@ -332,20 +510,80 @@ impl ComponentLibrary {
         self.save_file(name, "typst.typ", source, origin)
     }
 
-    /// Deletes a user's component, or the user's version of a built-in (which brings the built-in back).
+    /// Deletes a user's component, or reverts a built-in component on disk back to its pristine bundled version.
     pub fn delete(&self, name: &str) -> Result<(), String> {
         if !valid_name(name) {
             return Err(format!("invalid component name {name:?}"));
         }
         let path = self.dir.join(name);
-        if path.exists() {
-            // Delete only the known package files; never recurse into an unchecked path.
-            for file in COMPONENT_FILES { let target = path.join(file); if target.is_file() { fs::remove_file(target).map_err(|e| e.to_string())?; } }
-            fs::remove_dir(&path).map_err(|e| e.to_string())?;
+        let embedded = builtin_package_files(name);
+        if !embedded.is_empty() {
+            fs::create_dir_all(&path).map_err(|e| e.to_string())?;
+            for (file, bytes) in &embedded {
+                fs::write(path.join(file), bytes).map_err(|e| e.to_string())?;
+            }
+            let target_hash = fnv1a_package(&embedded);
+            self.write_manifest(|m| {
+                m.origins.remove(name);
+                m.disabled.remove(name);
+                m.prefixes.remove(name);
+                m.seeded_hashes.insert(name.to_string(), target_hash);
+            })?;
+        } else {
+            if path.exists() {
+                for file in COMPONENT_FILES {
+                    let target = path.join(file);
+                    if target.is_file() {
+                        fs::remove_file(target).map_err(|e| e.to_string())?;
+                    }
+                }
+                let _ = fs::remove_dir_all(&path);
+            }
+            self.write_manifest(|m| {
+                m.origins.remove(name);
+                m.disabled.remove(name);
+                m.prefixes.remove(name);
+            })?;
+        }
+        self.reload();
+        Ok(())
+    }
+
+    pub fn set_prefix(&self, name: &str, prefix: &str) -> Result<(), String> {
+        if !valid_name(name) {
+            return Err(format!("invalid component name {name:?}"));
+        }
+        let is_builtin = builtin_source(name).is_some();
+        valid_prefix(prefix, is_builtin)?;
+        self.write_manifest(|m| {
+            if prefix.is_empty() {
+                m.prefixes.remove(name);
+            } else {
+                m.prefixes.insert(name.to_string(), prefix.to_string());
+            }
+        })?;
+        self.reload();
+        Ok(())
+    }
+
+    pub fn install_store_package(&self, name: &str, files: &BTreeMap<String, String>, prefix: &str) -> Result<(), String> {
+        if !valid_name(name) {
+            return Err(format!("invalid component name {name:?}"));
+        }
+        valid_prefix(prefix, false)?;
+        let dest = self.dir.join(name);
+        fs::create_dir_all(&dest).map_err(|e| e.to_string())?;
+        for (file, content) in files {
+            fs::write(dest.join(file), content).map_err(|e| e.to_string())?;
         }
         self.write_manifest(|m| {
-            m.origins.remove(name);
+            m.origins.insert(name.to_string(), "store".to_string());
             m.disabled.remove(name);
+            if prefix.is_empty() {
+                m.prefixes.remove(name);
+            } else {
+                m.prefixes.insert(name.to_string(), prefix.to_string());
+            }
         })?;
         self.reload();
         Ok(())
@@ -450,6 +688,10 @@ pub struct CheckOutput {
 }
 
 /// After a change: compile the registry, keep the schema when it works, say what is wrong when it does not.
+pub(crate) fn check_library(engine: &Engine) -> CheckOutput {
+    check(engine)
+}
+
 fn check(engine: &Engine) -> CheckOutput {
     let (value, diagnostics) = compute_schema(engine);
     let ok = value.is_some();
@@ -467,7 +709,13 @@ pub fn components_list(engine: State<'_, Arc<Engine>>) -> Vec<ComponentInfo> {
 #[tauri::command]
 pub fn component_packages(engine: State<'_, Arc<Engine>>) -> BTreeMap<String, BTreeMap<String, String>> {
     engine.components.list().iter().filter(|info| info.enabled && info.problem.is_none()).map(|info| {
-        let files = COMPONENT_FILES.iter().filter_map(|file| engine.components.package_file(&info.name, file).map(|text| (file.to_string(), text))).collect();
+        let mut files: BTreeMap<String, String> = COMPONENT_FILES
+            .iter()
+            .filter_map(|file| engine.components.package_file(&info.name, file).map(|text| (file.to_string(), text)))
+            .collect();
+        if let Some(prefix) = &info.prefix {
+            files.insert("_prefix".to_string(), prefix.clone());
+        }
         (info.name.clone(), files)
     }).collect()
 }
@@ -511,6 +759,24 @@ pub async fn component_set_enabled(engine: State<'_, Arc<Engine>>, name: String,
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// Sets or clears an optional tag prefix for a component package (e.g. "ui-"). "f-" is reserved for built-ins.
+#[tauri::command]
+pub async fn component_set_prefix(engine: State<'_, Arc<Engine>>, name: String, prefix: String) -> Result<CheckOutput, String> {
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        engine.components.set_prefix(&name, &prefix)?;
+        Ok(check(&engine))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Returns the global components directory path on disk (`<app data>/components`).
+#[tauri::command]
+pub fn components_dir(engine: State<'_, Arc<Engine>>) -> String {
+    engine.components.dir().to_string_lossy().into_owned()
 }
 
 /// Sets the user's themes (from the app settings): they appear in the engine, in `theme = "..."` and in the schema.
@@ -624,6 +890,35 @@ mod tests {
         library.delete("hello").unwrap();
         assert!(library.source("hello").is_none());
         assert!(library.save("../x", "", "user").is_err());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn builtins_are_materialized_on_disk_and_f_prefix_is_reserved() {
+        let dir = std::env::temp_dir().join(format!("formatex-lib3-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let library = ComponentLibrary::new(dir.clone());
+        assert!(dir.join("alert").join("typst.typ").is_file());
+        assert!(dir.join("terminal").join("schema.json").is_file());
+        let alert = library.list().into_iter().find(|c| c.name == "alert").unwrap();
+        assert!(!alert.modified);
+
+        // Editing a built-in on disk marks it modified; delete reverts it cleanly.
+        let path = dir.join("alert").join("html.css");
+        let original = fs::read_to_string(&path).unwrap();
+        fs::write(&path, format!("{original}\n/* user edit */\n")).unwrap();
+        library.reload();
+        assert!(library.list().into_iter().find(|c| c.name == "alert").unwrap().modified);
+        library.delete("alert").unwrap();
+        assert!(!library.list().into_iter().find(|c| c.name == "alert").unwrap().modified);
+
+        // "f-" prefix is reserved for built-ins.
+        assert!(valid_prefix("f-", false).is_err());
+        assert!(valid_prefix("f-ui-", false).is_err());
+        assert!(valid_prefix("f-", true).is_ok());
+        assert!(valid_prefix("ui-", false).is_ok());
+        assert!(valid_prefix("", false).is_ok());
+
         let _ = fs::remove_dir_all(dir);
     }
 }

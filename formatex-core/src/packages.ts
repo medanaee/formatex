@@ -32,7 +32,9 @@ export function componentCatalog(packages: Record<string, Record<string, string>
     const interactive = manifest.interactive === true
     const staticOnly = manifest.interactive === false
     if (!html && !typ) throw new Error(`Component ${name} needs an HTML or Typst implementation`)
-    for (const [tag, schema] of Object.entries(schemas)) {
+    const prefix = String(files["_prefix"] ?? manifest.prefix ?? "")
+    for (const [rawTag, schema] of Object.entries(schemas)) {
+      const tag = prefix && !schema.scoped ? `${prefix}${rawTag}` : rawTag
       result.schemas[tag] = schema; result.properties[tag] = schema.attrs
       if (html) result.components[tag] = html
       else delete result.components[tag]

@@ -263,6 +263,9 @@ export const useEditorStore = create<EditorState>()((set, get) => {
     if (!fs || current !== session) return
     const paths = editorPaths(change.paths)
     if (paths.length === 0) return
+    if (paths.some((path) => path === CONFIG_FILE || path.endsWith(".typ") || path.endsWith("schema.json") || path.endsWith("manifest.toml"))) {
+      schemaSignature = ""
+    }
     if (change.structural) await refreshFiles()
     if (current !== session) return
     let changed = change.structural
@@ -327,7 +330,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       if (schemas.project) schemas.setProject(null)
       return
     }
-    const signature = [config, front, ...Object.keys(texts).filter((path) => path.endsWith(".typ")).sort().map((path) => `${path}\n${texts[path]}`)].join("\u0000")
+    const signature = [config, front, ...Object.keys(texts).filter((path) => path.endsWith(".typ") || path.endsWith("schema.json") || path.endsWith("manifest.toml")).sort().map((path) => `${path}\n${texts[path]}`)].join("\u0000")
     if (signature === schemaSignature && schemas.project) return
     schemaSignature = signature
     try {

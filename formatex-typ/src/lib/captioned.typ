@@ -21,12 +21,13 @@
 
 // One setting of a kind from config.toml / the front matter, or its default
 #let caption-setting(group, key) = {
+  let fallback = caption-defaults.at(group, default: (numbering: true, position: "below"))
   let table = config.at(group, default: none)
-  if table == none { return caption-defaults.at(group).at(key) }
+  if table == none { return fallback.at(key) }
   assert(type(table) == dictionary, message: setting-prefix(group) + "[" + group + "] must be a table of settings, got " + repr(table))
   let name = if key == "position" { "caption-position" } else { "numbering" }
   let value = table.at(name, default: none)
-  if value == none { return caption-defaults.at(group).at(key) }
+  if value == none { return fallback.at(key) }
   if key == "numbering" {
     assert(type(value) == bool, message: setting-prefix(group, name) + "[" + group + "] numbering must be true or false, got " + repr(value))
   } else {
@@ -42,8 +43,8 @@
 }
 
 // `body` as a figure of `kind`, when it is numbered, has a caption or an id; otherwise `body` itself.
-//   group        "figure", "table", "code" or "list": the settings it reads
-//   implicit     a figure is numbered without a caption; the others only with one
+//   group        "figure", "table", "code", "list", or any custom component group: the settings it reads
+//   implicit     a figure is numbered without a caption; custom groups number when given a caption or id
 //   numbering    the item's own `numbering` (true / false / none), `position` its own `caption-position`, `listed` its `lof` / `lot` / `lol`
 #let captioned(group, kind, supplement-fa, supplement-en, body, caption: none, id: none, numbering: none, position: none, listed: true, implicit: false) = {
   let global = caption-setting(group, "numbering")
@@ -51,7 +52,7 @@
     numbering
   } else if group == "figure" and implicit {
     global
-  } else if group == "figure" {
+  } else if group == "figure" or group not in caption-defaults {
     global and (caption != none or id != none)
   } else {
     global and caption != none

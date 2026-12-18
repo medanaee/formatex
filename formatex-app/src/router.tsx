@@ -4,6 +4,7 @@ import { createAppHistory } from "@/lib/history"
 import { ComponentsPage } from "@/routes/ComponentsPage"
 import { EditorPage } from "@/routes/EditorPage"
 import { LibraryPage } from "@/routes/LibraryPage"
+import { MarketplacePage } from "@/routes/MarketplacePage"
 import { NotFoundPage } from "@/routes/NotFoundPage"
 import { SettingsPage } from "@/routes/SettingsPage"
 import { SkillPage } from "@/routes/SkillPage"
@@ -39,6 +40,18 @@ const componentRoute = createRoute({
   component: ComponentsPage,
 })
 
+const marketplaceRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/marketplace",
+  component: MarketplacePage,
+})
+
+const marketplaceItemRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/marketplace/$name",
+  component: MarketplacePage,
+})
+
 const skillRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/skill",
@@ -51,7 +64,7 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 })
 
-const routeTree = rootRoute.addChildren([libraryRoute, editorRoute, componentsRoute, componentRoute, skillRoute, settingsRoute])
+const routeTree = rootRoute.addChildren([libraryRoute, editorRoute, componentsRoute, componentRoute, marketplaceRoute, marketplaceItemRoute, skillRoute, settingsRoute])
 
 export const router = createRouter({
   routeTree,

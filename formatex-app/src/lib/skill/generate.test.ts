@@ -175,6 +175,12 @@ describe("skill generator", () => {
       const building = makeBuilding("standard", language)
       expect(building).toContain("interactive = true")
       expect(building).toContain("useDocState")
+      expect(building).toContain("feel-name")
+      expect(building).toContain("untag")
+      expect(building).toContain("captioned")
+      expect(building).toContain("kind: image")
+      expect(building).toContain("var(--code-bg)")
+      expect(building).toContain("hueOf")
     }
   })
 })

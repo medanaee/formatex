@@ -1,0 +1,52 @@
+{
+  "timeline": {
+    "kind": "block",
+    "ref": {
+      "fa": "خط زمانی",
+      "en": "Timeline",
+      "numbering": "auto"
+    },
+    "description": {
+      "en": "Vertical milestone timeline with dated entries.",
+      "fa": "خط زمانی عمودی برای نمایش رویدادها، مراحل پروژه و تاریخچه."
+    },
+    "children": ["milestone"],
+    "attrs": {
+      "color": {
+        "type": "color",
+        "default": "",
+        "doc": { "en": "Accent color for markers and rail.", "fa": "رنگ تأکیدی برای نشانگرها و خط عمودی." }
+      },
+      "caption": {
+        "type": "string",
+        "default": "",
+        "doc": { "en": "Optional caption beneath the timeline.", "fa": "توضیح اختیاری زیر خط زمانی." }
+      },
+      "id": {
+        "type": "string",
+        "default": "",
+        "doc": { "en": "Optional cross-reference ID.", "fa": "شناسه برای ارجاع با <ref>." }
+      }
+    }
+  },
+  "milestone": {
+    "kind": "block",
+    "scoped": true,
+    "description": {
+      "en": "A single milestone entry inside <timeline>.",
+      "fa": "یک مرحله یا رویداد داخل <timeline>."
+    },
+    "attrs": {
+      "date": {
+        "type": "string",
+        "default": "",
+        "doc": { "en": "Date or phase label (e.g. \"2026 Q1\" or \"هفته اول\").", "fa": "برچسب تاریخ یا مرحله (مثلاً «هفته اول»)." }
+      },
+      "title": {
+        "type": "string",
+        "default": "",
+        "doc": { "en": "Heading for this milestone.", "fa": "عنوان این مرحله." }
+      }
+    }
+  }
+}

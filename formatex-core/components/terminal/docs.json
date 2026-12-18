@@ -1,0 +1,16 @@
+{
+  "en": {
+    "about": "A minimal, theme-harmonious terminal and CLI session component for Formatex. Distinguishes commands (`<cmd>`), outputs (`<out>`), comments (`<comment>`), and section dividers (`<sep />`), with an automatic prompt `prefix` prop and multiple display styles (`auto`, `card`, `minimal`, `compact`).",
+    "more": "- Always harmonizes with the active Formatex document theme by default (`surface=\"auto\"`); pass `surface=\"inverted\"` only if you want a contrasting dark/light console.\n- Set `prefix=\"R1#\"` (or `\"$\"`, `\"VPCS>\"`, etc.) on `<terminal>` to automatically prepend the prompt to every `<cmd>`. Override per command with `<cmd prefix=\"R1(config)#\">` or hide it with `<cmd prefix=\"none\">`.\n- Put multiline or tabular outputs inside `<out>` (optionally wrapped in a fenced code block to preserve exact spacing).\n- Never counted as a Figure (`<lof>`): captions use an independent `Terminal` kind and stay numbered independently when `caption` or `id` is set.\n- Display modes: `style=\"auto\"` follows the document feel (`formal` -> `minimal`, `standard`/`friendly` -> `card`), or pick `card`, `minimal`, or `compact` explicitly."
+  },
+  "fa": {
+    "about": "کامپوننت ترمینال مینیمال و کاملاً هماهنگ با تم سند فرمتکس. دستورها (`<cmd>`)، خروجی‌ها (`<out>`)، توضیح‌ها (`<comment>`) و جداکننده‌ها (`<sep />`) را از هم تفکیک می‌کند، پیشوند مشترک `prefix` می‌گیرد و حالت‌های نمایش متنوعی (`auto`، `card`، `minimal`، `compact`) دارد.",
+    "more": "- به‌صورت پیش‌فرض کاملاً با تم فعلی سند هماهنگ است (`surface=\"auto\"`)؛ فقط در صورت نیاز به کنسول متضاد از `surface=\"inverted\"` استفاده کنید.\n- با `prefix=\"R1#\"` (یا `\"$\"`، `\"VPCS>\"` و...) روی `<terminal>`، پیشوند به‌طور خودکار پشت تمام `<cmd>`ها قرار می‌گیرد. برای یک دستور خاص می‌توان آن را با `<cmd prefix=\"R1(config)#\">` تغییر داد یا با `prefix=\"none\"` حذف کرد.\n- خروجی‌های چندخطی یا جدولی را داخل `<out>` قرار دهید (برای حفظ دقیق فاصله‌ها می‌توانید درون `<out>` از بلوک کد استفاده کنید).\n- هرگز به‌عنوان شکل (`fig`) شناسایی نمی‌شود و وارد فهرست شکل‌ها نمی‌گردد.\n- حالت‌های نمایش: `style=\"auto\"` از حس سند پیروی می‌کند (`formal` ← `minimal`، `standard` و `friendly` ← `card`) یا می‌توانید یکی از `card`، `minimal` و `compact` را مستقیم انتخاب کنید."
+  },
+  "example": {
+    "en": "<terminal title=\"R1 — OSPF Verification\" shell=\"cisco\" prefix=\"R1#\" style=\"card\">\n\n<comment>Check OSPF neighbor adjacency</comment>\n\n<cmd>show ip ospf neighbor</cmd>\n\n<out status=\"success\" highlight=\"2\">\n\n```text\nNeighbor ID     Pri   State           Dead Time   Address         Interface\n2.2.2.2           0   FULL/  -        00:00:32    10.0.1.2        Serial2/0\n```\n\n</out>\n\n<sep title=\"Interface check\" />\n\n<cmd prefix=\"R1(config)#\">interface Serial2/0</cmd>\n\n</terminal>",
+    "fa": "<terminal title=\"بررسی OSPF روی روتر R1\" shell=\"cisco\" prefix=\"R1#\" style=\"card\">\n\n<comment>بررسی جدول همسایگی OSPF</comment>\n\n<cmd>show ip ospf neighbor</cmd>\n\n<out status=\"success\" highlight=\"2\">\n\n```text\nNeighbor ID     Pri   State           Dead Time   Address         Interface\n2.2.2.2           0   FULL/  -        00:00:32    10.0.1.2        Serial2/0\n```\n\n</out>\n\n<sep title=\"بررسی رابط شبکه\" />\n\n<cmd prefix=\"R1(config)#\">interface Serial2/0</cmd>\n\n</terminal>"
+  }
+}
+
+

@@ -6,6 +6,7 @@ mod fonts;
 mod html_export;
 mod ide;
 mod links;
+mod marketplace;
 mod packages;
 mod remote;
 mod themes;
@@ -50,6 +51,12 @@ pub fn run() {
       components::component_save,
       components::component_delete,
       components::component_set_enabled,
+      components::component_set_prefix,
+      components::components_dir,
+      marketplace::marketplace_index,
+      marketplace::marketplace_readme,
+      marketplace::marketplace_install_global,
+      marketplace::marketplace_install_project,
       components::engine_schema,
       components::project_schema,
       components::themes_set,
@@ -57,8 +64,9 @@ pub fn run() {
       take_launch_target,
     ]);
 
-  // Desktop-only commands and state are added to `builder` the same way, behind `#[cfg(desktop)]`
-  #[cfg(desktop)]
+  // Desktop-only single-instance in production builds only (in `tauri dev` / `dev:release`, a zombie process from
+  // a previous dev session can hold the Windows Named Mutex and make every new dev launch exit with -1).
+  #[cfg(all(desktop, not(dev)))]
   let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
     use tauri::{Emitter, Manager};
     if let Some(win) = app.get_webview_window("main") {
@@ -81,6 +89,7 @@ pub fn run() {
         )?;
       }
       let engine = compile::init(app.handle())?;
+      let _ = watcher::watch_components(app.handle().clone(), engine.clone());
       tauri::Manager::manage(app, engine);
       tauri::Manager::manage(app, LaunchTargetState(std::sync::Mutex::new(detect_launch_target())));
       Ok(())
@@ -119,6 +128,7 @@ fn normalize_fs_path(path: &std::path::Path) -> String {
   text
 }
 
+#[allow(dead_code)]
 fn detect_launch_target_from_args<'a, I>(args: I) -> Option<LaunchTarget>
 where
   I: IntoIterator<Item = &'a str>,

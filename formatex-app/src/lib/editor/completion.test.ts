@@ -104,17 +104,35 @@ describe("attributes", () => {
     expect(at('<alert\n  type="tip"\n  |')!.labels).not.toContain("type")
   })
 
-  it("omits html.* and typ.* prefixes for interactive HTML-only tags while keeping them for dual-backend tags", () => {
-    const alertLabels = at("<alert |")!.labels
-    expect(alertLabels).toEqual(expect.arrayContaining(["color", "html.color", "typ.color"]))
+  it("separates shared, html.*, and typ.* attributes into domain tabs for dual-backend tags and omits tabs for HTML-only tags", () => {
+    const sharedRes = at("<alert |")!
+    expect(sharedRes.domainTabs).toBe("shared")
+    expect(sharedRes.labels).toContain("color")
+    expect(sharedRes.labels.some((l) => l.startsWith("html.") || l.startsWith("typ."))).toBe(false)
 
-    const tabsLabels = at("<tabs |")!.labels
-    expect(tabsLabels).toEqual(expect.arrayContaining(["variant", "color", "active", "full"]))
-    expect(tabsLabels.some((l) => l.startsWith("html.") || l.startsWith("typ."))).toBe(false)
+    const htmlRes = complete("<alert ", 7, { ...env, attrDomain: "html" })!
+    expect(htmlRes.domainTabs).toBe("html")
+    expect(htmlRes.options.map((o) => o.label)).toContain("html.color")
+    expect(htmlRes.options.every((o) => o.label.startsWith("html."))).toBe(true)
 
-    const noteLabels = at("<note |")!.labels
-    expect(noteLabels).toEqual(expect.arrayContaining(["id", "title", "color", "rows"]))
-    expect(noteLabels.some((l) => l.startsWith("html.") || l.startsWith("typ."))).toBe(false)
+    const typRes = complete("<alert ", 7, { ...env, attrDomain: "typ" })!
+    expect(typRes.domainTabs).toBe("typ")
+    expect(typRes.options.map((o) => o.label)).toContain("typ.color")
+    expect(typRes.options.every((o) => o.label.startsWith("typ."))).toBe(true)
+
+    // Typing `html.` or `typ.` auto-switches to that tab
+    expect(at("<alert html.|")!.domainTabs).toBe("html")
+    expect(at("<alert typ.|")!.domainTabs).toBe("typ")
+
+    const tabsRes = at("<tabs |")!
+    expect(tabsRes.domainTabs).toBeUndefined()
+    expect(tabsRes.labels).toEqual(expect.arrayContaining(["variant", "color", "active", "full"]))
+    expect(tabsRes.labels.some((l) => l.startsWith("html.") || l.startsWith("typ."))).toBe(false)
+
+    const noteRes = at("<note |")!
+    expect(noteRes.domainTabs).toBeUndefined()
+    expect(noteRes.labels).toEqual(expect.arrayContaining(["id", "title", "color", "rows"]))
+    expect(noteRes.labels.some((l) => l.startsWith("html.") || l.startsWith("typ."))).toBe(false)
 
     const customSchema = {
       ...schema,

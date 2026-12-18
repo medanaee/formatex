@@ -68,6 +68,7 @@ const GROUPS: Record<string, ComponentGroup> = {
   tree: "figures",
   code: "figures",
   diff: "figures",
+  terminal: "figures",
   typ: "figures",
   theorem: "writing",
   def: "writing",
@@ -135,7 +136,7 @@ function line(text: LocalizedText | undefined, language: SkillLanguage): string 
   return [...new Set(parts.filter(Boolean))].join(" / ")
 }
 
-const cell = (text: string): string => text.replace(/\|/g, "\\|").replace(/\s*\n\s*/g, " ")
+const cell = (text: unknown): string => String(text).replace(/\|/g, "\\|").replace(/\s*\n\s*/g, " ")
 
 /** A fence long enough to hold any fence inside the text. */
 function fenced(text: string, info = "markdown"): string {

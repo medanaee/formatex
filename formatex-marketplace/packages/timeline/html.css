@@ -1,0 +1,55 @@
+.fx-timeline-wrap {
+  margin-block: var(--fx-gap-block, 0.85em);
+}
+.fx-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fx-timeline-item {
+  position: relative;
+  padding-inline-start: 1.35em;
+  padding-bottom: 0.9em;
+  border-inline-start: 0.12em solid var(--fx-border, var(--rule));
+}
+.fx-timeline-item:last-child {
+  padding-bottom: 0.15em;
+  border-inline-start-color: transparent;
+}
+.fx-timeline-dot {
+  position: absolute;
+  inset-inline-start: -0.34em;
+  top: 0.35em;
+  width: 0.56em;
+  height: 0.56em;
+  border-radius: 999px;
+  background: var(--fx-icon, var(--accent));
+}
+.fx-timeline-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.45em;
+  margin-bottom: 0.25em;
+}
+.fx-timeline-date {
+  font-size: 0.78em;
+  font-weight: 600;
+  padding: 0.08em 0.45em;
+  border-radius: var(--fx-radius-badge, 0em);
+  background: var(--fx-fill);
+  border: 0.05em solid var(--fx-border);
+  color: var(--fx-icon);
+}
+.fx-timeline-title {
+  font-weight: 700;
+  color: var(--heading);
+}
+.fx-timeline-body > :first-child { margin-top: 0; }
+.fx-timeline-body > :last-child { margin-bottom: 0; }
+.fx-timeline-caption {
+  margin-top: 0.45em;
+  text-align: center;
+  font-size: 0.85em;
+  color: var(--muted);
+}

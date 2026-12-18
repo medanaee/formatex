@@ -89,7 +89,9 @@ function compileEntry(source: string, tagName?: string): { fn: ComponentFn; code
     compiled.set(source, cached)
   }
   if (typeof cached.entry === "function") return { fn: cached.entry, code: cached.code, key: cached.key }
-  const handler = tagName ? cached.entry[tagName] : undefined
+  const handler =
+    (tagName ? cached.entry[tagName] : undefined) ??
+    (tagName ? Object.entries(cached.entry).find(([k]) => tagName.endsWith(`-${k}`))?.[1] : undefined)
   if (typeof handler !== "function") throw new Error(`Component does not export a handler for <${tagName ?? ""}>`)
   return { fn: handler, code: cached.code, key: cached.key }
 }
@@ -245,7 +247,30 @@ export async function renderHtml(document: DocumentIR, options: RenderOptions): 
       (node.props?.numbering !== false && node.props?.numbering !== "false" && figGlobal && !!(node.props?.caption || node.props?.id))
     )
     const diffNumbered = kind !== "diff" || !!(node.props?.caption || node.props?.id)
-    if (!(owner && kind === "chart") && kind && ["table", "code", "list", "equation", "exercise", "theorem", "lemma", "definition", "corollary", "example", "remark", "counter", "fig", "chart", "tree", "diff", "todo", "fn", "footnote"].includes(kind) && (kind !== "code" || Kit.codeIsNumbered(document.settings, node.props ?? {})) && (kind !== "table" || Kit.captionedNumber(document.settings, "table", node.props ?? {})) && (kind !== "list" || Kit.captionedNumber(document.settings, "list", node.props ?? {})) && figNumbered && treeChartNumbered && diffNumbered) {
+    const builtInNumbered = ["table", "code", "list", "equation", "exercise", "theorem", "lemma", "definition", "corollary", "example", "remark", "counter", "fig", "chart", "tree", "diff", "todo", "fn", "footnote"]
+    const tagRef = kind && !builtInNumbered.includes(kind) ? options.schemas?.[kind]?.ref : undefined
+    if (tagRef) {
+      node.props._refLabel = { fa: tagRef.fa, en: tagRef.en }
+      const localNum = node.props?.numbering
+      const groupNum = (document.settings[kind!] as Settings | undefined)?.numbering
+      const mode = tagRef.numbering ?? "auto"
+      const shouldNumber = localNum === true || localNum === "true"
+        ? true
+        : localNum === false || localNum === "false"
+          ? false
+          : groupNum === true || groupNum === "true"
+            ? (mode === "always" || !!(node.props?.caption || node.props?.id))
+            : groupNum === false || groupNum === "false"
+              ? false
+              : mode === "always" || (mode === "auto" && !!(node.props?.caption || node.props?.id))
+      if (shouldNumber) {
+        const counter = tagRef.counter ?? kind!
+        const n = (counts.get(counter) ?? 0) + 1
+        counts.set(counter, n); numbers.set(node.key, n)
+        if (!node.props.id) { node.props._generatedId = true; node.props.id = `fx-${kind}-${n}` }
+      }
+    }
+    if (!(owner && kind === "chart") && kind && builtInNumbered.includes(kind) && (kind !== "code" || Kit.codeIsNumbered(document.settings, node.props ?? {})) && (kind !== "table" || Kit.captionedNumber(document.settings, "table", node.props ?? {})) && (kind !== "list" || Kit.captionedNumber(document.settings, "list", node.props ?? {})) && figNumbered && treeChartNumbered && diffNumbered) {
       const counter = ["fn", "footnote"].includes(kind) ? "footnote" : ["fig", "chart", "tree"].includes(kind) ? "figure" : kind
       const n = (counts.get(counter) ?? 0) + 1
       counts.set(counter, n); numbers.set(node.key, n)

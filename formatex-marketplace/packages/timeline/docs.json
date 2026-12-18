@@ -1,0 +1,12 @@
+{
+  "en": {
+    "about": "A minimal, theme-harmonious vertical timeline component for roadmaps, schedules, and histories."
+  },
+  "fa": {
+    "about": "کامپوننت خط زمانی عمودی مینیمال و هماهنگ با تم سند برای نقشه راه، زمان‌بندی و تاریخچه."
+  },
+  "example": {
+    "en": "<timeline>\n\n<milestone date=\"Phase 1\" title=\"Design\">\nDefine architecture and wireframes.\n</milestone>\n\n<milestone date=\"Phase 2\" title=\"Launch\">\nShip to production.\n</milestone>\n\n</timeline>",
+    "fa": "<timeline>\n\n<milestone date=\"فاز اول\" title=\"طراحی\">\nتعریف معماری و ساختار.\n</milestone>\n\n<milestone date=\"فاز دوم\" title=\"انتشار\">\nانتشار نسخه نهایی.\n</milestone>\n\n</timeline>"
+  }
+}

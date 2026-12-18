@@ -25,6 +25,9 @@ interface ComponentsState {
   create: (name: string, kind: ComponentKind) => Promise<void>
   remove: (name: string) => Promise<void>
   setEnabled: (name: string, enabled: boolean) => Promise<void>
+  setPrefix: (name: string, prefix: string) => Promise<void>
+  /** Reloads components, open texts, and schema after an external change on disk. */
+  reloadFromDisk: (paths: string[]) => Promise<void>
 }
 
 const pending = new Map<string, ReturnType<typeof setTimeout>>()
@@ -98,6 +101,35 @@ export const useComponentsStore = create<ComponentsState>()((set, get) => {
 
     setEnabled: async (name, enabled) => {
       await applied(await componentsApi.setEnabled(name, enabled))
+    },
+
+    setPrefix: async (name, prefix) => {
+      await applied(await componentsApi.setPrefix(name, prefix))
+    },
+
+    reloadFromDisk: async (paths) => {
+      await get().refresh()
+      const opened = get().texts
+      const updates: Record<string, string> = {}
+      const changedKeys = new Set(paths.filter((p) => p.includes("/")))
+      for (const key of Object.keys(opened)) {
+        if (pending.has(key)) continue
+        if (changedKeys.size > 0 && !changedKeys.has(key)) continue
+        const slash = key.indexOf("/")
+        if (slash < 0) continue
+        const name = key.slice(0, slash)
+        const file = key.slice(slash + 1) as ComponentFile
+        try {
+          const { source } = await componentsApi.source(name, file)
+          if (source !== opened[key]) updates[key] = source
+        } catch {
+          // Component may have been removed externally
+        }
+      }
+      if (Object.keys(updates).length > 0) {
+        set((state) => ({ texts: { ...state.texts, ...updates } }))
+      }
+      await useSchemaStore.getState().refresh()
     },
   }
 })

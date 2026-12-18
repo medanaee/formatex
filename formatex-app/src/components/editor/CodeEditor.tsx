@@ -35,7 +35,7 @@ import { mathSyntax } from "@/lib/editor/mathSyntax"
 import { variableMarks } from "@/lib/editor/variableMarks"
 import { problemExtension, setProblems, type Problem } from "@/lib/editor/problems"
 import { stickyHeadings, stickyTheme } from "@/lib/editor/stickyHeadings"
-import { completeValue } from "@/lib/editor/completion"
+import { ATTR_DOMAIN_TABS, completeValue, type AttrDomainTab } from "@/lib/editor/completion"
 import { completionSource, symbolPreview } from "@/lib/editor/completionSource"
 import { typstCompletionSource } from "@/lib/editor/typstIde"
 import { codeLanguageFor } from "@/lib/editor/codeLanguages"
@@ -212,11 +212,22 @@ export function CodeEditor({ path, value, kind, onChange, files, reveal, placeho
                     schema: latest.current.schema,
                     language: latest.current.language,
                     files: fileKind === "markdown" ? latest.current.files?.map((file) => relativePath(filePath, file)) : latest.current.files,
+                    attrDomain: attrDomainRef.current,
                   }),
                   fileKind,
+                  fileKind === "markdown"
+                    ? {
+                        onActive: (tab) => {
+                          activeDomainTabRef.current = tab
+                          if (tab) attrDomainRef.current = tab
+                        },
+                        onSelect: (tab) => switchDomainTab(viewRef.current, tab),
+                      }
+                    : undefined,
                 ),
               ],
               icons: false,
+              activateOnCompletion: (completion) => completion.type === "property",
               optionClass: (completion) => (completion.type === "symbol" ? "cm-completion-symbol" : ""),
               addToOptions: [{ position: 30, render: (completion) => (completion.type === "symbol" ? symbolPreview(completion.label) : null) }],
             })
@@ -229,6 +240,28 @@ export function CodeEditor({ path, value, kind, onChange, files, reveal, placeho
             ? [
                 { key: "Mod-b", run: (view: EditorView) => toggleWrap(view, "**") },
                 { key: "Mod-i", run: (view: EditorView) => toggleWrap(view, "*") },
+              ]
+            : []),
+          ...(fileKind === "markdown"
+            ? [
+                {
+                  key: "Tab",
+                  run: (view: EditorView) => {
+                    if (completionStatus(view.state) !== "active" || !activeDomainTabRef.current) return false
+                    const next = ATTR_DOMAIN_TABS[(ATTR_DOMAIN_TABS.indexOf(activeDomainTabRef.current) + 1) % ATTR_DOMAIN_TABS.length]
+                    switchDomainTab(view, next)
+                    return true
+                  },
+                },
+                {
+                  key: "Shift-Tab",
+                  run: (view: EditorView) => {
+                    if (completionStatus(view.state) !== "active" || !activeDomainTabRef.current) return false
+                    const prev = ATTR_DOMAIN_TABS[(ATTR_DOMAIN_TABS.indexOf(activeDomainTabRef.current) + ATTR_DOMAIN_TABS.length - 1) % ATTR_DOMAIN_TABS.length]
+                    switchDomainTab(view, prev)
+                    return true
+                  },
+                },
               ]
             : []),
           ...completionKeymap,
@@ -247,6 +280,10 @@ export function CodeEditor({ path, value, kind, onChange, files, reveal, placeho
           if (latest.current.primary) publishHistory(update.state)
           if (update.selectionSet && !update.docChanged) fallbackZoomAnchor.current = captureEditorZoomAnchor(update.view)
           // The cursor moved into the value of an attribute: offer the values it takes, to switch to another (a click, or a key along the line)
+          if (fileKind === "markdown" && completionStatus(update.state) === null && activeDomainTabRef.current !== null) {
+            activeDomainTabRef.current = null
+            attrDomainRef.current = "shared"
+          }
           if (update.docChanged) valueKey = ""
           else if (update.selectionSet && fileKind === "markdown" && update.view.hasFocus) {
             const head = update.state.selection.main.head
@@ -358,6 +395,12 @@ export function CodeEditor({ path, value, kind, onChange, files, reveal, placeho
   const zoom = useSettingsStore((state) => state.editorZoom)
   const prevZoom = useRef(zoom)
   const fallbackZoomAnchor = useRef<EditorZoomAnchor | null>(null)
+  const attrDomainRef = useRef<AttrDomainTab>("shared")
+  const activeDomainTabRef = useRef<AttrDomainTab | null>(null)
+  const switchDomainTab = (view: EditorView | null, tab: AttrDomainTab) => {
+    attrDomainRef.current = tab
+    if (view) startCompletion(view)
+  }
   useEffect(() => {
     const editor = view.current
     if (!editor) return

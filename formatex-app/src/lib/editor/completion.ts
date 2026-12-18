@@ -22,6 +22,8 @@ import { tailwindCompletion } from "./tailwindComplete"
  */
 
 export type SuggestionKind = "tag" | "attribute" | "value" | "close" | "option" | "variable" | "keyword" | "symbol"
+export type AttrDomainTab = "shared" | "html" | "typ"
+export const ATTR_DOMAIN_TABS: readonly AttrDomainTab[] = ["shared", "html", "typ"]
 
 export interface Suggestion {
   label: string
@@ -39,6 +41,8 @@ export interface Completions {
   /** End of the text it replaces, when that is more than what stands before the cursor (the rest of a value that is already written). */
   to?: number
   options: Suggestion[]
+  /** Active attribute domain tab when Global / HTML / Typst tabs apply. */
+  domainTabs?: AttrDomainTab
 }
 
 export interface CompletionEnv {
@@ -47,6 +51,8 @@ export interface CompletionEnv {
   language: string
   /** Paths of the project's files, for `path` attributes. */
   files?: readonly string[]
+  /** Active attribute domain tab (defaults to "shared"). */
+  attrDomain?: AttrDomainTab
 }
 
 const IMAGE_EXTENSION = /\.(png|jpe?g|gif|svg|webp|bmp)$/i
@@ -171,27 +177,38 @@ function attrDetail(spec: AttrSpec): string {
   return spec.required ? `${type} *` : type
 }
 
-function attrSuggestions(attrs: Record<string, AttrSpec>, used: Set<string>, env: CompletionEnv, optionLine: boolean, htmlOnly = false): Suggestion[] {
-  return Object.entries(outputAttrs(attrs, htmlOnly))
-    .filter(([name]) => !used.has(name))
-    .map(([name, spec]) => {
-      const shorthand = optionLine && spec.shorthand === "#"
-      return {
-        label: shorthand ? "#id" : name,
-        kind: "attribute" as const,
-        detail: attrDetail(spec),
-        info: localized(spec.doc, env.language),
-        template: shorthand ? "#${}" : optionLine ? `${name}=\${}` : `${name}="\${}"`,
-        boost: spec.required ? 10 : 0,
-      }
-    })
+function resolveAttrTab(partial: string, env: CompletionEnv): AttrDomainTab {
+  if (partial.startsWith("html.")) return "html"
+  if (partial.startsWith("typ.")) return "typ"
+  return env.attrDomain ?? "shared"
+}
+
+function attrSuggestions(attrs: Record<string, AttrSpec>, used: Set<string>, env: CompletionEnv, optionLine: boolean, htmlOnly = false, tab?: AttrDomainTab): Suggestion[] {
+  const entries = Object.entries(outputAttrs(attrs, htmlOnly)).filter(([name]) => {
+    if (used.has(name)) return false
+    if (!tab) return true
+    if (tab === "shared") return !name.startsWith("html.") && !name.startsWith("typ.")
+    return name.startsWith(`${tab}.`)
+  })
+  return entries.map(([name, spec]) => {
+    const shorthand = optionLine && spec.shorthand === "#"
+    const domainSpecific = tab && tab !== "shared" && spec.domain === tab
+    return {
+      label: shorthand ? "#id" : name,
+      kind: "attribute" as const,
+      detail: attrDetail(spec),
+      info: localized(spec.doc, env.language),
+      template: shorthand ? "#${}" : optionLine ? `${name}=\${}` : `${name}="\${}"`,
+      boost: (spec.required ? 10 : 0) + (domainSpecific ? 5 : 0),
+    }
+  })
 }
 
 /** Backend-only properties have no bare spelling; shared properties support both overrides unless the tag is HTML-only. */
 function outputAttrs(attrs: Record<string, AttrSpec>, htmlOnly = false): Record<string, AttrSpec> {
   const out: Record<string, AttrSpec> = {}
   for (const [name, spec] of Object.entries(attrs)) {
-    if (spec.domain) {
+    if (spec.domain && spec.domain !== "shared") {
       if (!htmlOnly) out[`${spec.domain}.${name}`] = spec
       else if (spec.domain === "html") out[name] = spec
     } else {
@@ -390,7 +407,15 @@ export function complete(text: string, pos: number, env: CompletionEnv): Complet
       const spec = env.schema.tags[name]
       if (name && spec && /^\s/.test(inside.slice(name.length))) {
         const context = readAttributes(inside.slice(name.length), lt + 1 + name.length)
-        if (context.state === "name") return { from: context.from, options: attrSuggestions(spec.attrs, context.used, env, false, Boolean(spec.htmlOnly)) }
+        if (context.state === "name") {
+          const isHtmlOnly = Boolean(spec.htmlOnly)
+          const tab = isHtmlOnly ? undefined : resolveAttrTab(context.partial, env)
+          return {
+            from: context.from,
+            options: attrSuggestions(spec.attrs, context.used, env, false, isHtmlOnly, tab),
+            ...(tab ? { domainTabs: tab } : {}),
+          }
+        }
         const attr = outputAttrs(spec.attrs)[context.attr]
         if (!attr) return null
         const closed = context.quote !== "" && nextChar === context.quote

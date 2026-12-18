@@ -1,0 +1,13 @@
+name = "timeline"
+version = "1.0.0"
+author = "Formatex"
+verified = true
+description = "Clean vertical milestone timeline for roadmaps, project histories, and step-by-step schedules."
+categories = ["layout", "writing"]
+typ = "typst.typ"
+html = "html.tsx"
+css = "html.css"
+schema = "schema.json"
+docs = "docs.json"
+readme = "README.md"
+icon = "icon.svg"

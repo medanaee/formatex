@@ -30,7 +30,17 @@ Also allowed: `<name>-docs = (en: (about: "..."), fa: (about: "..."), example: (
 
 The HTML export (an experiment) takes two more optional names from a component: `<name>-html` (the HTML form of its tags, same `(attrs, body)` as the PDF form, built with `html.elem`) and `<name>-css` (a string of CSS); the app's registry generator (`components.rs`) imports them like the others. A tag without an `-html` is a picture of its PDF look in the HTML. The helpers (`css-color`, `css-len`, `style-of`, `panel-style`, `html-icon`, `find-target`, `in-frame`, ...) come from the engine's kit; see `extending.md` of the engine's skill. A project's own component files can export them too.
 
-Also allowed: `<name>-rules(doc)` (show rules for the whole document; order with `// rules-order: N`) and `<name>-scope` (names for the Markdown scope). Schema entries: `kind`, `description`, `attrs` (`type`: enum, color, string, number, length, path, bool, int, id; `values`, `default`, `required`, `doc`), `children`, `scoped`. See the built-in components for examples.
+Also allowed: `<name>-rules(doc)` (show rules for the whole document; order with `// rules-order: N`) and `<name>-scope` (names for the Markdown scope). Schema entries: `kind`, `description`, `attrs` (`type`: enum, color, string, number, length, path, bool, int, id; `values`, `default`, `required`, `doc`), `children`, `scoped`, and `ref` (`{ fa, en, numbering?: "auto" | "always" | "opt-in", counter? }`). See the built-in components for examples.
+
+## Cross-references (`<ref>`), numbering, and captions
+
+Any custom component that defines `id`, `caption`, and optional `numbering` can participate in `<ref to="...">` with its own independent counter — without being counted as a Figure (`<lof>`):
+
+- **Schema (`schema.json`)**: add `"ref": { "fa": "ترمینال", "en": "Terminal", "numbering": "auto" }` on the tag entry (`numbering` may be `"auto"` [default: numbered when `caption` or `id` is set unless `numbering="false"`], `"always"`, or `"opt-in"`; optional `counter` lets multiple tags share one counter).
+- **Typst (`typst.typ`)**:
+  - **Free-form placement (`numbered-ref`)**: call `numbered-ref("<kind>", attrs, n => ...)` — it reads `ref.fa`, `ref.en`, `ref.counter`, and `ref.numbering` directly from `schema.json` (no duplication), steps the independent counter, attaches `#label(id)`, and passes `n` (`int` or `none`) to your render callback so you can place the number anywhere (header, badge, custom caption, etc.) while `<ref to="...">` automatically renders `ترمینال ۱` / `Terminal 1`.
+  - **Standard caption (`captioned`)**: wrap the element in `captioned("<group>", "<kind>", "ترمینال", "Terminal", body, caption: ..., id: ..., numbering: caption-flag(attrs, "numbering"), position: ..., listed: false)` with `show figure.where(kind: "<kind>"): set block(breakable: true)`. `refs.typ` reads `local-schemas` / `el.supplement` so `<ref>` renders `ترمینال ۱` / `Terminal 1`.
+- **HTML (`html.tsx`)**: render `id={p.id || undefined}` on the outer wrapper and read `context.numbers.get(node.key)` (formatted with `digits(n, isFa)`) for the caption number. `render.tsx` and `<ref>` automatically count and resolve any tag declaring `ref` in `schema.json` (and for tags without `ref`, `<ref>` falls back to `caption`, `title`, or `id` rather than dumping raw component body text).
 
 ## Components of one project
 
@@ -68,8 +78,10 @@ A mistake inside a tag's function body is not found by the check (nothing calls 
 
 ## Files
 
-- `$APPDATA/components/<name>.typ`: the user's components, and their versions of built-ins.
-- `$APPDATA/components/manifest.json`: `disabled` names and the `origins` (`user`, later `store`).
+- `$APPDATA/components/<name>/`: **every** global component package — built-ins are materialized here on startup (and auto-updated on app upgrades via `seeded_hashes` in `manifest.json` when unmodified, while preserving any user edits), alongside user-created and marketplace packages. A live file watcher (`watcher::watch_components`) monitors this folder recursively and reloads the registry, autocomplete schema, and open editor preview immediately when edited externally.
+- Optional `manifest.toml` metadata: `readme = "README.md"` and `icon = "icon.svg"` (single-segment filenames inside the package folder) are exposed on `ComponentInfo` for the Components Manager and Marketplace.
+- Optional tag prefixing (`manifest.json` `prefixes` / `component_set_prefix`): non-built-in packages can be assigned a tag prefix (e.g. `ui-` → `<ui-card>`) to resolve tag collisions; the `f-` prefix is reserved for Formatex built-in components.
+- `$APPDATA/components/manifest.json`: `disabled` names, `origins` (`user`, `store`), `prefixes`, and `seeded_hashes`.
 
 ## Browser
 

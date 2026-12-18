@@ -8,7 +8,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use notify::event::{EventKind, ModifyKind};
@@ -16,7 +16,7 @@ use notify::{Config, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
-use crate::compile::project_root;
+use crate::compile::{Engine, project_root};
 
 /// Folders at the top of a project that are never watched or reported: their churn is not part of any document.
 const IGNORED: [&str; 2] = [".git", "node_modules"];
@@ -25,6 +25,14 @@ const IGNORED: [&str; 2] = [".git", "node_modules"];
 const QUIET: Duration = Duration::from_millis(200);
 
 static WATCHERS: LazyLock<Mutex<HashMap<String, RecommendedWatcher>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static COMPONENTS_WATCHER: LazyLock<Mutex<Option<RecommendedWatcher>>> = LazyLock::new(|| Mutex::new(None));
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct ComponentsChanged {
+    /// Component-relative paths with `/`, sorted (e.g. "terminal/typst.typ").
+    paths: Vec<String>,
+}
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -105,10 +113,60 @@ pub fn project_unwatch(project_id: String) {
     WATCHERS.lock().unwrap_or_else(|e| e.into_inner()).remove(&project_id);
 }
 
+/// Watches the global components folder (`<app data>/components`) so external edits to built-in or user
+/// components reload the library and notify the frontend live.
+pub fn watch_components(app: AppHandle, engine: Arc<Engine>) -> Result<(), String> {
+    let root = engine.components.dir().to_path_buf();
+    std::fs::create_dir_all(&root).map_err(|error| error.to_string())?;
+    let (sender, receiver) = mpsc::channel::<Vec<String>>();
+
+    let watched = root.clone();
+    let mut watcher = RecommendedWatcher::new(
+        move |event: notify::Result<notify::Event>| {
+            let Ok(event) = event else { return };
+            if matches!(event.kind, EventKind::Access(_) | EventKind::Other) {
+                return;
+            }
+            let paths: Vec<String> = event
+                .paths
+                .iter()
+                .filter_map(|path| relative(&watched, path))
+                // Ignore manifest.json churn written by the app itself
+                .filter(|rel| rel != "manifest.json")
+                .collect();
+            if !paths.is_empty() {
+                let _ = sender.send(paths);
+            }
+        },
+        Config::default(),
+    )
+    .map_err(|error| error.to_string())?;
+    watcher.watch(&root, RecursiveMode::Recursive).map_err(|error| error.to_string())?;
+
+    std::thread::spawn(move || {
+        while let Ok(first) = receiver.recv() {
+            let mut paths: BTreeSet<String> = first.into_iter().collect();
+            loop {
+                match receiver.recv_timeout(QUIET) {
+                    Ok(more) => paths.extend(more),
+                    Err(RecvTimeoutError::Timeout) => break,
+                    Err(RecvTimeoutError::Disconnected) => return,
+                }
+            }
+            engine.components.reload();
+            let _ = app.emit("components-changed", ComponentsChanged { paths: paths.into_iter().collect() });
+        }
+    });
+
+    *COMPONENTS_WATCHER.lock().unwrap_or_else(|e| e.into_inner()) = Some(watcher);
+    Ok(())
+}
+
 /// Stops watching every project: the app is closing. A watcher is a handle on a folder with a read waiting on it, and a static is not
 /// dropped when the process ends, so they are let go of here.
 pub fn stop_all() {
     WATCHERS.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    *COMPONENTS_WATCHER.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 #[cfg(test)]

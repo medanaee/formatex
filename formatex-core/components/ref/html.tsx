@@ -36,12 +36,16 @@ function referenceLabel(target: any, id: string, numbers: Map<string, number>, p
     return textOf(target) || id
   }
   const kind = target.name || target.type
-  const prefix = PREFIXES[kind]
+  const prefix = PREFIXES[kind] ?? (target.props?._refLabel as { fa: string; en: string } | undefined)
   if (prefix) {
     if (val !== undefined) return `${persian ? prefix.fa : prefix.en} ${digits(val, persian)}`
     if (target.props?.caption) return String(target.props.caption)
+    if (target.props?.title) return String(target.props.title)
     return persian ? prefix.fa : prefix.en
   }
+  if (target.props?.caption) return String(target.props.caption)
+  if (target.props?.title) return String(target.props.title)
+  if (target.type === "component") return id
   return textOf(target) || id
 }
 

@@ -1,0 +1,232 @@
+{
+  "terminal": {
+    "kind": "block",
+    "interactive": true,
+    "ref": {
+      "fa": "ترمینال",
+      "en": "Terminal",
+      "numbering": "auto"
+    },
+    "description": {
+      "en": "Minimal, theme-harmonious terminal and CLI session block with separate command, output, comment, and divider tags.",
+      "fa": "بلوک ترمینال مینیمال و هماهنگ با تم سند برای نمایش جلسات خط فرمان با تگ‌های مجزا برای دستور، خروجی، توضیح و جداکننده."
+    },
+    "children": ["cmd", "out", "comment", "sep"],
+    "attrs": {
+      "title": {
+        "type": "string",
+        "default": "",
+        "doc": {
+          "en": "Optional title shown in the terminal header.",
+          "fa": "عنوان اختیاری در نوار بالای ترمینال."
+        }
+      },
+      "prefix": {
+        "type": "string",
+        "default": "",
+        "doc": {
+          "en": "Default prompt prefix prepended before every <cmd> (e.g., \"$\", \"R1#\", \"VPCS>\").",
+          "fa": "پیشوند پیش‌فرض که پشت همهٔ دستورهای <cmd> نمایش داده می‌شود (مثلاً \"$\"، \"R1#\" یا \"VPCS>\")."
+        }
+      },
+      "style": {
+        "type": "enum",
+        "values": ["auto", "card", "minimal", "compact"],
+        "default": "auto",
+        "doc": {
+          "en": "Display style: auto (follows document feel: formal -> minimal, standard/friendly -> card), card, minimal, or compact.",
+          "fa": "سبک نمایش: auto (هماهنگ با حس سند: formal -> minimal، standard و friendly -> card)، card، minimal یا compact."
+        }
+      },
+      "shell": {
+        "type": "string",
+        "default": "",
+        "doc": {
+          "en": "Optional subtle shell or device label in the header (e.g., \"bash\", \"cisco\", \"vpcs\", \"powershell\").",
+          "fa": "برچسب ظریف نوع شل یا دستگاه در هدر (مثلاً \"bash\"، \"cisco\"، \"vpcs\" یا \"powershell\")."
+        }
+      },
+      "surface": {
+        "type": "enum",
+        "values": ["auto", "inverted"],
+        "default": "auto",
+        "doc": {
+          "en": "Color surface: auto (harmonizes with the active document theme, default) or inverted (contrasting dark/light console).",
+          "fa": "سطح رنگی: auto (هماهنگ با تم فعلی سند، پیش‌فرض) یا inverted (کنسول متضاد تیره/روشن)."
+        }
+      },
+      "color": {
+        "type": "color",
+        "default": "",
+        "doc": {
+          "en": "Accent color (preset or hex) for prompt prefix, accent bar, and highlights. Defaults to the theme accent.",
+          "fa": "رنگ تأکیدی (رنگ آماده یا hex) برای پیشوند دستور، نوار کناری و هایلایت‌ها. پیش‌فرض: رنگ تأکید تم."
+        }
+      },
+      "line-numbers": {
+        "type": "bool",
+        "default": false,
+        "doc": {
+          "en": "Show subtle line numbers in <out> blocks.",
+          "fa": "نمایش شماره خط ظریف در بلوک‌های <out>."
+        }
+      },
+      "caption": {
+        "type": "string",
+        "default": "",
+        "doc": {
+          "en": "Optional caption (never counted as a figure).",
+          "fa": "توضیح (کپشن) اختیاری (به‌عنوان شکل شمارش نمی‌شود)."
+        }
+      },
+      "id": {
+        "type": "string",
+        "default": "",
+        "doc": {
+          "en": "Optional identifier for cross-referencing with <ref>.",
+          "fa": "شناسه اختیاری برای ارجاع متقابل با <ref>."
+        }
+      },
+      "numbering": {
+        "type": "bool",
+        "doc": {
+          "en": "Control independent Terminal numbering (numbered automatically when caption or id is set; pass false to disable).",
+          "fa": "کنترل شماره‌گذاری مستقل ترمینال (در صورت داشتن caption یا id به‌طور خودکار شماره‌گذاری می‌شود؛ با false غیرفعال می‌شود)."
+        }
+      },
+      "caption-position": {
+        "type": "enum",
+        "values": ["below", "above"],
+        "default": "below",
+        "doc": {
+          "en": "Place the caption below (default) or above the terminal.",
+          "fa": "محل قرارگیری کپشن: پایین (پیش‌فرض) یا بالای ترمینال."
+        }
+      },
+      "span": {
+        "type": "enum",
+        "values": ["column", "all"],
+        "default": "column",
+        "doc": {
+          "en": "In multi-column layouts, span one column or all columns.",
+          "fa": "در چیدمان چندستونه، قرارگیری در یک ستون یا تمام عرض."
+        }
+      },
+      "copy-button": {
+        "type": "bool",
+        "default": true,
+        "domain": "html",
+        "doc": {
+          "en": "Show a copy button in HTML (copies commands when <cmd> tags are used; use html.copy-button).",
+          "fa": "نمایش دکمه کپی در HTML (در صورت وجود <cmd> فقط دستورها را کپی می‌کند؛ با html.copy-button)."
+        }
+      },
+      "max-height": {
+        "type": "length",
+        "default": "",
+        "domain": "html",
+        "doc": {
+          "en": "Optional maximum scrollable height in HTML (use html.max-height).",
+          "fa": "حداکثر ارتفاع قابل اسکرول در HTML (با html.max-height)."
+        }
+      }
+    }
+  },
+  "cmd": {
+    "kind": "block",
+    "scoped": true,
+    "description": {
+      "en": "A command entered in a <terminal>, prefixed automatically by the terminal's prefix.",
+      "fa": "یک دستور واردشده در <terminal> که به‌صورت خودکار با پیشوند ترمینال نمایش داده می‌شود."
+    },
+    "attrs": {
+      "prefix": {
+        "type": "string",
+        "default": "",
+        "doc": {
+          "en": "Override the parent <terminal> prefix for this command (use \"none\" to hide the prefix).",
+          "fa": "بازنویسی پیشوند والد <terminal> برای این دستور (مقدار \"none\" پیشوند را پنهان می‌کند)."
+        }
+      },
+      "status": {
+        "type": "enum",
+        "values": ["normal", "ok", "error", "warn"],
+        "default": "normal",
+        "doc": {
+          "en": "Optional subtle status indicator on the command row.",
+          "fa": "نشانگر ظریف وضعیت اجرای دستور در انتهای خط."
+        }
+      },
+      "highlight": {
+        "type": "bool",
+        "default": false,
+        "doc": {
+          "en": "Highlight this command row with a subtle accent tint.",
+          "fa": "برجسته‌سازی این ردیف دستور با ته‌رنگ تأکیدی."
+        }
+      }
+    }
+  },
+  "out": {
+    "kind": "block",
+    "scoped": true,
+    "description": {
+      "en": "Output returned by a command inside a <terminal>.",
+      "fa": "خروجی یا پاسخ برگردانده‌شده توسط دستور در <terminal>."
+    },
+    "attrs": {
+      "status": {
+        "type": "enum",
+        "values": ["normal", "success", "error", "warn"],
+        "default": "normal",
+        "doc": {
+          "en": "Visual tone for the output: normal, success, error, or warn.",
+          "fa": "حالت بصری خروجی: normal، success، error یا warn."
+        }
+      },
+      "highlight": {
+        "type": "string",
+        "default": "",
+        "doc": {
+          "en": "Comma-separated line numbers or ranges to highlight (e.g., \"2,4-6\").",
+          "fa": "شماره خط‌ها یا بازه‌ها برای هایلایت با کاما (مثلاً \"2,4-6\")."
+        }
+      },
+      "label": {
+        "type": "string",
+        "default": "",
+        "doc": {
+          "en": "Optional subtle micro-label for this output block (e.g., \"stderr\").",
+          "fa": "برچسب کوچک اختیاری برای این بلوک خروجی (مثلاً \"stderr\")."
+        }
+      }
+    }
+  },
+  "comment": {
+    "kind": "block",
+    "scoped": true,
+    "description": {
+      "en": "An annotation or comment line inside a <terminal> session.",
+      "fa": "یک خط توضیح یا یادداشت درون جلسه <terminal>."
+    },
+    "attrs": {}
+  },
+  "sep": {
+    "kind": "void",
+    "scoped": true,
+    "description": {
+      "en": "A subtle horizontal divider (with optional title) separating steps in a <terminal>.",
+      "fa": "جداکنندهٔ افقی ظریف (با عنوان اختیاری) برای تفکیک بخش‌ها در <terminal>."
+    },
+    "attrs": {
+      "title": {
+        "type": "string",
+        "default": "",
+        "doc": {
+          "en": "Optional label centered or aligned along the divider.",
+          "fa": "عنوان اختیاری روی خط جداکننده."
+        }
+      }
+    }
+  }
+}

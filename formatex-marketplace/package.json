@@ -1,0 +1,14 @@
+{
+  "name": "formatex-marketplace",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs && npx wrangler dev",
+    "deploy": "node scripts/build.mjs && npx wrangler deploy"
+  },
+  "dependencies": {
+    "smol-toml": "^1.3.3"
+  }
+}

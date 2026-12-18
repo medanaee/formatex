@@ -15,6 +15,12 @@ export interface ComponentInfo {
   enabled: boolean
   /** The tags the component declares. */
   tags: string[]
+  /** Optional tag prefix assigned to this package (e.g. "ui-"). "f-" is reserved for built-ins. */
+  prefix?: string | null
+  /** Optional README file path declared in manifest.toml (e.g. "README.md"). */
+  readme?: string | null
+  /** Optional icon file path declared in manifest.toml (e.g. "icon.svg"). */
+  icon?: string | null
   /** Why the component is left out of the registry, when it is. */
   problem: string | null
 }
@@ -51,6 +57,9 @@ export const componentsApi = {
   remove: (name: string): Promise<CheckOutput> => (isTauri() ? invoke("component_delete", { name }) : web.remove(name)),
   setEnabled: (name: string, enabled: boolean): Promise<CheckOutput> =>
     isTauri() ? invoke("component_set_enabled", { name, enabled }) : web.setEnabled(name, enabled),
+  setPrefix: (name: string, prefix: string): Promise<CheckOutput> =>
+    isTauri() ? invoke("component_set_prefix", { name, prefix }) : Promise.resolve({ ok: true, diagnostics: [] }),
+  dir: (): Promise<string | null> => (isTauri() ? invoke("components_dir") : Promise.resolve(null)),
   /** The schema of every enabled tag, the user's included (the app only). */
   schema: (): Promise<Schema> => invoke("engine_schema"),
   /** The schema as one project sees it: the same, plus the tags of the component files the project lists in `components`. `null` when it cannot be read right now. */

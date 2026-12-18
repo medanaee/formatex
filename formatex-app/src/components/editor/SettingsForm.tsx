@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react"
-import { ChevronDown, FileWarning, Plus, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react"
+import { ChevronDown, FileWarning, Plus, RotateCcw, Search, SlidersHorizontal, Store, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { FileIcon } from "@/components/common/FileIcon"
+import { MarketplaceDialog } from "@/components/components/MarketplaceDialog"
 import { ThemeDots } from "@/components/common/ThemeDots"
 import { ColorField, LengthField } from "@/components/editor/fields"
 import { OverrideBadge } from "@/components/editor/OverrideInfo"
@@ -185,7 +186,10 @@ interface ComponentsSectionProps {
  * (an array over several lines) is shown as it is.
  */
 function ComponentsSection({ text, onChange, format, files, doc, flat }: ComponentsSectionProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const isFa = i18n.language.startsWith("fa")
+  const projectId = useEditorStore((state) => state.projectId)
+  const [marketplaceOpen, setMarketplaceOpen] = useState(false)
   const info = useSchemaStore((state) => state.schema.components)
   const value = format.get(text, "", "components")
   const listed = readComponentList(value)
@@ -211,7 +215,13 @@ function ComponentsSection({ text, onChange, format, files, doc, flat }: Compone
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="max-h-72 min-w-48">
-              {offered.length === 0 && <DropdownMenuItem disabled>{t("config.noComponentFiles")}</DropdownMenuItem>}
+              {projectId && (
+                <DropdownMenuItem onSelect={() => setMarketplaceOpen(true)}>
+                  <Store className="size-4 shrink-0 text-primary" />
+                  <span>{isFa ? "از مارکت‌پلیس..." : "From Marketplace..."}</span>
+                </DropdownMenuItem>
+              )}
+              {offered.length === 0 && !projectId && <DropdownMenuItem disabled>{t("config.noComponentFiles")}</DropdownMenuItem>}
               {offered.map((folder) => (
                 <DropdownMenuItem key={folder} onSelect={() => write([...(listed ?? []), folder])}>
                   <FileIcon path={folder} kind="dir" size={16} />
@@ -222,6 +232,17 @@ function ComponentsSection({ text, onChange, format, files, doc, flat }: Compone
           </DropdownMenu>
         )}
       </div>
+      <MarketplaceDialog
+        open={marketplaceOpen}
+        onOpenChange={setMarketplaceOpen}
+        mode="project"
+        projectId={projectId}
+        onProjectInstalled={(folder) => {
+          if (!listedClean.has(normalizeComponentFolder(folder))) {
+            write([...(listed ?? []), folder])
+          }
+        }}
+      />
       <div className={cn("divide-y divide-border border-t border-border", flat && "bg-muted/20")}>
         <p dir="auto" className="px-3 py-2 text-[11px] leading-snug text-muted-foreground">{doc}</p>
         {listed === null && (

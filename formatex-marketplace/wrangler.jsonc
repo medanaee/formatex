@@ -1,0 +1,12 @@
+{
+  "name": "formatex-marketplace",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-10-23",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true
+  }
+}
