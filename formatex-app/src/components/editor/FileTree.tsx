@@ -13,15 +13,17 @@ import {
   Pencil,
   Scissors,
   Star,
+  Store,
   Trash2,
   Upload,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { ResponsiveDialog } from "@/components/common/ResponsiveDialog"
 import { ActionItems, type MenuAction } from "@/components/common/ActionItems"
+import { MarketplaceDialog } from "@/components/components/MarketplaceDialog"
 import { Button } from "@/components/ui/button"
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { droppedEntries, readDropped } from "@/lib/files/droppedFiles"
 import { imageOnClipboard } from "@/lib/files/pastedImage"
@@ -52,7 +54,9 @@ type Editing = { type: "newFile" | "newFolder" | "newComponent"; parent: string 
  * Sits at the start edge of the editor (the right in Persian).
  */
 export function FileTree({ onOpen }: { /** Called after a file is chosen (a phone closes the drawer). */ onOpen?: () => void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const isFa = i18n.language.startsWith("fa")
+  const [marketplaceOpen, setMarketplaceOpen] = useState(false)
   const files = useEditorStore((state) => state.files)
   const activePath = useEditorStore((state) => state.activePath)
   const mainFile = useEditorStore((state) => state.mainFile)
@@ -319,9 +323,25 @@ export function FileTree({ onOpen }: { /** Called after a file is chosen (a phon
           <FolderPlus />
         </Button>
         {!plainTypst && (
-          <Button variant="ghost" size="icon-xs" onClick={() => startNew("newComponent", targetFolder())} title={t("files.newComponent")} aria-label={t("files.newComponent")}>
-            <PackagePlus />
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-xs" title={t("files.newComponent")} aria-label={t("files.newComponent")}>
+                <PackagePlus />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-48">
+              <DropdownMenuItem onSelect={() => startNew("newComponent", targetFolder())}>
+                <PackagePlus className="size-4 shrink-0" />
+                <span>{t("files.newComponent")}</span>
+              </DropdownMenuItem>
+              {projectId && (
+                <DropdownMenuItem onSelect={() => setMarketplaceOpen(true)}>
+                  <Store className="size-4 shrink-0 text-primary" />
+                  <span>{isFa ? "دانلود از مارکت‌پلیس..." : "From Marketplace..."}</span>
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
         <Button variant="ghost" size="icon-xs" onClick={() => void upload(targetFolder())} title={t("files.upload")} aria-label={t("files.upload")}>
           <Upload />
@@ -396,7 +416,12 @@ export function FileTree({ onOpen }: { /** Called after a file is chosen (a phon
               ? ([
                   { key: "newFile", label: t("files.newFile"), icon: <FilePlus />, onSelect: () => startNew("newFile", entry.path) },
                   { key: "newFolder", label: t("files.newFolder"), icon: <FolderPlus />, onSelect: () => startNew("newFolder", entry.path) },
-                  ...(!plainTypst ? ([{ key: "newComponent", label: t("files.newComponent"), icon: <PackagePlus />, onSelect: () => startNew("newComponent", entry.path) }] as MenuAction[]) : []),
+                  ...(!plainTypst
+                    ? ([
+                        { key: "newComponent", label: t("files.newComponent"), icon: <PackagePlus />, onSelect: () => startNew("newComponent", entry.path) },
+                        ...(projectId ? [{ key: "marketplace", label: isFa ? "دانلود از مارکت‌پلیس..." : "From Marketplace...", icon: <Store />, onSelect: () => setMarketplaceOpen(true) }] : []),
+                      ] as MenuAction[])
+                    : []),
                   { key: "upload", label: t("files.upload"), icon: <Upload />, onSelect: () => void upload(entry.path) },
                   "separator",
                 ] as MenuAction[])
@@ -503,7 +528,12 @@ export function FileTree({ onOpen }: { /** Called after a file is chosen (a phon
               actions={[
                 { key: "newFile", label: t("files.newFile"), icon: <FilePlus />, onSelect: () => startNew("newFile", "") },
                 { key: "newFolder", label: t("files.newFolder"), icon: <FolderPlus />, onSelect: () => startNew("newFolder", "") },
-                ...(!plainTypst ? ([{ key: "newComponent", label: t("files.newComponent"), icon: <PackagePlus />, onSelect: () => startNew("newComponent", "") }] as MenuAction[]) : []),
+                ...(!plainTypst
+                  ? ([
+                      { key: "newComponent", label: t("files.newComponent"), icon: <PackagePlus />, onSelect: () => startNew("newComponent", "") },
+                      ...(projectId ? [{ key: "marketplace", label: isFa ? "دانلود از مارکت‌پلیس..." : "From Marketplace...", icon: <Store />, onSelect: () => setMarketplaceOpen(true) }] : []),
+                    ] as MenuAction[])
+                  : []),
                 { key: "upload", label: t("files.upload"), icon: <Upload />, onSelect: () => void upload("") },
                 "separator",
                 { key: "paste", label: t("files.paste"), icon: <ClipboardPaste />, onSelect: () => void paste("") },
@@ -526,6 +556,24 @@ export function FileTree({ onOpen }: { /** Called after a file is chosen (a phon
       )}
 
       <DeleteDialog dialog={dialog} onClose={() => setDialog(null)} />
+      {!plainTypst && (
+        <MarketplaceDialog
+          open={marketplaceOpen}
+          onOpenChange={setMarketplaceOpen}
+          mode="project"
+          projectId={projectId}
+          onProjectInstalled={(folder) => {
+            setCollapsed((prev) => {
+              const next = new Set(prev)
+              const parent = parentOf(folder)
+              if (parent) next.delete(parent)
+              next.delete(folder)
+              return next
+            })
+            void store().registerProjectComponent(folder)
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -1,5 +1,8 @@
+id = "formatex-div"
 name = "div"
 version = "1.0.0"
+prefix = ""
+icon = "square-dashed"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

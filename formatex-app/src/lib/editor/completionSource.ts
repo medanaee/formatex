@@ -118,7 +118,7 @@ export function completionSource(getEnv: () => CompletionEnv, kind: "markdown" |
     return {
       from: result.from,
       options: toOptions(result.options, section),
-      validFor: activeTab ? /^[\w\-]*$/ : /^[\w\-#./"]*$/,
+      validFor: activeTab ? /^[\w-]*$/ : /^[\w\-#./":]*$/,
     }
   }
 }

@@ -2,7 +2,7 @@ export type ComponentKind = "inline" | "block"
 
 export function newComponentFiles(name: string, kind: ComponentKind): Record<string, string> {
   return {
-    "manifest.toml": `name = "${name}"\ntyp = "typst.typ"\nhtml = "html.tsx"\ncss = "html.css"\nschema = "schema.json"\ndocs = "docs.json"\n`,
+    "manifest.toml": `id = "custom-${name}"\nname = "${name}"\nversion = "1.0.0"\nprefix = "${name}"\ntyp = "typst.typ"\nhtml = "html.tsx"\ncss = "html.css"\nschema = "schema.json"\ndocs = "docs.json"\n# icon = "sparkles" # Lucide icon name (e.g. "terminal") or image file (e.g. "icon.svg")\n# readme = "README.md"\n`,
     "schema.json": JSON.stringify({ [name]: { kind, description: { en: "Custom component", fa: "کامپوننت اختصاصی" }, attrs: {} } }, null, 2) + "\n",
     "docs.json": JSON.stringify({ en: { about: `The <${name}> component.` }, fa: { about: `کامپوننت <${name}>.` }, example: { en: `<${name}>Content</${name}>`, fa: `<${name}>متن</${name}>` } }, null, 2) + "\n",
     "typst.typ": `#import "/src/kit.typ": *\n\n#let ${name}-tags = (\n  ${name}: (attrs, body) => ${kind === "block" ? "block(width:100%, body)" : "strong(body)"},\n)\n`,

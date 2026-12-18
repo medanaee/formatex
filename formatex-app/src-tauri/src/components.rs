@@ -44,19 +44,39 @@ struct Manifest {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentInfo {
+    /// Unique package identifier declared in manifest.toml (required, e.g. "formatex-alert").
+    pub id: String,
     pub name: String,
+    /// Package version declared in manifest.toml (required, e.g. "1.0.0").
+    pub version: String,
     /// "builtin", "user" or "store"
     pub origin: String,
     /// A built-in whose files on disk differ from the bundled version.
     pub modified: bool,
     pub enabled: bool,
     pub tags: Vec<String>,
+    /// Whether this component is interactive (HTML-side JS/client behavior).
+    pub interactive: bool,
+    /// Whether this component provides a Typst/PDF backend.
+    pub has_typ: bool,
+    /// Whether this component provides an HTML backend.
+    pub has_html: bool,
+    /// Optional author from manifest.toml.
+    pub author: Option<String>,
+    /// Optional short description from manifest.toml.
+    pub description: Option<String>,
+    /// Optional license from manifest.toml.
+    pub license: Option<String>,
+    /// Optional categories from manifest.toml.
+    pub categories: Vec<String>,
     /// Optional tag prefix assigned to this package (e.g. "ui-").
     pub prefix: Option<String>,
     /// Optional README file path declared in manifest.toml (e.g. "README.md").
     pub readme: Option<String>,
     /// Optional icon file path declared in manifest.toml (e.g. "icon.svg").
     pub icon: Option<String>,
+    /// Data URL (`data:image/svg+xml;base64,...` or `data:image/png;base64,...`) for the component's icon, when present.
+    pub icon_data: Option<String>,
     /// Why the component is left out of the registry (missing `-tags`, a tag declared twice, ...).
     pub problem: Option<String>,
 }
@@ -145,16 +165,18 @@ pub fn valid_name(name: &str) -> bool {
     Regex::new(r"^[a-z][a-z0-9-]{0,39}$").unwrap().is_match(name)
 }
 
-/// Validates an optional tag prefix (e.g. "ui-"). Empty clears the prefix; "f-" is reserved for Formatex built-ins.
-pub fn valid_prefix(prefix: &str, is_builtin: bool) -> Result<(), String> {
+/// Validates a package's mandatory `prefix` field in manifest.toml.
+/// Empty `""` is reserved for Formatex built-in/verified components (gives priority on bare tags);
+/// third-party/user components must declare a non-empty lowercase English prefix (e.g. `"ui"` -> `<ui:card>`).
+pub fn valid_prefix(prefix: &str, allows_empty: bool) -> Result<(), String> {
     if prefix.is_empty() {
-        return Ok(());
+        if allows_empty {
+            return Ok(());
+        }
+        return Err("Empty prefix \"\" is reserved for Formatex built-in components; declare a non-empty prefix (e.g. prefix = \"ui\")".into());
     }
-    if !Regex::new(r"^[a-z][a-z0-9-]{0,15}-$").unwrap().is_match(prefix) {
-        return Err("Prefix must start with a lowercase letter, contain only lowercase letters, digits or '-', and end with '-' (e.g. \"ui-\")".into());
-    }
-    if !is_builtin && prefix.starts_with("f-") {
-        return Err("Prefix \"f-\" is reserved for Formatex built-in components".into());
+    if !Regex::new(r"^[a-z][a-z0-9-]{0,15}$").unwrap().is_match(prefix) {
+        return Err("Prefix must start with a lowercase letter and contain only lowercase letters, digits or '-' (e.g. \"ui\")".into());
     }
     Ok(())
 }
@@ -216,15 +238,62 @@ fn safe_relative_asset(value: Option<&toml::Value>) -> Option<String> {
     Some(s.to_string())
 }
 
+/// Accepts either a safe relative image filename (e.g. `"icon.svg"`) or a Lucide icon name
+/// (e.g. `"terminal"`, `"triangle-alert"`, `"lucide:terminal"`).
+fn parse_icon_spec(value: Option<&toml::Value>) -> Option<String> {
+    let s = value.and_then(toml::Value::as_str)?.trim();
+    if s.is_empty() || s.contains("..") || s.contains('/') || s.contains('\\') {
+        return None;
+    }
+    if let Some(rest) = s.strip_prefix("lucide:") {
+        let name = rest.trim();
+        if !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            return Some(name.to_string());
+        }
+        return None;
+    }
+    if s.contains(':') {
+        return None;
+    }
+    Some(s.to_string())
+}
+
+fn read_icon_data_url(pkg_dir: &std::path::Path, name: &str, icon: &str) -> Option<String> {
+    use base64::Engine as _;
+    let mime = if icon.ends_with(".svg") {
+        "image/svg+xml"
+    } else if icon.ends_with(".png") {
+        "image/png"
+    } else if icon.ends_with(".webp") {
+        "image/webp"
+    } else if icon.ends_with(".jpg") || icon.ends_with(".jpeg") {
+        "image/jpeg"
+    } else {
+        return None;
+    };
+    let bytes = fs::read(pkg_dir.join(icon))
+        .ok()
+        .or_else(|| engine::file(&format!("components/{name}/{icon}")).map(|b| b.to_vec()))?;
+    let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
+    Some(format!("data:{mime};base64,{encoded}"))
+}
+
+const DIR_CORE: &str = "core";
+const DIR_MARKETPLACE: &str = "marketplace";
+const DIR_CUSTOM: &str = "custom";
+
 struct Entry {
     name: String,
     prefix: Option<String>,
     parsed: Parsed,
 }
 
-/// The text of `components/_registry.typ` for the components given, and the problems that left some of them out.
-fn generate_registry(entries: &[Entry]) -> String {
-    let mut out = String::from("#import \"/components/_catalog.typ\": *\n#let _pfx-tags(t, s, p) = t.pairs().map(((k, v)) => (if s.at(k, default: (:)).at(\"scoped\", default: false) { k } else { p + k }, v)).to-dict()\n");
+/// The text of `components/_registry.typ` for the components given, and ambiguous bare-tag traps when multiple prefixed packages collide.
+fn generate_registry(entries: &[Entry], ambiguous: &BTreeMap<String, Vec<String>>) -> String {
+    let mut out = String::from("#import \"/components/_catalog.typ\": *\n#let _pfx-tags(t, s, p) = t + t.pairs().filter(((k, _)) => not s.at(k, default: (:)).at(\"scoped\", default: false)).map(((k, v)) => (p + \":\" + k, v)).to-dict()\n");
+    if !ambiguous.is_empty() {
+        out += "#import \"/src/core.typ\": at-of\n";
+    }
     for entry in entries.iter().filter(|entry| entry.parsed.has_tags) {
         let mut names = vec![format!("{}-tags", entry.name)];
         if entry.parsed.rules { names.push(format!("{}-rules", entry.name)); }
@@ -233,19 +302,30 @@ fn generate_registry(entries: &[Entry]) -> String {
     }
     out += "#import \"/src/lib/schema.typ\": wrap-tags\n";
     let join = |parts: Vec<String>| std::iter::once("(:)".to_string()).chain(parts).collect::<Vec<_>>().join(" + ");
-    out += &format!(
-        "#let raw-tags = {}\n",
-        join(
+    // Merge prefixed packages first, then empty-prefix (Formatex) packages last so Formatex wins on bare tags.
+    let mut raw_parts: Vec<String> = entries
+        .iter()
+        .filter(|e| e.parsed.has_tags && e.prefix.is_some())
+        .map(|e| format!("_pfx-tags({}-tags, json(\"/components/{}/schema.json\"), {:?})", e.name, e.name, e.prefix.as_deref().unwrap()))
+        .chain(
             entries
                 .iter()
-                .filter(|e| e.parsed.has_tags)
-                .map(|e| match &e.prefix {
-                    Some(p) => format!("_pfx-tags({}-tags, json(\"/components/{}/schema.json\"), {:?})", e.name, e.name, p),
-                    None => format!("{}-tags", e.name),
-                })
-                .collect()
+                .filter(|e| e.parsed.has_tags && e.prefix.is_none())
+                .map(|e| format!("{}-tags", e.name)),
         )
-    );
+        .collect();
+    if !ambiguous.is_empty() {
+        let traps: Vec<String> = ambiguous
+            .iter()
+            .map(|(tag, prefixes)| {
+                let choices = prefixes.iter().map(|p| format!("<{p}:{tag}>")).collect::<Vec<_>>().join(" or ");
+                let msg = format!("Ambiguous tag <{tag}>: specify a prefix ({choices})");
+                format!("{tag:?}: (attrs, body) => assert(false, message: at-of(attrs) + {msg:?})")
+            })
+            .collect();
+        raw_parts.push(format!("({})", traps.join(", ")));
+    }
+    out += &format!("#let raw-tags = {}\n", join(raw_parts));
     out += "#let html-tags = wrap-tags(raw-tags, all-schemas)\n";
     out += &format!("#let scope-extras = {}\n", join(entries.iter().filter(|e| e.parsed.scope).map(|e| format!("{}-scope", e.name)).collect()));
     out += "#let all-rules(doc) = {\n";
@@ -281,12 +361,74 @@ impl ComponentLibrary {
         &self.dir
     }
 
-    /// Materializes every built-in component package into `<app data>/components/<name>/` so users and external editors
+    fn core_dir(&self) -> PathBuf {
+        self.dir.join(DIR_CORE)
+    }
+
+    fn marketplace_dir(&self) -> PathBuf {
+        self.dir.join(DIR_MARKETPLACE)
+    }
+
+    fn custom_dir(&self) -> PathBuf {
+        self.dir.join(DIR_CUSTOM)
+    }
+
+    /// Resolves the on-disk folder for a component package across `core/`, `marketplace/`, and `custom/`.
+    fn resolve_pkg_dir(&self, name: &str) -> PathBuf {
+        if builtin_source(name).is_some() {
+            return self.core_dir().join(name);
+        }
+        let custom = self.custom_dir().join(name);
+        if custom.is_dir() {
+            return custom;
+        }
+        let store = self.marketplace_dir().join(name);
+        if store.is_dir() {
+            return store;
+        }
+        custom
+    }
+
+    /// Ensures `core/`, `marketplace/`, and `custom/` exist and migrates any legacy flat `components/<name>/`
+    /// folders into the appropriate subfolder.
+    fn migrate_flat_layout(&self) {
+        let _ = fs::create_dir_all(self.core_dir());
+        let _ = fs::create_dir_all(self.marketplace_dir());
+        let _ = fs::create_dir_all(self.custom_dir());
+        let manifest: Manifest = fs::read_to_string(self.manifest_path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        let Ok(read) = fs::read_dir(&self.dir) else { return };
+        for item in read.flatten() {
+            let path = item.path();
+            if !path.is_dir() {
+                continue;
+            }
+            let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("").to_string();
+            if matches!(name.as_str(), DIR_CORE | DIR_MARKETPLACE | DIR_CUSTOM) || !valid_name(&name) {
+                continue;
+            }
+            let target_parent = if builtin_source(&name).is_some() {
+                self.core_dir()
+            } else if manifest.origins.get(&name).map(String::as_str) == Some("store") {
+                self.marketplace_dir()
+            } else {
+                self.custom_dir()
+            };
+            let dest = target_parent.join(&name);
+            if dest.exists() {
+                let _ = fs::remove_dir_all(&path);
+            } else {
+                let _ = fs::rename(&path, &dest);
+            }
+        }
+    }
+
+    /// Materializes every built-in component package into `<app data>/components/core/<name>/` so users and external editors
     /// can inspect and edit them directly. Unmodified built-ins auto-update on app upgrades; user-edited ones are preserved.
     fn seed_builtins(&self) {
         if fs::create_dir_all(&self.dir).is_err() {
             return;
         }
+        self.migrate_flat_layout();
         let mut manifest: Manifest = fs::read_to_string(self.manifest_path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         let mut manifest_dirty = false;
         for (name, _) in engine::builtin_components() {
@@ -295,7 +437,7 @@ impl ComponentLibrary {
                 continue;
             }
             let target_hash = fnv1a_package(&embedded);
-            let pkg_dir = self.dir.join(&name);
+            let pkg_dir = self.core_dir().join(&name);
             let current_hash = disk_package_hash(&pkg_dir);
             let should_write = match current_hash.as_deref() {
                 None => true,
@@ -331,15 +473,19 @@ impl ComponentLibrary {
         self.dir.join("manifest.json")
     }
 
-    /// Reads the user's components and the manifest from disk and regenerates the registry. Forgets the cached schema.
+    /// Reads components from `core/`, `marketplace/`, and `custom/` and regenerates the registry. Forgets the cached schema.
     pub fn reload(&self) {
-        let mut user = BTreeMap::new();
-        if let Ok(read) = fs::read_dir(&self.dir) {
-            for item in read.flatten() {
-                let path = item.path();
-                let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("").to_string();
-                if path.is_dir() && valid_name(&name) {
-                    user.insert(name, fs::read_to_string(path.join("typst.typ")).unwrap_or_default());
+        let mut user: BTreeMap<String, String> = BTreeMap::new();
+        let mut disk_origin: BTreeMap<String, &str> = BTreeMap::new();
+        for (subdir, bucket_origin) in [(self.core_dir(), "builtin"), (self.marketplace_dir(), "store"), (self.custom_dir(), "user")] {
+            if let Ok(read) = fs::read_dir(&subdir) {
+                for item in read.flatten() {
+                    let path = item.path();
+                    let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("").to_string();
+                    if path.is_dir() && valid_name(&name) {
+                        user.insert(name.clone(), fs::read_to_string(path.join("typst.typ")).unwrap_or_default());
+                        disk_origin.insert(name, bucket_origin);
+                    }
                 }
             }
         }
@@ -351,6 +497,8 @@ impl ComponentLibrary {
         let mut infos = Vec::new();
         let mut included = Vec::new();
         let mut declared: HashMap<String, String> = HashMap::new();
+        let mut declared_ids: HashMap<String, String> = HashMap::new();
+        let mut bare_owners: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for name in names {
             let source: &str = user.get(name).map(String::as_str).or_else(|| builtin.get(name).copied()).unwrap_or("");
             let mut parsed = parse(name, source);
@@ -364,70 +512,159 @@ impl ComponentLibrary {
             parsed.schema = contract.as_ref().is_some_and(|value| value.is_object());
             parsed.docs = self.package_file(name, "docs.json").is_some();
             parsed.interactive = package_manifest.as_ref().and_then(|value| value.get("interactive")).and_then(toml::Value::as_bool) == Some(true);
-            let pkg_prefix = manifest.prefixes.get(name).filter(|p| !p.is_empty()).cloned();
+            let manifest_prefix = package_manifest
+                .as_ref()
+                .and_then(|value| value.get("prefix"))
+                .and_then(toml::Value::as_str)
+                .map(|s| s.trim().to_string());
+            let pkg_prefix = manifest_prefix
+                .as_deref()
+                .filter(|p| !p.is_empty())
+                .map(str::to_string)
+                .or_else(|| manifest.prefixes.get(name).filter(|p| !p.is_empty()).cloned());
+            let mut top_level_tags: Vec<String> = Vec::new();
+            let mut qualified_tags: Vec<String> = Vec::new();
             if let Some(object) = contract.as_ref().and_then(|value| value.as_object()) {
-                parsed.tags = object
-                    .iter()
-                    .map(|(tag, spec)| {
-                        let is_scoped = spec.get("scoped").and_then(serde_json::Value::as_bool) == Some(true);
-                        match (&pkg_prefix, is_scoped) {
-                            (Some(p), false) => format!("{p}{tag}"),
-                            _ => tag.clone(),
-                        }
-                    })
-                    .collect();
+                parsed.tags = object.keys().cloned().collect();
+                for (tag, spec) in object {
+                    if spec.get("scoped").and_then(serde_json::Value::as_bool) == Some(true) {
+                        continue;
+                    }
+                    top_level_tags.push(tag.clone());
+                    qualified_tags.push(match &pkg_prefix {
+                        Some(p) => format!("{p}:{tag}"),
+                        None => tag.clone(),
+                    });
+                }
             }
+            let pkg_id = package_manifest
+                .as_ref()
+                .and_then(|value| value.get("id"))
+                .and_then(toml::Value::as_str)
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty());
+            let version = package_manifest
+                .as_ref()
+                .and_then(|value| value.get("version"))
+                .and_then(toml::Value::as_str)
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty());
+            let has_html = html_enabled && self.package_file(name, "html.tsx").is_some();
+            let has_typ = parsed.has_tags;
+            let is_builtin = builtin.contains_key(name);
+            let allows_empty_prefix = is_builtin
+                || package_manifest.as_ref().and_then(|v| v.get("verified")).and_then(toml::Value::as_bool) == Some(true);
             let enabled = !manifest.disabled.contains(name);
             let mut problem = None;
             if package_manifest.is_none() {
                 problem = Some("manifest.toml must contain a valid component manifest".into());
-            } else if !parsed.has_tags && (!html_enabled || self.package_file(name, "html.tsx").is_none()) {
+            } else if pkg_id.is_none() {
+                problem = Some(format!("manifest.toml must declare a unique id (e.g. id = \"my-{name}\")"));
+            } else if version.is_none() {
+                problem = Some("manifest.toml must declare a version (e.g. version = \"1.0.0\")".into());
+            } else if manifest_prefix.is_none() {
+                problem = Some("manifest.toml must declare a prefix (e.g. prefix = \"ui\")".into());
+            } else if let Err(prefix_err) = valid_prefix(manifest_prefix.as_deref().unwrap_or(""), allows_empty_prefix) {
+                problem = Some(prefix_err);
+            } else if !has_typ && !has_html {
                 problem = Some("a package needs typst.typ or html.tsx".into());
             } else if !parsed.schema {
                 problem = Some("schema.json must contain the tag schemas".into());
             } else if enabled {
-                if let Some(clash) = parsed.tags.iter().find_map(|tag| declared.get(tag).map(|other| (tag, other))) {
+                if let Some(other) = pkg_id.as_deref().and_then(|id| declared_ids.get(id)) {
+                    problem = Some(format!("the component id `{}` is already declared by `{}`", pkg_id.as_deref().unwrap_or(""), other));
+                } else if let Some(clash) = qualified_tags.iter().find_map(|tag| declared.get(tag).map(|other| (tag, other))) {
                     problem = Some(format!("the tag <{}> is already declared by `{}`", clash.0, clash.1));
                 }
             }
-            let origin = if builtin.contains_key(name) {
+            let origin = if is_builtin {
                 "builtin".to_string()
+            } else if let Some(&bucket) = disk_origin.get(name) {
+                bucket.to_string()
             } else {
                 manifest.origins.get(name).cloned().unwrap_or_else(|| "user".to_string())
             };
-            let modified = builtin.contains_key(name)
-                && disk_package_hash(&self.dir.join(name)).as_deref() != Some(builtin_package_hash(name).as_str());
-            let prefix = manifest.prefixes.get(name).filter(|p| !p.is_empty()).cloned();
+            let pkg_dir = self.resolve_pkg_dir(name);
+            let modified = is_builtin
+                && disk_package_hash(&pkg_dir).as_deref() != Some(builtin_package_hash(name).as_str());
+            let prefix = pkg_prefix.clone();
             let readme = safe_relative_asset(package_manifest.as_ref().and_then(|v| v.get("readme")));
-            let icon = safe_relative_asset(package_manifest.as_ref().and_then(|v| v.get("icon")));
+            let icon = parse_icon_spec(package_manifest.as_ref().and_then(|v| v.get("icon")));
+            let icon_data = icon.as_deref().and_then(|file| read_icon_data_url(&pkg_dir, name, file));
+            let opt_str = |key: &str| {
+                package_manifest
+                    .as_ref()
+                    .and_then(|v| v.get(key))
+                    .and_then(toml::Value::as_str)
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+            };
+            let categories = package_manifest
+                .as_ref()
+                .and_then(|v| v.get("categories"))
+                .and_then(toml::Value::as_array)
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|v| v.as_str().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()))
+                        .collect()
+                })
+                .unwrap_or_default();
             infos.push(ComponentInfo {
+                id: pkg_id.clone().unwrap_or_default(),
                 name: name.clone(),
+                version: version.unwrap_or_default(),
                 origin,
                 modified,
                 enabled,
                 tags: parsed.tags.clone(),
+                interactive: parsed.interactive,
+                has_typ,
+                has_html,
+                author: opt_str("author"),
+                description: opt_str("description"),
+                license: opt_str("license"),
+                categories,
                 prefix,
                 readme,
                 icon,
+                icon_data,
                 problem: problem.clone(),
             });
             if enabled && problem.is_none() {
-                for tag in &parsed.tags {
+                if let Some(id) = pkg_id {
+                    declared_ids.insert(id, name.clone());
+                }
+                for tag in &qualified_tags {
                     declared.insert(tag.clone(), name.clone());
+                }
+                for tag in &top_level_tags {
+                    bare_owners.entry(tag.clone()).or_default().push(pkg_prefix.clone().unwrap_or_default());
                 }
                 included.push(Entry { name: name.clone(), prefix: pkg_prefix, parsed });
             }
         }
 
-        let registry = generate_registry(&included);
+        // Bare top-level tags claimed by 2+ non-empty-prefix packages (with no Formatex `""` owner) are ambiguous.
+        let ambiguous: BTreeMap<String, Vec<String>> = bare_owners
+            .into_iter()
+            .filter(|(_, owners)| owners.len() > 1 && !owners.iter().any(|p| p.is_empty()))
+            .collect();
+
+        let registry = generate_registry(&included, &ambiguous);
         let sum = |values: Vec<String>| std::iter::once("(:)".to_string()).chain(values).collect::<Vec<_>>().join(" + ");
         let schema_expr = |entry: &Entry| match &entry.prefix {
             Some(p) => format!("_pfx-schema(json(\"/components/{}/schema.json\"), {:?})", entry.name, p),
             None => format!("json(\"/components/{}/schema.json\")", entry.name),
         };
+        let ordered_schema_parts: Vec<String> = included
+            .iter()
+            .filter(|e| e.parsed.schema && e.prefix.is_some())
+            .map(schema_expr)
+            .chain(included.iter().filter(|e| e.parsed.schema && e.prefix.is_none()).map(schema_expr))
+            .collect();
         let mut catalog = format!(
-            "// Generated data-only catalog.\n#let _pfx-schema(s, p) = s.pairs().map(((k, v)) => (if v.at(\"scoped\", default: false) {{ k }} else {{ p + k }}, v)).to-dict()\n#let all-schemas = {}\n#let component-tags = ({})\n#let component-docs = ({})\n",
-            sum(included.iter().filter(|entry| entry.parsed.schema).map(schema_expr).collect()),
+            "// Generated data-only catalog.\n#let _pfx-schema(s, p) = s + s.pairs().filter(((_, v)) => not v.at(\"scoped\", default: false)).map(((k, v)) => (p + \":\" + k, v)).to-dict()\n#let all-schemas = {}\n#let component-tags = ({})\n#let component-docs = ({})\n",
+            sum(ordered_schema_parts),
             included.iter().map(|entry| format!("{}: ({}).keys()", entry.name, schema_expr(entry))).collect::<Vec<_>>().join(", "),
             included.iter().filter(|entry| entry.parsed.docs).map(|entry| format!("{}: json(\"/components/{}/docs.json\")", entry.name, entry.name)).collect::<Vec<_>>().join(", ")
         );
@@ -485,16 +722,38 @@ impl ComponentLibrary {
         self.package_file(name, "typst.typ")
     }
 
+    pub fn readme_source(&self, name: &str) -> Option<String> {
+        if !valid_name(name) {
+            return None;
+        }
+        let manifest_text = self.package_file(name, "manifest.toml")?;
+        let manifest = toml::from_str::<toml::Value>(&manifest_text).ok()?;
+        let file = safe_relative_asset(manifest.get("readme"))?;
+        fs::read_to_string(self.resolve_pkg_dir(name).join(&file))
+            .ok()
+            .or_else(|| engine::file(&format!("components/{name}/{file}")).and_then(|b| std::str::from_utf8(b).ok()).map(str::to_string))
+    }
+
     pub fn package_file(&self, name: &str, file: &str) -> Option<String> {
         if !valid_name(name) || !COMPONENT_FILES.contains(&file) { return None; }
-        fs::read_to_string(self.dir.join(name).join(file)).ok().or_else(|| engine::file(&format!("components/{name}/{file}")).and_then(|bytes| std::str::from_utf8(bytes).ok()).map(str::to_string))
+        fs::read_to_string(self.resolve_pkg_dir(name).join(file)).ok().or_else(|| engine::file(&format!("components/{name}/{file}")).and_then(|bytes| std::str::from_utf8(bytes).ok()).map(str::to_string))
     }
 
     pub fn save_file(&self, name: &str, file: &str, source: &str, origin: &str) -> Result<(), String> {
         if !valid_name(name) || !COMPONENT_FILES.contains(&file) { return Err("Invalid component package path".into()); }
-        fs::create_dir_all(self.dir.join(name)).map_err(|error| error.to_string())?;
-        fs::write(self.dir.join(name).join(file), source).map_err(|error| error.to_string())?;
-        if builtin_source(name).is_none() { self.write_manifest(|manifest| { manifest.origins.insert(name.to_string(), origin.to_string()); })?; }
+        let pkg_dir = if builtin_source(name).is_some() {
+            self.core_dir().join(name)
+        } else if origin == "store" || self.marketplace_dir().join(name).is_dir() {
+            self.marketplace_dir().join(name)
+        } else {
+            self.custom_dir().join(name)
+        };
+        fs::create_dir_all(&pkg_dir).map_err(|error| error.to_string())?;
+        fs::write(pkg_dir.join(file), source).map_err(|error| error.to_string())?;
+        if builtin_source(name).is_none() {
+            let effective_origin = if pkg_dir.starts_with(self.marketplace_dir()) { "store" } else { origin };
+            self.write_manifest(|manifest| { manifest.origins.insert(name.to_string(), effective_origin.to_string()); })?;
+        }
         self.reload();
         Ok(())
     }
@@ -515,9 +774,9 @@ impl ComponentLibrary {
         if !valid_name(name) {
             return Err(format!("invalid component name {name:?}"));
         }
-        let path = self.dir.join(name);
         let embedded = builtin_package_files(name);
         if !embedded.is_empty() {
+            let path = self.core_dir().join(name);
             fs::create_dir_all(&path).map_err(|e| e.to_string())?;
             for (file, bytes) in &embedded {
                 fs::write(path.join(file), bytes).map_err(|e| e.to_string())?;
@@ -530,14 +789,16 @@ impl ComponentLibrary {
                 m.seeded_hashes.insert(name.to_string(), target_hash);
             })?;
         } else {
-            if path.exists() {
-                for file in COMPONENT_FILES {
-                    let target = path.join(file);
-                    if target.is_file() {
-                        fs::remove_file(target).map_err(|e| e.to_string())?;
+            for path in [self.custom_dir().join(name), self.marketplace_dir().join(name)] {
+                if path.exists() {
+                    for file in COMPONENT_FILES {
+                        let target = path.join(file);
+                        if target.is_file() {
+                            fs::remove_file(target).map_err(|e| e.to_string())?;
+                        }
                     }
+                    let _ = fs::remove_dir_all(&path);
                 }
-                let _ = fs::remove_dir_all(&path);
             }
             self.write_manifest(|m| {
                 m.origins.remove(name);
@@ -571,7 +832,7 @@ impl ComponentLibrary {
             return Err(format!("invalid component name {name:?}"));
         }
         valid_prefix(prefix, false)?;
-        let dest = self.dir.join(name);
+        let dest = self.marketplace_dir().join(name);
         fs::create_dir_all(&dest).map_err(|e| e.to_string())?;
         for (file, content) in files {
             fs::write(dest.join(file), content).map_err(|e| e.to_string())?;
@@ -721,6 +982,11 @@ pub fn component_packages(engine: State<'_, Arc<Engine>>) -> BTreeMap<String, BT
 }
 
 #[tauri::command]
+pub fn component_readme(engine: State<'_, Arc<Engine>>, name: String) -> Option<String> {
+    engine.components.readme_source(&name)
+}
+
+#[tauri::command]
 pub fn component_source(engine: State<'_, Arc<Engine>>, name: String, file: Option<String>) -> Result<SourceOutput, String> {
     let file = file.as_deref().unwrap_or("typst.typ");
     let source = engine.components.package_file(&name, file).unwrap_or_default();
@@ -779,6 +1045,17 @@ pub fn components_dir(engine: State<'_, Arc<Engine>>) -> String {
     engine.components.dir().to_string_lossy().into_owned()
 }
 
+/// Opens the global components directory in the OS file manager.
+#[tauri::command]
+pub fn components_open_dir(app: tauri::AppHandle, engine: State<'_, Arc<Engine>>) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = engine.components.dir();
+    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    app.opener()
+        .open_path(dir.to_string_lossy().into_owned(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 /// Sets the user's themes (from the app settings): they appear in the engine, in `theme = "..."` and in the schema.
 #[tauri::command]
 pub async fn themes_set(engine: State<'_, Arc<Engine>>, themes: BTreeMap<String, UserTheme>) -> Result<CheckOutput, String> {
@@ -825,7 +1102,7 @@ mod tests {
     use super::*;
 
     fn package(library: &ComponentLibrary, name: &str, tag: &str) {
-        library.save_file(name, "manifest.toml", &format!("name = \"{name}\"\n"), "user").unwrap();
+        library.save_file(name, "manifest.toml", &format!("id = \"test-{name}\"\nname = \"{name}\"\nversion = \"1.0.0\"\nprefix = \"{name}\"\n"), "user").unwrap();
         library.save_file(name, "schema.json", &format!(r#"{{"{tag}":{{"kind":"inline","attrs":{{}}}}}}"#), "user").unwrap();
         library.save_file(name, "docs.json", "{}", "user").unwrap();
     }
@@ -846,7 +1123,7 @@ mod tests {
             Entry { name: "alert".into(), parsed: parse("alert", "#let alert-tags = (\n  alert: 1,\n)\n#let alert-schema = (:)\n#let alert-docs = (:)\n") },
             Entry { name: "lists".into(), parsed: parse("lists", "#let lists-tags = (:)\n#let lists-rules(doc) = doc\n#let lists-scope = (:)\n") },
         ];
-        let registry = generate_registry(&entries);
+        let registry = generate_registry(&entries, &BTreeMap::new());
         assert!(registry.contains("#import \"/components/alert/typst.typ\": alert-tags\n"));
         assert!(registry.contains("#import \"/components/lists/typst.typ\": lists-tags, lists-rules, lists-scope\n"));
         assert!(registry.contains("#let raw-tags = (:) + alert-tags + lists-tags\n"));
@@ -898,13 +1175,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("formatex-lib3-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let library = ComponentLibrary::new(dir.clone());
-        assert!(dir.join("alert").join("typst.typ").is_file());
-        assert!(dir.join("terminal").join("schema.json").is_file());
+        assert!(dir.join("core").join("alert").join("typst.typ").is_file());
+        assert!(dir.join("core").join("terminal").join("schema.json").is_file());
         let alert = library.list().into_iter().find(|c| c.name == "alert").unwrap();
         assert!(!alert.modified);
 
         // Editing a built-in on disk marks it modified; delete reverts it cleanly.
-        let path = dir.join("alert").join("html.css");
+        let path = dir.join("core").join("alert").join("html.css");
         let original = fs::read_to_string(&path).unwrap();
         fs::write(&path, format!("{original}\n/* user edit */\n")).unwrap();
         library.reload();
@@ -912,12 +1189,11 @@ mod tests {
         library.delete("alert").unwrap();
         assert!(!library.list().into_iter().find(|c| c.name == "alert").unwrap().modified);
 
-        // "f-" prefix is reserved for built-ins.
-        assert!(valid_prefix("f-", false).is_err());
-        assert!(valid_prefix("f-ui-", false).is_err());
-        assert!(valid_prefix("f-", true).is_ok());
-        assert!(valid_prefix("ui-", false).is_ok());
-        assert!(valid_prefix("", false).is_ok());
+        // Empty "" prefix is reserved for Formatex built-ins; third-party must declare a non-empty prefix.
+        assert!(valid_prefix("", false).is_err());
+        assert!(valid_prefix("", true).is_ok());
+        assert!(valid_prefix("ui", false).is_ok());
+        assert!(valid_prefix("UI", false).is_err());
 
         let _ = fs::remove_dir_all(dir);
     }

@@ -1,5 +1,8 @@
+id = "formatex-grid"
 name = "grid"
 version = "1.0.0"
+prefix = ""
+icon = "layout-grid"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

@@ -17,6 +17,12 @@
         "default": "",
         "doc": { "en": "Accent color for markers and rail.", "fa": "رنگ تأکیدی برای نشانگرها و خط عمودی." }
       },
+      "dir": {
+        "type": "enum",
+        "values": ["auto", "rtl", "ltr"],
+        "default": "auto",
+        "doc": { "en": "Text and rail direction.", "fa": "جهت متن و خط عمودی." }
+      },
       "caption": {
         "type": "string",
         "default": "",

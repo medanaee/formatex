@@ -172,7 +172,7 @@ const rtlLine = Decoration.line({ attributes: { dir: "rtl" } })
 const LEADING_MD_RE = /^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+(?:\[[ xX]\]\s+)?|(?:\d+|[۰-۹]+)[.)]\s+|\|\s*)?/
 const RTL_CHAR_RE = /[\p{Script=Arabic}\u200F\u061C]/u
 const LTR_CHAR_RE = /[A-Za-z\u200E]/
-const PURE_MARKUP_RE = /^\s*(?:<\/?[A-Za-z][\w-]*(?:"[^"\n]*"|'[^'\n]*'|[^<>"'\n])*>\s*|\{[^{}\n]*\}\s*|<!--[\s\S]*?-->\s*|[-*_]{3,}\s*|\$\$?\s*|%%\s*)$/
+const PURE_MARKUP_RE = /^\s*(?:<\/?[A-Za-z][\w-]*(?::[A-Za-z][\w-]*)?(?:"[^"\n]*"|'[^'\n]*'|[^<>"'\n])*>\s*|\{[^{}\n]*\}\s*|<!--[\s\S]*?-->\s*|[-*_]{3,}\s*|\$\$?\s*|%%\s*)$/
 
 /** Detects the natural writing direction of a Markdown prose line after ignoring syntax markers and inline code/tags. */
 export function detectMarkdownLineDir(rawLine: string, fallback: "rtl" | "ltr" = "ltr"): "rtl" | "ltr" {

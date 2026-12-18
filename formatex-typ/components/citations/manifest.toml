@@ -1,5 +1,8 @@
+id = "formatex-citations"
 name = "citations"
 version = "1.0.0"
+prefix = ""
+icon = "book-marked"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

@@ -1,5 +1,8 @@
+id = "formatex-terminal"
 name = "terminal"
-version = "2.0.0"
+version = "1.0.0"
+prefix = ""
+icon = "terminal"
 description = "Minimal, theme-harmonious terminal and CLI session component for Formatex with distinct command, output, comment, and section tags."
 
 typ = "typst.typ"

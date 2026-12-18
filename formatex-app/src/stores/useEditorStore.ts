@@ -28,6 +28,8 @@ import {
   type ProjectFs,
 } from "@/lib/projects"
 import { componentsApi } from "@/lib/components/api"
+import { normalizeComponentFolder, readComponentList, writeComponentList } from "@/lib/editor/componentList"
+import { TOML_FORMAT } from "@/lib/editor/settingsFormat"
 import type { ProjectKind } from "@/lib/db/types"
 import { changeProjectKind, initTypstProject, TYPST_MAIN_FILE } from "@/lib/projects/projectKind"
 import { editorPaths, shrankSuspiciously, watchProject, type ProjectChange } from "@/lib/projects/watch"
@@ -95,6 +97,8 @@ interface EditorState {
   createFile: (parent: string, name: string, text?: string) => Promise<string>
   createFolder: (parent: string, name: string) => Promise<void>
   createComponent: (parent: string, name: string) => Promise<string>
+  refreshFiles: () => Promise<void>
+  registerProjectComponent: (folder: string) => Promise<void>
   rename: (path: string, newName: string) => Promise<void>
   remove: (path: string) => Promise<void>
   /** Deletes several files and folders at once (the main file and config.toml stay). */
@@ -624,7 +628,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       const ident = tag.replace(/[^a-z0-9-]/g, "-")
       await fs?.createDir(folder)
       const templateFiles: Record<string, string> = {
-        "manifest.toml": `name = "${tag}"\nversion = "1.0.0"\ntyp = "typst.typ"\nhtml = "html.tsx"\ncss = "html.css"\nschema = "schema.json"\ndocs = "docs.json"\n`,
+        "manifest.toml": `id = "local-${tag}"\nname = "${tag}"\nversion = "1.0.0"\nprefix = "${tag}"\ntyp = "typst.typ"\nhtml = "html.tsx"\ncss = "html.css"\nschema = "schema.json"\ndocs = "docs.json"\n`,
         "schema.json": JSON.stringify(
           {
             [tag]: {
@@ -671,6 +675,37 @@ export const useEditorStore = create<EditorState>()((set, get) => {
       touch()
       await get().select(joinPath(folder, "typst.typ"))
       return folder
+    },
+
+    refreshFiles: async () => {
+      await refreshFiles()
+      touch()
+      get().compile()
+    },
+
+    registerProjectComponent: async (folder) => {
+      const clean = normalizeComponentFolder(folder)
+      // Drop any stale in-memory file copies inside the updated component folder so the compiler & UI read the new files from disk.
+      set((state) => ({
+        texts: Object.fromEntries(Object.entries(state.texts).filter(([path]) => path !== clean && !path.startsWith(`${clean}/`))),
+      }))
+      await refreshFiles()
+      try {
+        const configText = await get().load(CONFIG_FILE)
+        const value = TOML_FORMAT.get(configText, "", "components")
+        const listed = readComponentList(value)
+        if (listed !== null) {
+          const existing = new Set(listed.map(normalizeComponentFolder))
+          if (!existing.has(clean)) {
+            const next = TOML_FORMAT.set(configText, "", "components", writeComponentList([...listed, clean], TOML_FORMAT.string))
+            get().edit(CONFIG_FILE, next)
+          }
+        }
+      } catch {
+        // Project without a readable config.toml (e.g. plain Typst)
+      }
+      touch()
+      get().compile()
     },
 
     rename: async (path, newName) => {

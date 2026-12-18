@@ -1,5 +1,8 @@
+id = "formatex-accordion"
 name = "accordion"
 version = "1.0.0"
+prefix = ""
+icon = "list-collapse"
 typ = false
 html = "html.tsx"
 css = "html.css"

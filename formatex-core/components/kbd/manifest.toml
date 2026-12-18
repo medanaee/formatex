@@ -1,5 +1,8 @@
+id = "formatex-kbd"
 name = "kbd"
 version = "1.0.0"
+prefix = ""
+icon = "keyboard"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

@@ -1,5 +1,8 @@
+id = "formatex-space"
 name = "space"
 version = "1.0.0"
+prefix = ""
+icon = "move-vertical"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

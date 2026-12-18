@@ -1,5 +1,8 @@
+id = "formatex-stat"
 name = "stat"
 version = "1.0.0"
+prefix = ""
+icon = "trending-up"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

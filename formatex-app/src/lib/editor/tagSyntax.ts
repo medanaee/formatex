@@ -62,7 +62,7 @@ function readAttrs(text: string, option: boolean): Attrs {
 
 /** `<alert type="tip">` → name and attributes; `null` when the text is not an opening tag. */
 export function parseOpenTag(text: string): OpenTag | null {
-  const match = /^<([A-Za-z][\w-]*)([\s\S]*?)(\/?)>$/.exec(text.trim())
+  const match = /^<([A-Za-z][\w-]*(?::[A-Za-z][\w-]*)?)([\s\S]*?)(\/?)>$/.exec(text.trim())
   if (!match) return null
   return { name: match[1], attrs: readAttrs(match[2], false), selfClosing: match[3] === "/" }
 }

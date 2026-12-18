@@ -1,5 +1,8 @@
+id = "formatex-tabs"
 name = "tabs"
 version = "1.0.0"
+prefix = ""
+icon = "panels-top-left"
 typ = false
 html = "html.tsx"
 css = "html.css"

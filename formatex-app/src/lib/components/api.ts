@@ -8,19 +8,39 @@ export const COMPONENT_FILES = ["typst.typ", "html.tsx", "html.css", "schema.jso
 export type ComponentFile = typeof COMPONENT_FILES[number]
 
 export interface ComponentInfo {
+  /** Unique package identifier declared in manifest.toml (required, e.g. "formatex-alert"). */
+  id?: string
   name: string
+  /** Required package version from manifest.toml (e.g. "1.0.0"). */
+  version?: string
   origin: ComponentOrigin
   /** A built-in that the user replaced with their own version. */
   modified: boolean
   enabled: boolean
   /** The tags the component declares. */
   tags: string[]
+  /** Whether the HTML implementation hydrates as an interactive island. */
+  interactive?: boolean
+  /** Whether the package provides a Typst/PDF implementation. */
+  hasTyp?: boolean
+  /** Whether the package provides an HTML/TSX implementation. */
+  hasHtml?: boolean
+  /** Optional author from manifest.toml. */
+  author?: string | null
+  /** Optional short description from manifest.toml. */
+  description?: string | null
+  /** Optional license from manifest.toml. */
+  license?: string | null
+  /** Optional category labels from manifest.toml. */
+  categories?: string[]
   /** Optional tag prefix assigned to this package (e.g. "ui-"). "f-" is reserved for built-ins. */
   prefix?: string | null
   /** Optional README file path declared in manifest.toml (e.g. "README.md"). */
   readme?: string | null
   /** Optional icon file path declared in manifest.toml (e.g. "icon.svg"). */
   icon?: string | null
+  /** Data URL for the component's icon when present. */
+  iconData?: string | null
   /** Why the component is left out of the registry, when it is. */
   problem: string | null
 }
@@ -50,6 +70,7 @@ async function invoke<T>(command: string, args: Record<string, unknown> = {}): P
 export const componentsApi = {
   list: (): Promise<ComponentInfo[]> => (isTauri() ? invoke("components_list") : web.list()),
   source: (name: string, file: ComponentFile = "typst.typ"): Promise<ComponentSource> => (isTauri() ? invoke("component_source", { name, file }) : web.source(name, file)),
+  readme: (name: string): Promise<string | null> => (isTauri() ? invoke("component_readme", { name }) : Promise.resolve(null)),
   /** Saves (or creates) a component. `origin` is "user", or "store" for one that was downloaded. */
   save: (name: string, source: string, origin: ComponentOrigin = "user", file: ComponentFile = "typst.typ"): Promise<CheckOutput> =>
     isTauri() ? invoke("component_save", { name, source, origin, file }) : web.save(name, source, file),
@@ -60,6 +81,7 @@ export const componentsApi = {
   setPrefix: (name: string, prefix: string): Promise<CheckOutput> =>
     isTauri() ? invoke("component_set_prefix", { name, prefix }) : Promise.resolve({ ok: true, diagnostics: [] }),
   dir: (): Promise<string | null> => (isTauri() ? invoke("components_dir") : Promise.resolve(null)),
+  openDir: (): Promise<void> => (isTauri() ? invoke("components_open_dir") : Promise.resolve()),
   /** The schema of every enabled tag, the user's included (the app only). */
   schema: (): Promise<Schema> => invoke("engine_schema"),
   /** The schema as one project sees it: the same, plus the tags of the component files the project lists in `components`. `null` when it cannot be read right now. */

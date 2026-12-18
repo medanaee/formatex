@@ -1,5 +1,8 @@
+id = "formatex-reveal"
 name = "reveal"
 version = "1.0.0"
+prefix = ""
+icon = "eye"
 typ = false
 html = "html.tsx"
 css = "html.css"

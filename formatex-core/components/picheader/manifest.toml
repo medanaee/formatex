@@ -1,5 +1,8 @@
+id = "formatex-picheader"
 name = "picheader"
 version = "1.0.0"
+prefix = ""
+icon = "image-plus"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

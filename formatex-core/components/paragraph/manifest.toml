@@ -1,5 +1,8 @@
+id = "formatex-paragraph"
 name = "paragraph"
 version = "1.0.0"
+prefix = ""
+icon = "pilcrow"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

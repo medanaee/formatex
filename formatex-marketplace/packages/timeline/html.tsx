@@ -1,13 +1,13 @@
-import { digits, hueOf, resolveDir, textOf } from "formatex"
+import { digits, flowDir, hueOf } from "formatex"
 
 function Timeline({ node, context }: { node: any; context: any }) {
   const p = context.props(node) ?? {}
   const items = (node.children ?? []).filter((c: any) => c.name === "milestone")
-  const dir = resolveDir("auto", items[0] ? textOf(items[0]) : "", context.language)
+  const dir = flowDir(p.dir)
+  const isFa = dir === "rtl" || (dir !== "ltr" && context.language === "fa")
   const tint = hueOf(p.color ? String(p.color) : "", "var(--accent)")
   const caption = p.caption ? String(p.caption).trim() : ""
   const num = context.numbers?.get(node.key)
-  const isFa = dir === "rtl"
   const numLabel = num !== undefined ? `${isFa ? "خط زمانی" : "Timeline"} ${digits(num, isFa)}` : ""
 
   return (

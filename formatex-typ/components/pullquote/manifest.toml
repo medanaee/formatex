@@ -1,5 +1,8 @@
+id = "formatex-pullquote"
 name = "pullquote"
 version = "1.0.0"
+prefix = ""
+icon = "quote"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

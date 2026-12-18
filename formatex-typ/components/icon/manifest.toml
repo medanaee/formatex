@@ -1,5 +1,8 @@
+id = "formatex-icon"
 name = "icon"
 version = "1.0.0"
+prefix = ""
+icon = "sparkles"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

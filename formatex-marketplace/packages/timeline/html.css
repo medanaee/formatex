@@ -1,5 +1,6 @@
 .fx-timeline-wrap {
   margin-block: var(--fx-gap-block, 0.85em);
+  text-align: start;
 }
 .fx-timeline {
   list-style: none;
@@ -44,6 +45,12 @@
 .fx-timeline-title {
   font-weight: 700;
   color: var(--heading);
+}
+.fx-timeline-body {
+  text-align: start;
+}
+.fx-timeline-body p {
+  text-align: start;
 }
 .fx-timeline-body > :first-child { margin-top: 0; }
 .fx-timeline-body > :last-child { margin-bottom: 0; }

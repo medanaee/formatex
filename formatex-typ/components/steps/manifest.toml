@@ -1,5 +1,8 @@
+id = "formatex-steps"
 name = "steps"
 version = "1.0.0"
+prefix = ""
+icon = "list-checks"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

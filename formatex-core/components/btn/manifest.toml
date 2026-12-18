@@ -1,5 +1,8 @@
+id = "formatex-btn"
 name = "btn"
 version = "1.0.0"
+prefix = ""
+icon = "mouse-pointer-click"
 typ = false
 html = "html.tsx"
 css = "html.css"

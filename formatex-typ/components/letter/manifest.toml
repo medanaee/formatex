@@ -1,5 +1,8 @@
+id = "formatex-letter"
 name = "letter"
 version = "1.0.0"
+prefix = ""
+icon = "mail"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

@@ -83,10 +83,16 @@ pub fn tag(text: &str, at: usize, base: usize) -> Result<Option<Tag>, (usize, St
     let start_name = p;
     while p < text.len() && (text.as_bytes()[p].is_ascii_alphanumeric() || text.as_bytes()[p] == b'-') { p += 1; }
     if p == start_name || !text.as_bytes()[start_name].is_ascii_alphabetic() { return Ok(None); }
+    // Optional namespace prefix: `<prefix:tag>` (e.g. `<f:terminal>`). Autolinks (`https://...`, `mailto:a@b`) fail because `://` is not alphabetic and `@`/`.` fail the boundary check below.
+    if text.as_bytes().get(p) == Some(&b':') {
+        let after_colon = p + 1;
+        if text.as_bytes().get(after_colon).is_some_and(u8::is_ascii_alphabetic) {
+            p = after_colon;
+            while p < text.len() && (text.as_bytes()[p].is_ascii_alphanumeric() || text.as_bytes()[p] == b'-') { p += 1; }
+        }
+    }
     if !matches!(text.as_bytes().get(p), Some(b'>' | b'/' | b' ' | b'\t' | b'\r' | b'\n')) { return Ok(None); }
     let name = text[start_name..p].to_lowercase();
-    // Angle-bracket autolinks are Markdown, not components.
-    if text[p..].starts_with("://") { return Ok(None); }
     let attrs_start = p;
     let mut quote = None;
     let mut escaped = false;

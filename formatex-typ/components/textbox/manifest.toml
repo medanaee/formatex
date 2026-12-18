@@ -1,5 +1,8 @@
+id = "formatex-textbox"
 name = "textbox"
 version = "1.0.0"
+prefix = ""
+icon = "square-pen"
 typ = false
 html = "html.tsx"
 css = "html.css"

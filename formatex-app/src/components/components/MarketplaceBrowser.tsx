@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
-import { AlertTriangle, ArrowLeft, BadgeCheck, Check, Download, Loader2, RefreshCw, Search, Settings2, Sparkles, Tag } from "lucide-react"
+import { AlertTriangle, ArrowLeft, BadgeCheck, Check, Download, Loader2, Plus, RefreshCw, Search, Settings2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { ComponentIcon } from "@/components/components/ComponentIcon"
 import { MarkdownView } from "@/components/components/MarkdownView"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -10,11 +11,11 @@ import {
   getMarketplaceUrl,
   marketplaceApi,
   setMarketplaceUrl,
-  validatePrefixInput,
   type MarketplacePackage,
 } from "@/lib/components/marketplaceApi"
 import { cn } from "@/lib/utils"
 import { useComponentsStore } from "@/stores/useComponentsStore"
+import { useEditorStore } from "@/stores/useEditorStore"
 import { useSchemaStore } from "@/stores/useSchemaStore"
 
 export interface MarketplaceBrowserProps {
@@ -24,11 +25,32 @@ export interface MarketplaceBrowserProps {
   initialSelected?: string
 }
 
+/** Returns true when `remote` is strictly newer than `local` (numeric semver segments). */
+function isNewerVersion(remote: string, local?: string | null): boolean {
+  if (!local) return false
+  const parse = (v: string) =>
+    v
+      .trim()
+      .replace(/^v/i, "")
+      .split("-")[0]
+      .split(".")
+      .map((n) => Number.parseInt(n, 10) || 0)
+  const a = parse(remote)
+  const b = parse(local)
+  const len = Math.max(a.length, b.length)
+  for (let i = 0; i < len; i++) {
+    const diff = (a[i] ?? 0) - (b[i] ?? 0)
+    if (diff !== 0) return diff > 0
+  }
+  return false
+}
+
 export function MarketplaceBrowser({ mode, projectId, onProjectInstalled, initialSelected }: MarketplaceBrowserProps) {
   const { i18n } = useTranslation()
   const isFa = i18n.language.startsWith("fa")
   const wide = useFormFactor() !== "phone"
   const installed = useComponentsStore((state) => state.components)
+  const projectFiles = useEditorStore((state) => state.files)
 
   const [registryUrl, setRegistryUrl] = useState(getMarketplaceUrl)
   const [showUrlEdit, setShowUrlEdit] = useState(false)
@@ -39,8 +61,7 @@ export function MarketplaceBrowser({ mode, projectId, onProjectInstalled, initia
   const [selectedName, setSelectedName] = useState<string | null>(initialSelected ?? null)
   const [installing, setInstalling] = useState<string | null>(null)
   const [installedNow, setInstalledNow] = useState<Set<string>>(new Set())
-  const [prefixes, setPrefixes] = useState<Record<string, string>>({})
-  const [showPrefixInput, setShowPrefixInput] = useState(false)
+  const [projectVersions, setProjectVersions] = useState<Record<string, string>>({})
   const [readmes, setReadmes] = useState<Record<string, string>>({})
   const [loadingReadme, setLoadingReadme] = useState(false)
 
@@ -64,16 +85,42 @@ export function MarketplaceBrowser({ mode, projectId, onProjectInstalled, initia
     void loadIndex()
   }, [])
 
-  const existingTags = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const c of installed) {
-      if (!c.enabled) continue
-      for (const tag of c.tags) map.set(tag, c.name)
+  const installedMap = useMemo(() => new Map(installed.map((c) => [c.name, c])), [installed])
+  const projectManifestPaths = useMemo(() => {
+    const out: { name: string; path: string }[] = []
+    if (mode !== "project") return out
+    for (const entry of projectFiles) {
+      if (entry.kind === "file" && entry.path.endsWith("/manifest.toml")) {
+        const folder = entry.path.slice(0, -"/manifest.toml".length)
+        const base = folder.split("/").pop()
+        if (base) out.push({ name: base, path: entry.path })
+      }
     }
-    return map
-  }, [installed])
+    return out
+  }, [mode, projectFiles])
 
-  const installedNames = useMemo(() => new Set(installed.map((c) => c.name)), [installed])
+  const projectAddedNames = useMemo(() => new Set(projectManifestPaths.map((m) => m.name)), [projectManifestPaths])
+
+  useEffect(() => {
+    if (mode !== "project" || projectManifestPaths.length === 0) return
+    let cancelled = false
+    void Promise.all(
+      projectManifestPaths.map(async ({ name, path }) => {
+        try {
+          const text = await useEditorStore.getState().load(path)
+          const match = /^\s*version\s*=\s*"([^"]+)"/m.exec(text)
+          return [name, match?.[1] ?? "0.0.0"] as const
+        } catch {
+          return [name, "0.0.0"] as const
+        }
+      }),
+    ).then((entries) => {
+      if (!cancelled) setProjectVersions(Object.fromEntries(entries))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [mode, projectManifestPaths])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -91,7 +138,6 @@ export function MarketplaceBrowser({ mode, projectId, onProjectInstalled, initia
   const selectedPkg = useMemo(() => packages.find((p) => p.name === selectedName) ?? null, [packages, selectedName])
 
   useEffect(() => {
-    setShowPrefixInput(false)
     if (!selectedPkg?.readmeUrl || readmes[selectedPkg.name] !== undefined) return
     let cancelled = false
     setLoadingReadme(true)
@@ -112,23 +158,16 @@ export function MarketplaceBrowser({ mode, projectId, onProjectInstalled, initia
   }, [selectedPkg?.name, selectedPkg?.readmeUrl, registryUrl])
 
   const handleInstall = async (pkg: MarketplacePackage) => {
-    const pfx = (prefixes[pkg.name] ?? "").trim()
-    if (mode === "global") {
-      const pfxErr = validatePrefixInput(pfx)
-      if (pfxErr) {
-        setError(pfxErr)
-        return
-      }
-    }
     setInstalling(pkg.name)
     setError(null)
     try {
       if (mode === "global") {
-        await marketplaceApi.installGlobal(pkg.name, pfx, registryUrl)
+        await marketplaceApi.installGlobal(pkg.name, "", registryUrl)
         await useComponentsStore.getState().refresh()
         await useSchemaStore.getState().refresh()
       } else if (projectId) {
         const folder = await marketplaceApi.installProject(projectId, pkg.name, registryUrl)
+        setProjectVersions((prev) => ({ ...prev, [pkg.name]: pkg.version }))
         onProjectInstalled?.(folder)
       }
       setInstalledNow((prev) => new Set(prev).add(pkg.name))
@@ -149,16 +188,14 @@ export function MarketplaceBrowser({ mode, projectId, onProjectInstalled, initia
   const showList = wide || !selectedPkg
   const showDetail = wide || !!selectedPkg
 
-  const activePfx = selectedPkg ? (prefixes[selectedPkg.name] ?? "").trim() : ""
-  const activePfxErr = mode === "global" && selectedPkg ? validatePrefixInput(activePfx) : null
-  const activeConflicts = useMemo(() => {
-    if (!selectedPkg || mode !== "global") return []
-    return selectedPkg.tags.filter((tag) => {
-      const effective = activePfx ? `${activePfx}${tag}` : tag
-      const owner = existingTags.get(effective)
-      return owner && owner !== selectedPkg.name
-    })
-  }, [selectedPkg, mode, activePfx, existingTags])
+  const selectedInstalled = mode === "global" && selectedPkg ? installedMap.get(selectedPkg.name) : undefined
+  const selectedLocalVersion =
+    mode === "global" ? selectedInstalled?.version : selectedPkg ? projectVersions[selectedPkg.name] : undefined
+  const selectedHasUpdate = Boolean(selectedPkg && selectedLocalVersion && isNewerVersion(selectedPkg.version, selectedLocalVersion))
+  const selectedUpToDate =
+    mode === "global"
+      ? Boolean(selectedPkg && (selectedInstalled || installedNow.has(selectedPkg.name)) && !selectedHasUpdate)
+      : Boolean(selectedPkg && (projectAddedNames.has(selectedPkg.name) || installedNow.has(selectedPkg.name)) && !selectedHasUpdate)
 
   return (
     <div className="flex h-full min-h-0 flex-1 overflow-hidden">
@@ -210,7 +247,13 @@ export function MarketplaceBrowser({ mode, projectId, onProjectInstalled, initia
             )}
             {filtered.map((pkg) => {
               const isSelected = pkg.name === selectedPkg?.name
-              const isInstalled = (mode === "global" && installedNames.has(pkg.name)) || installedNow.has(pkg.name)
+              const inst = mode === "global" ? installedMap.get(pkg.name) : undefined
+              const localVersion = mode === "global" ? inst?.version : projectVersions[pkg.name]
+              const hasUpdate = Boolean(localVersion && isNewerVersion(pkg.version, localVersion))
+              const isInstalled =
+                mode === "project"
+                  ? projectAddedNames.has(pkg.name) || installedNow.has(pkg.name)
+                  : Boolean(inst) || installedNow.has(pkg.name)
               return (
                 <li key={pkg.name} className={cn("border-b border-border/60 transition-colors", isSelected && "bg-accent text-accent-foreground")}>
                   <button
@@ -218,17 +261,11 @@ export function MarketplaceBrowser({ mode, projectId, onProjectInstalled, initia
                     onClick={() => setSelectedName(pkg.name)}
                     className="flex w-full items-start gap-2.5 px-3 py-2.5 text-start outline-none"
                   >
-                    {pkg.iconUrl ? (
-                      <img
-                        src={`${registryUrl}${pkg.iconUrl}`}
-                        alt=""
-                        className="mt-0.5 size-8 shrink-0 rounded-md border border-border bg-muted/40 p-1.5 dark:invert"
-                      />
-                    ) : (
-                      <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 text-muted-foreground">
-                        <Sparkles className="size-4" />
-                      </div>
-                    )}
+                    <ComponentIcon
+                      iconUrl={pkg.iconUrl ? (pkg.iconUrl.startsWith("lucide:") || !pkg.iconUrl.includes("/") ? pkg.iconUrl : `${registryUrl}${pkg.iconUrl}`) : null}
+                      size="md"
+                      className="mt-0.5"
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span dir="ltr" className="truncate font-mono text-[13px] font-semibold">
@@ -246,11 +283,15 @@ export function MarketplaceBrowser({ mode, projectId, onProjectInstalled, initia
                         <span dir="ltr" className="truncate font-mono text-[10px] text-muted-foreground/80">
                           {pkg.tags.map((t) => `<${t}>`).join(" ")}
                         </span>
-                        {isInstalled && (
-                          <span className="ms-auto shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                            {isFa ? "نصب‌شده" : "Installed"}
+                        {hasUpdate ? (
+                          <span className="ms-auto shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                            {isFa ? "آپدیت" : "Update"}
                           </span>
-                        )}
+                        ) : isInstalled ? (
+                          <span className="ms-auto shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                            {mode === "project" ? (isFa ? "اضافه شد" : "Added") : isFa ? "نصب‌شده" : "Installed"}
+                          </span>
+                        ) : null}
                       </div>
                     </div>
                   </button>
@@ -293,17 +334,11 @@ export function MarketplaceBrowser({ mode, projectId, onProjectInstalled, initia
 
                 {/* Package Hero Header */}
                 <div className="flex flex-wrap items-start gap-4 border-b border-border pb-5">
-                  {selectedPkg.iconUrl ? (
-                    <img
-                      src={`${registryUrl}${selectedPkg.iconUrl}`}
-                      alt=""
-                      className="size-14 shrink-0 rounded-xl border border-border bg-muted/40 p-2.5 dark:invert"
-                    />
-                  ) : (
-                    <div className="flex size-14 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/40 text-muted-foreground">
-                      <Sparkles className="size-6" />
-                    </div>
-                  )}
+                  <ComponentIcon
+                    iconUrl={selectedPkg.iconUrl ? (selectedPkg.iconUrl.startsWith("lucide:") || !selectedPkg.iconUrl.includes("/") ? selectedPkg.iconUrl : `${registryUrl}${selectedPkg.iconUrl}`) : null}
+                    size="lg"
+                    className="size-14"
+                  />
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -330,13 +365,25 @@ export function MarketplaceBrowser({ mode, projectId, onProjectInstalled, initia
                     </p>
                     <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                       <span>{selectedPkg.author}</span>
+                      {selectedPkg.id && (
+                        <>
+                          <span>·</span>
+                          <code dir="ltr" className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">{selectedPkg.id}</code>
+                        </>
+                      )}
+                      {selectedPkg.prefix && (
+                        <>
+                          <span>·</span>
+                          <code dir="ltr" className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">prefix: {selectedPkg.prefix}</code>
+                        </>
+                      )}
                       <span>·</span>
                       {selectedPkg.hasTyp && <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">PDF</span>}
                       {selectedPkg.hasHtml && <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">HTML</span>}
                       <span>·</span>
                       {selectedPkg.tags.map((tag) => (
                         <code key={tag} dir="ltr" className="rounded bg-muted/80 px-1.5 py-0.5 font-mono text-[11px] text-foreground">
-                          &lt;{activePfx ? `${activePfx}${tag}` : tag}&gt;
+                          &lt;{tag}&gt;
                         </code>
                       ))}
                     </div>
@@ -345,69 +392,43 @@ export function MarketplaceBrowser({ mode, projectId, onProjectInstalled, initia
                   <div className="flex shrink-0 flex-col items-end gap-1.5">
                     <Button
                       size="lg"
-                      variant={installedNow.has(selectedPkg.name) ? "outline" : "default"}
-                      disabled={installing === selectedPkg.name || Boolean(activePfxErr)}
+                      variant={selectedUpToDate ? "outline" : "default"}
+                      disabled={installing === selectedPkg.name || selectedUpToDate}
                       onClick={() => void handleInstall(selectedPkg)}
                     >
                       {installing === selectedPkg.name ? (
                         <Loader2 className="size-4 animate-spin" />
-                      ) : installedNow.has(selectedPkg.name) ? (
+                      ) : selectedUpToDate ? (
                         <Check className="size-4" />
+                      ) : mode === "project" ? (
+                        <Plus className="size-4" />
                       ) : (
                         <Download className="size-4" />
                       )}
                       <span className="ms-1.5">
-                        {installedNow.has(selectedPkg.name)
-                          ? isFa
-                            ? "نصب شد"
-                            : "Installed"
-                          : mode === "global" && installedNames.has(selectedPkg.name)
+                        {selectedUpToDate
+                          ? mode === "project"
                             ? isFa
-                              ? "آپدیت"
-                              : "Update"
+                              ? "اضافه شد"
+                              : "Added"
                             : isFa
-                              ? "نصب کامپوننت"
-                              : "Install"}
+                              ? "نصب‌شده"
+                              : "Installed"
+                          : selectedHasUpdate
+                            ? isFa
+                              ? `آپدیت به v${selectedPkg.version}`
+                              : `Update to v${selectedPkg.version}`
+                            : mode === "project"
+                              ? isFa
+                                ? "افزودن"
+                                : "Add"
+                              : isFa
+                                ? "نصب کامپوننت"
+                                : "Install"}
                       </span>
                     </Button>
-                    {mode === "global" && (
-                      <button
-                        type="button"
-                        onClick={() => setShowPrefixInput((v) => !v)}
-                        className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
-                      >
-                        <Tag className="size-3" />
-                        <span>{activePfx ? `prefix: ${activePfx}` : isFa ? "تنظیم پیشوند (اختیاری)" : "Custom prefix (optional)"}</span>
-                      </button>
-                    )}
                   </div>
                 </div>
-
-                {/* Collision warning / optional prefix box */}
-                {mode === "global" && (activeConflicts.length > 0 || showPrefixInput || activePfx.length > 0) && (
-                  <div className="mt-4 space-y-2 rounded-lg border border-border bg-muted/30 p-3">
-                    {activeConflicts.length > 0 && (
-                      <div className="flex items-center gap-2 text-xs text-amber-600 dark:text-amber-400">
-                        <AlertTriangle className="size-4 shrink-0" />
-                        <span>
-                          {isFa
-                            ? `تگ‌های (${activeConflicts.join(", ")}) قبلاً وجود دارند. یک پیشوند وارد کنید (مثل ui-) تا هم‌زمان نصب شوند:`
-                            : `Tag collision (${activeConflicts.join(", ")}). Enter a prefix (e.g. "ui-") to install side-by-side:`}
-                        </span>
-                      </div>
-                    )}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Input
-                        dir="ltr"
-                        value={prefixes[selectedPkg.name] ?? ""}
-                        onChange={(e) => setPrefixes((prev) => ({ ...prev, [selectedPkg.name]: e.target.value }))}
-                        placeholder='prefix (e.g. "ui-") — "f-" reserved'
-                        className="h-8 max-w-64 font-mono text-xs"
-                      />
-                      {activePfxErr && <span className="text-xs text-destructive">{activePfxErr}</span>}
-                    </div>
-                  </div>
-                )}
 
                 {/* Rendered README Markdown */}
                 <div className="mt-6">

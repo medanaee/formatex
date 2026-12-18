@@ -1,5 +1,8 @@
+id = "formatex-badge"
 name = "badge"
 version = "1.0.0"
+prefix = ""
+icon = "badge"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

@@ -1,5 +1,8 @@
+id = "formatex-figure-lists"
 name = "figure-lists"
 version = "1.0.0"
+prefix = ""
+icon = "list-ordered"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

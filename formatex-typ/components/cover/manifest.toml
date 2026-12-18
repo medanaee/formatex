@@ -1,5 +1,8 @@
+id = "formatex-cover"
 name = "cover"
 version = "1.0.0"
+prefix = ""
+icon = "book-open"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

@@ -7,6 +7,8 @@ const packagesDir = path.join(root, "packages")
 const distDir = path.join(root, "dist")
 
 const NAME_RE = /^[a-z][a-z0-9-]{0,39}$/
+const ID_RE = /^[a-z][a-z0-9-]{1,63}$/
+const PREFIX_RE = /^[a-z][a-z0-9-]{0,15}$/
 const CORE_FILES = ["manifest.toml", "schema.json", "docs.json", "typst.typ", "html.tsx", "html.css"]
 
 /** Minimal flat TOML reader for manifest.toml (no external deps required). */
@@ -53,6 +55,9 @@ const entries = fs.existsSync(packagesDir)
   : []
 
 const indexItems = []
+const seenIds = new Map()
+const seenPrefixes = new Map()
+const seenTags = new Map()
 
 for (const folder of entries) {
   if (!NAME_RE.test(folder)) throw new Error(`Invalid package folder name: ${folder}`)
@@ -66,19 +71,52 @@ for (const folder of entries) {
 
   const manifestText = fs.readFileSync(manifestPath, "utf8")
   const manifest = parseSimpleToml(manifestText)
+  const id = typeof manifest.id === "string" ? manifest.id.trim() : ""
+  if (!id || !ID_RE.test(id)) {
+    throw new Error(`${folder}: manifest.toml must declare a valid unique id (lowercase letters, digits, '-', e.g. id = "author-${folder}")`)
+  }
+  if (seenIds.has(id)) {
+    throw new Error(`${folder}: duplicate package id "${id}" (already claimed by "${seenIds.get(id)}")`)
+  }
+  seenIds.set(id, folder)
+
   const name = String(manifest.name || folder)
   if (name !== folder) throw new Error(`${folder}: manifest name "${name}" must match folder name`)
+  const version = typeof manifest.version === "string" ? manifest.version.trim() : ""
+  if (!version) throw new Error(`${folder}: manifest.toml must declare a version (e.g. version = "1.0.0")`)
+
+  const verified = manifest.verified === true
+  if (typeof manifest.prefix !== "string") {
+    throw new Error(`${folder}: manifest.toml must declare a prefix (e.g. prefix = "ui")`)
+  }
+  const prefix = manifest.prefix.trim()
+  if (prefix === "") {
+    if (!verified) {
+      throw new Error(`${folder}: empty prefix "" is reserved for verified Formatex components`)
+    }
+  } else {
+    if (!PREFIX_RE.test(prefix)) {
+      throw new Error(`${folder}: invalid prefix "${prefix}" (must start with a lowercase letter and contain only lowercase letters, digits, or "-")`)
+    }
+    if (seenPrefixes.has(prefix)) {
+      throw new Error(`${folder}: duplicate prefix "${prefix}" (already claimed by "${seenPrefixes.get(prefix)}")`)
+    }
+    seenPrefixes.set(prefix, folder)
+  }
 
   const schema = JSON.parse(fs.readFileSync(schemaPath, "utf8"))
   const docs = JSON.parse(fs.readFileSync(docsPath, "utf8"))
   const tags = Object.keys(schema)
   if (tags.length === 0) throw new Error(`${folder}: schema.json defines no tags`)
 
-  const verified = manifest.verified === true
   for (const tag of tags) {
-    if (!verified && tag.startsWith("f-")) {
-      throw new Error(`${folder}: tag <${tag}> uses reserved prefix "f-"`)
+    const isScoped = schema[tag]?.scoped === true
+    if (isScoped) continue
+    const qualified = prefix ? `${prefix}:${tag}` : tag
+    if (seenTags.has(qualified)) {
+      throw new Error(`${folder}: duplicate qualified tag <${qualified}> (already claimed by "${seenTags.get(qualified)}")`)
     }
+    seenTags.set(qualified, folder)
   }
 
   const hasTyp = manifest.typ !== false && fs.existsSync(path.join(dir, String(manifest.typ || "typst.typ")))
@@ -100,7 +138,8 @@ for (const folder of entries) {
     readmeUrl = `/readmes/${name}.md`
   }
 
-  const iconFile = safeAssetName(manifest.icon)
+  const rawIcon = typeof manifest.icon === "string" ? manifest.icon.trim() : ""
+  const iconFile = safeAssetName(rawIcon)
   let iconUrl = null
   if (iconFile && fs.existsSync(path.join(dir, iconFile))) {
     const ext = path.extname(iconFile).toLowerCase() || ".svg"
@@ -108,6 +147,11 @@ for (const folder of entries) {
     if (ext === ".svg") files[iconFile] = raw.toString("utf8")
     fs.writeFileSync(path.join(distDir, "icons", `${name}${ext}`), raw)
     iconUrl = `/icons/${name}${ext}`
+  } else if (rawIcon) {
+    const stripped = rawIcon.startsWith("lucide:") ? rawIcon.slice("lucide:".length).trim() : rawIcon
+    if (/^[a-zA-Z][a-zA-Z0-9-]*$/.test(stripped)) {
+      iconUrl = `lucide:${stripped}`
+    }
   }
 
   const bundle = {
@@ -118,8 +162,10 @@ for (const folder of entries) {
   fs.writeFileSync(path.join(distDir, "packages", `${name}.json`), JSON.stringify(bundle), "utf8")
 
   indexItems.push({
+    id,
     name,
     version: bundle.version,
+    prefix: prefix || null,
     author: String(manifest.author || "Community"),
     description: {
       en: String(manifest.description_en || manifest.description || docs.en?.about || ""),

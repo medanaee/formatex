@@ -1,5 +1,8 @@
+id = "formatex-typ"
 name = "typ"
 version = "1.0.0"
+prefix = ""
+icon = "file-code"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

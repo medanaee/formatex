@@ -1,5 +1,8 @@
+id = "formatex-cetz"
 name = "cetz"
 version = "1.0.0"
+prefix = ""
+icon = "pen-tool"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

@@ -1,5 +1,8 @@
+id = "formatex-align"
 name = "align"
 version = "1.0.0"
+prefix = ""
+icon = "align-center"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

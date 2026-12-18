@@ -12,9 +12,13 @@
     let id-val = str(attrs.at("id", default: "")).trim()
 
     let body-el = context {
-      let d = resolve-dir("auto", items.first().body)
+      let dir-val = str(attrs.at("dir", default: "auto"))
+      let d = if dir-val == "rtl" { rtl } else if dir-val == "ltr" { ltr } else { doc-dir }
       set text(dir: d)
+      set par(justify: false)
       let start-side = if d == rtl { "right" } else { "left" }
+      let dot-align = if d == rtl { top + right } else { top + left }
+      let dot-dx = if d == rtl { 14.9pt * zoom } else { -14.9pt * zoom }
       let rows = items.enumerate().map(((idx, m)) => {
         let dt = str(m.attrs.at("date", default: "")).trim()
         let tt = str(m.attrs.at("title", default: "")).trim()
@@ -26,6 +30,7 @@
           inset: ((start-side): 12pt * zoom, bottom: if is-last { 2pt * zoom } else { 9pt * zoom }),
           stroke: ((start-side): 1.2pt * zoom + if is-last { tone.border.transparentize(60%) } else { tone.border }),
           {
+            place(dot-align, dx: dot-dx, dy: 2.5pt * zoom, circle(radius: 2.4pt * zoom, fill: tone.icon))
             if dt != "" or tt != "" {
               block(below: 3pt * zoom, {
                 if dt != "" {

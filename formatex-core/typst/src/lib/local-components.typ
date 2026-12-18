@@ -33,6 +33,12 @@
   for folder in component-folders {
     let manifest = toml(rooted-path(folder + "/manifest.toml"))
     let name = manifest.at("name", default: folder.split("/").last())
+    let id = manifest.at("id", default: "")
+    assert(type(id) == str and id.trim() != "", message: setting-prefix("components") + folder + "/manifest.toml must declare a unique id (e.g. id = \"my-" + name + "\")")
+    let version = manifest.at("version", default: "")
+    assert(type(version) == str and version.trim() != "", message: setting-prefix("components") + folder + "/manifest.toml must declare a version (e.g. version = \"1.0.0\")")
+    let prefix = manifest.at("prefix", default: none)
+    assert(type(prefix) == str, message: setting-prefix("components") + folder + "/manifest.toml must declare a prefix (e.g. prefix = \"ui\")")
     assert(name not in out, message: setting-prefix("components") + "duplicate component package " + name)
     let schema = json(rooted-path(component-file(folder, manifest, "schema", "schema.json")))
     let docs = json(rooted-path(component-file(folder, manifest, "docs", "docs.json")))

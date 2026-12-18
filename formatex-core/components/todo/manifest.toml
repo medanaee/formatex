@@ -1,5 +1,8 @@
+id = "formatex-todo"
 name = "todo"
 version = "1.0.0"
+prefix = ""
+icon = "square-check"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

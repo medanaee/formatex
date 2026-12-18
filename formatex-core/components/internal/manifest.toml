@@ -1,5 +1,8 @@
+id = "formatex-internal"
 name = "internal"
 version = "1.0.0"
+prefix = ""
+icon = "cog"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

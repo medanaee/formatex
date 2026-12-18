@@ -236,7 +236,16 @@ describe("Interactive React Islands in HTML output", () => {
 
   it("supports reactive state, per-variable persist flags, events, generic component wrappers, and loops", async () => {
     const localRoot = "C:/Users/medanaee/Documents/formatex-local-components-test/my-components"
-    const loadPkg = (dir: string) => Object.fromEntries(fs.readdirSync(dir).map(file => [file, fs.readFileSync(path.join(dir, file), "utf8")]))
+    const loadPkg = (dir: string) => {
+      const files = Object.fromEntries(fs.readdirSync(dir).map(file => [file, fs.readFileSync(path.join(dir, file), "utf8")]))
+      if (files["manifest.toml"] && !/^\s*id\s*=/m.test(files["manifest.toml"])) {
+        files["manifest.toml"] = `id = "test-${path.basename(dir)}"\n${files["manifest.toml"]}`
+      }
+      if (files["manifest.toml"] && !/^\s*prefix\s*=/m.test(files["manifest.toml"])) {
+        files["manifest.toml"] = `prefix = ""\n${files["manifest.toml"]}`
+      }
+      return files
+    }
     const catalog = componentCatalog({
       alert: loadPkg(path.resolve("../formatex-core/components/alert")),
       btn: loadPkg(path.join(localRoot, "btn")),
@@ -369,7 +378,16 @@ describe("Interactive React Islands in HTML output", () => {
 
   it("renders inline bold around {% %} without splitting <p> and works safely in opaque preview iframe without localStorage", async () => {
     const localRoot = "C:/Users/medanaee/Documents/formatex-local-components-test/my-components"
-    const loadPkg = (dir: string) => Object.fromEntries(fs.readdirSync(dir).map(file => [file, fs.readFileSync(path.join(dir, file), "utf8")]))
+    const loadPkg = (dir: string) => {
+      const files = Object.fromEntries(fs.readdirSync(dir).map(file => [file, fs.readFileSync(path.join(dir, file), "utf8")]))
+      if (files["manifest.toml"] && !/^\s*id\s*=/m.test(files["manifest.toml"])) {
+        files["manifest.toml"] = `id = "test-${path.basename(dir)}"\n${files["manifest.toml"]}`
+      }
+      if (files["manifest.toml"] && !/^\s*prefix\s*=/m.test(files["manifest.toml"])) {
+        files["manifest.toml"] = `prefix = ""\n${files["manifest.toml"]}`
+      }
+      return files
+    }
     const catalog = componentCatalog({
       alert: loadPkg(path.resolve("../formatex-core/components/alert")),
       btn: loadPkg(path.join(localRoot, "btn")),
@@ -469,7 +487,16 @@ describe("Interactive React Islands in HTML output", () => {
 
   it("isolates nested ReactiveSlot holes/components across state re-renders and renders code() inline code", async () => {
     const localRoot = "C:/Users/medanaee/Documents/formatex-local-components-test/my-components"
-    const loadPkg = (dir: string) => Object.fromEntries(fs.readdirSync(dir).map(file => [file, fs.readFileSync(path.join(dir, file), "utf8")]))
+    const loadPkg = (dir: string) => {
+      const files = Object.fromEntries(fs.readdirSync(dir).map(file => [file, fs.readFileSync(path.join(dir, file), "utf8")]))
+      if (files["manifest.toml"] && !/^\s*id\s*=/m.test(files["manifest.toml"])) {
+        files["manifest.toml"] = `id = "test-${path.basename(dir)}"\n${files["manifest.toml"]}`
+      }
+      if (files["manifest.toml"] && !/^\s*prefix\s*=/m.test(files["manifest.toml"])) {
+        files["manifest.toml"] = `prefix = ""\n${files["manifest.toml"]}`
+      }
+      return files
+    }
     const catalog = componentCatalog({
       btn: loadPkg(path.join(localRoot, "btn")),
     })
@@ -624,7 +651,16 @@ describe("Interactive React Islands in HTML output", () => {
 
   it("evaluates reactive {% %} props on scoped child components such as <accitem> inside <accordion>", async () => {
     const localRoot = "C:/Users/medanaee/Documents/formatex-local-components-test/my-components"
-    const loadPkg = (dir: string) => Object.fromEntries(fs.readdirSync(dir).map(file => [file, fs.readFileSync(path.join(dir, file), "utf8")]))
+    const loadPkg = (dir: string) => {
+      const files = Object.fromEntries(fs.readdirSync(dir).map(file => [file, fs.readFileSync(path.join(dir, file), "utf8")]))
+      if (files["manifest.toml"] && !/^\s*id\s*=/m.test(files["manifest.toml"])) {
+        files["manifest.toml"] = `id = "test-${path.basename(dir)}"\n${files["manifest.toml"]}`
+      }
+      if (files["manifest.toml"] && !/^\s*prefix\s*=/m.test(files["manifest.toml"])) {
+        files["manifest.toml"] = `prefix = ""\n${files["manifest.toml"]}`
+      }
+      return files
+    }
     const catalog = componentCatalog({
       accordion: loadPkg(path.join(localRoot, "accordion")),
       btn: loadPkg(path.join(localRoot, "btn")),

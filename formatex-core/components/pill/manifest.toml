@@ -1,5 +1,8 @@
+id = "formatex-pill"
 name = "pill"
 version = "1.0.0"
+prefix = ""
+icon = "pill"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

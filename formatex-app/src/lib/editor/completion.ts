@@ -107,7 +107,7 @@ interface OpenTag {
 export function openTags(text: string, pos: number, schema: Schema): OpenTag[] {
   const masked = maskCode(text.slice(0, pos))
   const stack: OpenTag[] = []
-  const tag = /<(\/)?([A-Za-z][\w-]*)((?:"[^"]*"|'[^']*'|[^<>"'])*?)(\/)?>/g
+  const tag = /<(\/)?([A-Za-z][\w-]*(?::[A-Za-z][\w-]*)?)((?:"[^"]*"|'[^']*'|[^<>"'])*?)(\/)?>/g
   for (let match = tag.exec(masked); match; match = tag.exec(masked)) {
     const [, closing, name, , selfClosing] = match
     if (closing) {
@@ -399,7 +399,7 @@ export function complete(text: string, pos: number, env: CompletionEnv): Complet
         }
         return null
       }
-      const name = /^[A-Za-z][\w-]*/.exec(inside)?.[0] ?? ""
+      const name = /^[A-Za-z][\w-]*(?::[A-Za-z][\w-]*)?:?/.exec(inside)?.[0] ?? ""
       if (name.length === inside.length) {
         const open = openTags(text, lt, env.schema)
         return { from: lt + 1, options: tagSuggestions(open, nextChar === ">", env) }
@@ -461,7 +461,7 @@ export function completeValue(text: string, pos: number, env: CompletionEnv): (C
   if (lt < 0 || lt >= pos) return null
   const inside = text.slice(lt + 1, pos)
   if (!isTagOpen(inside)) return null
-  const name = /^[A-Za-z][\w-]*/.exec(inside)?.[0] ?? ""
+  const name = /^[A-Za-z][\w-]*(?::[A-Za-z][\w-]*)?/.exec(inside)?.[0] ?? ""
   const spec = name ? env.schema.tags[name] : undefined
   if (!spec || !/^\s/.test(inside.slice(name.length))) return null
   const context = readAttributes(inside.slice(name.length), lt + 1 + name.length)

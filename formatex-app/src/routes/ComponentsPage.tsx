@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link, useNavigate, useParams } from "@tanstack/react-router"
-import { AlertTriangle, ArrowLeft, Check, CircleAlert, FolderOpen, Loader2, MoreHorizontal, Plus, RotateCcw, Search, Store, Trash2 } from "lucide-react"
+import { AlertTriangle, ArrowLeft, BookOpen, Check, CircleAlert, Code2, FileText, FolderOpen, Globe, Loader2, MoreHorizontal, Plus, RotateCcw, Scale, Search, Store, Tag, Trash2, User, Zap } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { ResponsiveDialog } from "@/components/common/ResponsiveDialog"
 import { FileIcon } from "@/components/common/FileIcon"
+import { ComponentIcon } from "@/components/components/ComponentIcon"
+import { MarkdownView } from "@/components/components/MarkdownView"
 import { CodeEditor, type RevealRequest } from "@/components/editor/CodeEditor"
 import { DiagnosticList } from "@/components/editor/DiagnosticList"
 import { PageHeader } from "@/components/layout/PageHeader"
@@ -30,23 +32,114 @@ function OriginBadges({ info }: { info: ComponentInfo }) {
     <>
       {info.origin === "user" && <Badge>{t("components.custom")}</Badge>}
       {info.origin === "store" && <Badge>{t("components.store")}</Badge>}
-      {info.prefix && <Badge className="font-mono">{info.prefix}</Badge>}
+      {info.prefix && info.origin !== "builtin" && <Badge className="font-mono">{info.prefix}</Badge>}
       {info.modified && <Badge>{t("components.modified")}</Badge>}
       {info.problem && <AlertTriangle className="size-3.5 shrink-0 text-destructive" aria-label={info.problem} />}
     </>
   )
 }
 
+function ComponentGlyph({ info, size = "sm" }: { info: ComponentInfo; size?: "sm" | "lg" }) {
+  return <ComponentIcon icon={info.icon} iconData={info.iconData} size={size} />
+}
+
+function safeFence(content: string): string {
+  const longest = Math.max(2, ...[...content.matchAll(/`{3,}/g)].map((m) => m[0].length))
+  return "`".repeat(longest + 1)
+}
+
+function buildFallbackMarkdown(info: ComponentInfo, docsRaw: string | undefined, schemaRaw: string | undefined, isFa: boolean): string {
+  const lang = isFa ? "fa" : "en"
+  const other = isFa ? "en" : "fa"
+  const parts: string[] = []
+
+  try {
+    if (docsRaw) {
+      const docs = JSON.parse(docsRaw) as Record<string, any>
+      const block = docs[lang] ?? docs[other]
+      if (block?.about) parts.push(String(block.about).trim())
+      if (block?.more) parts.push(`## ${isFa ? "نکات" : "Notes"}\n\n${String(block.more).trim()}`)
+      const ex = typeof docs.example === "string" ? docs.example : docs.example?.[lang] ?? docs.example?.[other]
+      if (ex && String(ex).trim()) {
+        const clean = String(ex).trim()
+        const fence = safeFence(clean)
+        parts.push(`## ${isFa ? "نمونه استفاده" : "Example"}\n\n${fence}markdown\n${clean}\n${fence}`)
+      }
+    }
+  } catch {
+    // Ignore malformed docs.json
+  }
+
+  try {
+    if (schemaRaw) {
+      const schema = JSON.parse(schemaRaw) as Record<string, any>
+      const tagBlocks: string[] = []
+      for (const [tag, spec] of Object.entries(schema)) {
+        const desc = typeof spec?.description === "string" ? spec.description : spec?.description?.[lang] ?? spec?.description?.[other] ?? ""
+        const lines = [`### \`<${tag}>\``]
+        if (desc) lines.push(String(desc))
+        const attrs = spec?.attrs && typeof spec.attrs === "object" ? Object.entries(spec.attrs) : []
+        if (attrs.length > 0) {
+          for (const [attrName, attrSpec] of attrs as [string, any][]) {
+            const typeStr = attrSpec?.type === "enum" && Array.isArray(attrSpec.values) ? attrSpec.values.join(" | ") : String(attrSpec?.type ?? "string")
+            const defStr = attrSpec?.default !== undefined && attrSpec?.default !== "" ? ` (default: \`${attrSpec.default}\`)` : ""
+            const docStr = typeof attrSpec?.doc === "string" ? attrSpec.doc : attrSpec?.doc?.[lang] ?? attrSpec?.doc?.[other] ?? ""
+            lines.push(`- \`${attrName}\` — \`${typeStr}\`${defStr}${docStr ? `: ${docStr}` : ""}`)
+          }
+        }
+        tagBlocks.push(lines.join("\n\n"))
+      }
+      if (tagBlocks.length > 0) {
+        parts.push(`## ${isFa ? "تگ‌ها و ویژگی‌ها" : "Tags & Attributes"}\n\n${tagBlocks.join("\n\n")}`)
+      }
+    }
+  } catch {
+    // Ignore malformed schema.json
+  }
+
+  if (parts.length === 0) {
+    return isFa
+      ? `توضیحاتی برای کامپوننت \`${info.name}\` ثبت نشده است.`
+      : `No documentation available for \`${info.name}\`.`
+  }
+  return parts.join("\n\n")
+}
+
+type OriginFilter = "all" | "builtin" | "store" | "user"
+
 function ComponentList({ selected }: { selected?: string }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const isFa = i18n.language.startsWith("fa")
   const navigate = useNavigate()
   const components = useComponentsStore((state) => state.components)
   const [query, setQuery] = useState("")
+  const [filter, setFilter] = useState<OriginFilter>("all")
+
+  const counts = useMemo(() => {
+    const out = { all: components.length, builtin: 0, store: 0, user: 0 }
+    for (const c of components) {
+      if (c.origin === "builtin") out.builtin++
+      else if (c.origin === "store") out.store++
+      else out.user++
+    }
+    return out
+  }, [components])
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase()
-    return needle ? components.filter((c) => c.name.includes(needle) || c.tags.some((tag) => tag.includes(needle))) : components
-  }, [components, query])
+    return components.filter((c) => {
+      if (filter !== "all" && c.origin !== filter) return false
+      if (!needle) return true
+      return c.name.includes(needle) || c.tags.some((tag) => tag.includes(needle))
+    })
+  }, [components, query, filter])
+
+  const filters: { id: OriginFilter; label: string; count: number }[] = [
+    { id: "all", label: isFa ? "همه" : "All", count: counts.all },
+    { id: "builtin", label: isFa ? "هسته" : "Core", count: counts.builtin },
+    { id: "store", label: isFa ? "مارکت" : "Store", count: counts.store },
+    { id: "user", label: isFa ? "شخصی" : "Custom", count: counts.user },
+  ]
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -61,17 +154,50 @@ function ComponentList({ selected }: { selected?: string }) {
           className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
         />
       </div>
+      <div className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1.5 select-none" role="tablist" aria-label={isFa ? "فیلتر کامپوننت‌ها" : "Filter components"}>
+        {filters.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={filter === item.id}
+            onClick={() => setFilter(item.id)}
+            className={cn(
+              "inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-md border px-2 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+              filter === item.id
+                ? "border-border bg-secondary text-foreground"
+                : "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+            )}
+          >
+            <span>{item.label}</span>
+            <span className="font-mono text-[10px] opacity-60">{item.count}</span>
+          </button>
+        ))}
+      </div>
       <ul className="min-h-0 flex-1 overflow-y-auto" role="list">
         {shown.length === 0 && <li className="p-4 text-center text-xs text-muted-foreground">{t("components.empty")}</li>}
         {shown.map((info) => (
           <li key={info.name} className={cn("flex items-center gap-2 border-b border-border/60 pe-2 ps-3", info.name === selected && "bg-accent text-accent-foreground")}>
-            <button type="button" onClick={() => void navigate({ to: "/components/$name", params: { name: info.name } })} className={cn("min-w-0 flex-1 py-1.5 text-start outline-none focus-visible:underline", !info.enabled && "opacity-50")}>
-              <span className="flex items-center gap-1.5">
-                <span dir="ltr" className="truncate font-mono text-[13px]">{info.name}</span>
-                <OriginBadges info={info} />
-              </span>
-              <span dir="ltr" className="block truncate text-[11px] text-muted-foreground">
-                {info.tags.length ? info.tags.map((tag) => `<${tag}>`).join(" ") : "—"}
+            <button type="button" onClick={() => void navigate({ to: "/components/$name", params: { name: info.name } })} className={cn("flex min-w-0 flex-1 items-center gap-2.5 py-1.5 text-start outline-none focus-visible:underline", !info.enabled && "opacity-50")}>
+              <ComponentGlyph info={info} size="sm" />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5">
+                  <span dir="ltr" className="truncate font-mono text-[13px]">{info.name}</span>
+                  {info.version && (
+                    <span dir="ltr" className="shrink-0 font-mono text-[10px] text-muted-foreground/80">
+                      v{info.version}
+                    </span>
+                  )}
+                  {info.interactive && (
+                    <span title="Interactive" className="shrink-0 text-amber-500">
+                      <Zap className="size-3" />
+                    </span>
+                  )}
+                  <OriginBadges info={info} />
+                </span>
+                <span dir="ltr" className="block truncate text-[11px] text-muted-foreground">
+                  {info.tags.length ? info.tags.map((tag) => `<${tag}>`).join(" ") : "—"}
+                </span>
               </span>
             </button>
             <Switch size="sm" checked={info.enabled} aria-label={t("components.enabled")} onCheckedChange={(enabled) => void useComponentsStore.getState().setEnabled(info.name, enabled)} />
@@ -146,27 +272,67 @@ function NewComponentDialog({ open, onOpenChange }: { open: boolean; onOpenChang
 }
 
 function ComponentEditor({ name }: { name: string }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const isFa = i18n.language.startsWith("fa")
   const navigate = useNavigate()
   const wide = useFormFactor() !== "phone"
   const info = useComponentsStore((state) => state.components.find((c) => c.name === name))
+  const [view, setView] = useState<"overview" | "code">("overview")
   const [file, setFile] = useState<ComponentFile>("typst.typ")
   const text = useComponentsStore((state) => state.texts[`${name}/${file}`])
+  const docsText = useComponentsStore((state) => state.texts[`${name}/docs.json`])
+  const schemaText = useComponentsStore((state) => state.texts[`${name}/schema.json`])
   const saveState = useComponentsStore((state) => state.saveState)
   const check = useComponentsStore((state) => state.check)
   const [reveal, setReveal] = useState<RevealRequest | null>(null)
   const [confirm, setConfirm] = useState<"delete" | "revert" | null>(null)
+  const [readme, setReadme] = useState<string | null>(null)
+  const [readmeLoaded, setReadmeLoaded] = useState(false)
 
   useEffect(() => {
-    void useComponentsStore.getState().open(name, file)
-  }, [name, file, info?.modified])
+    if (view === "code") {
+      void useComponentsStore.getState().open(name, file)
+    } else {
+      void useComponentsStore.getState().open(name, "docs.json")
+      void useComponentsStore.getState().open(name, "schema.json")
+    }
+  }, [name, file, view, info?.modified])
+
+  useEffect(() => {
+    let cancelled = false
+    setReadmeLoaded(false)
+    void componentsApi
+      .readme(name)
+      .then((md) => {
+        if (!cancelled) {
+          setReadme(md && md.trim() ? md : null)
+          setReadmeLoaded(true)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setReadme(null)
+          setReadmeLoaded(true)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [name, info?.readme, info?.modified])
 
   const go = (diagnostic: Diagnostic) => {
     const target = /^components\/(.+)\.typ$/.exec(diagnostic.path ?? "")?.[1]
     if (!target || !diagnostic.line) return
+    setView("code")
     if (target !== name) void navigate({ to: "/components/$name", params: { name: target } })
     else setReveal({ path: `component:${name}`, line: diagnostic.line, column: diagnostic.column ?? 1, id: Date.now() })
   }
+
+  const overviewMarkdown = useMemo(() => {
+    if (!info) return ""
+    if (readme) return readme
+    return buildFallbackMarkdown(info, docsText, schemaText, isFa)
+  }, [info, readme, docsText, schemaText, isFa])
 
   if (!info) return <div className="flex h-full items-center justify-center text-xs text-muted-foreground">{t("components.select")}</div>
 
@@ -186,9 +352,21 @@ function ComponentEditor({ name }: { name: string }) {
         <span dir="ltr" className={cn("truncate font-mono text-[13px] font-semibold", wide && "ps-2")}>{info.name}</span>
         <OriginBadges info={info} />
         <span className="flex-1" />
-        <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground" role="status" title={saveState === "saved" ? t("editor.saved") : saveState === "saving" ? t("editor.saving") : t("editor.saveFailed")}>
-          {saveState === "saving" ? <Loader2 className="size-3.5 animate-spin" /> : saveState === "error" ? <CircleAlert className="size-3.5 text-destructive" /> : <Check className="size-3.5" />}
-        </span>
+        <SegmentedControl
+          compact
+          value={view}
+          onValueChange={setView}
+          label={isFa ? "حالت نمایش" : "View mode"}
+          options={[
+            { value: "overview", label: isFa ? "مستندات" : "Overview", icon: <BookOpen /> },
+            { value: "code", label: isFa ? "کد" : "Code", icon: <Code2 /> },
+          ]}
+        />
+        {view === "code" && (
+          <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground" role="status" title={saveState === "saved" ? t("editor.saved") : saveState === "saving" ? t("editor.saving") : t("editor.saveFailed")}>
+            {saveState === "saving" ? <Loader2 className="size-3.5 animate-spin" /> : saveState === "error" ? <CircleAlert className="size-3.5 text-destructive" /> : <Check className="size-3.5" />}
+          </span>
+        )}
         <Switch size="sm" checked={info.enabled} aria-label={t("components.enabled")} onCheckedChange={(enabled) => void useComponentsStore.getState().setEnabled(name, enabled)} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -217,35 +395,157 @@ function ComponentEditor({ name }: { name: string }) {
         </DropdownMenu>
       </header>
 
-      <nav className="flex h-10 shrink-0 items-stretch overflow-x-auto border-b border-border [scrollbar-width:none]" aria-label={t("components.files")}>
-        {COMPONENT_FILES.map(value => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={file === value}
-            onClick={() => setFile(value)}
-            className={cn(
-              "flex shrink-0 items-center gap-1.5 rounded-none border-b-2 px-2.5 font-mono text-xs outline-none focus-visible:bg-accent",
-              file === value ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground",
-            )}
-          >
-            <FileIcon path={value} kind="file" size={14} />
-            <span dir="ltr">{value}</span>
-          </button>
-        ))}
-      </nav>
-
       {info.problem && (
         <p dir="auto" className="flex items-start gap-2 border-b border-border bg-muted/40 px-3 py-1.5 text-xs">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-destructive" /> {info.problem}
         </p>
       )}
 
-      <div className="min-h-0 flex-1">
-        {text !== undefined && (
-          <CodeEditor path={`component:${name}/${file}`} kind={file === "typst.typ" ? "typst" : file.endsWith(".toml") ? "toml" : "code"} value={text} reveal={reveal} onChange={(next) => useComponentsStore.getState().edit(name, next, file)} />
-        )}
-      </div>
+      {view === "overview" ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-3xl px-6 py-6 sm:px-8">
+            <div className="border-b border-border pb-5">
+              <div className="flex flex-wrap items-start gap-4">
+                <ComponentGlyph info={info} size="lg" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 dir="ltr" className="font-mono text-xl font-bold tracking-tight">
+                      {info.name}
+                    </h2>
+                    {info.version && (
+                      <span dir="ltr" className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
+                        v{info.version}
+                      </span>
+                    )}
+                    <OriginBadges info={info} />
+                  </div>
+                  {info.description && (
+                    <p dir="auto" className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                      {info.description}
+                    </p>
+                  )}
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    {info.interactive ? (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                        <Zap className="size-3" />
+                        <span>{isFa ? "تعاملی (Interactive)" : "Interactive"}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/50 px-2 py-0.5 text-[11px] text-muted-foreground">
+                        <span>{isFa ? "ایستا (Static)" : "Static"}</span>
+                      </span>
+                    )}
+                    {info.hasTyp && (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/50 px-2 py-0.5 text-[11px] text-muted-foreground">
+                        <FileText className="size-3" />
+                        <span>PDF / Typst</span>
+                      </span>
+                    )}
+                    {info.hasHtml && (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/50 px-2 py-0.5 text-[11px] text-muted-foreground">
+                        <Globe className="size-3" />
+                        <span>HTML</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => setView("code")}>
+                  <Code2 className="size-3.5" />
+                  <span className="ms-1.5">{isFa ? "ویرایش کد" : "Edit Code"}</span>
+                </Button>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-border/70 bg-muted/25 px-3.5 py-2.5 text-xs">
+                {info.id && (
+                  <div className="inline-flex items-center gap-1.5">
+                    <span className="text-muted-foreground">ID:</span>
+                    <code dir="ltr" className="rounded bg-background px-1.5 py-0.5 font-mono text-[11px] text-foreground ring-1 ring-border">
+                      {info.id}
+                    </code>
+                  </div>
+                )}
+                {info.prefix && (
+                  <div className="inline-flex items-center gap-1.5">
+                    <span className="text-muted-foreground">{isFa ? "پیشوند:" : "Prefix:"}</span>
+                    <code dir="ltr" className="rounded bg-background px-1.5 py-0.5 font-mono text-[11px] text-foreground ring-1 ring-border">
+                      {info.prefix}
+                    </code>
+                  </div>
+                )}
+                {info.tags.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-muted-foreground">{isFa ? "تگ‌ها:" : "Tags:"}</span>
+                    {info.tags.map((tag) => (
+                      <code key={tag} dir="ltr" className="rounded bg-background px-1.5 py-0.5 font-mono text-[11px] text-foreground ring-1 ring-border">
+                        &lt;{tag}&gt;
+                      </code>
+                    ))}
+                  </div>
+                )}
+                {info.author && (
+                  <div className="inline-flex items-center gap-1.5 text-muted-foreground">
+                    <User className="size-3.5" />
+                    <span dir="auto" className="text-foreground">{info.author}</span>
+                  </div>
+                )}
+                {info.license && (
+                  <div className="inline-flex items-center gap-1.5 text-muted-foreground">
+                    <Scale className="size-3.5" />
+                    <span dir="ltr" className="font-mono text-[11px] text-foreground">{info.license}</span>
+                  </div>
+                )}
+                {info.categories && info.categories.length > 0 && (
+                  <div className="inline-flex flex-wrap items-center gap-1 text-muted-foreground">
+                    <Tag className="size-3.5" />
+                    {info.categories.map((cat) => (
+                      <span key={cat} className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-foreground">
+                        {cat}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-6">
+              {!readmeLoaded ? (
+                <div className="flex items-center gap-2 py-8 text-xs text-muted-foreground">
+                  <Loader2 className="size-4 animate-spin" />
+                  <span>{isFa ? "در حال بارگذاری مستندات..." : "Loading documentation..."}</span>
+                </div>
+              ) : (
+                <MarkdownView source={overviewMarkdown} />
+              )}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
+          <nav className="flex h-10 shrink-0 items-stretch overflow-x-auto border-b border-border [scrollbar-width:none]" aria-label={t("components.files")}>
+            {COMPONENT_FILES.map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={file === value}
+                onClick={() => setFile(value)}
+                className={cn(
+                  "flex shrink-0 items-center gap-1.5 rounded-none border-b-2 px-2.5 font-mono text-xs outline-none focus-visible:bg-accent",
+                  file === value ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground",
+                )}
+              >
+                <FileIcon path={value} kind="file" size={14} />
+                <span dir="ltr">{value}</span>
+              </button>
+            ))}
+          </nav>
+
+          <div className="min-h-0 flex-1">
+            {text !== undefined && (
+              <CodeEditor path={`component:${name}/${file}`} kind={file === "typst.typ" ? "typst" : file.endsWith(".toml") ? "toml" : "code"} value={text} reveal={reveal} onChange={(next) => useComponentsStore.getState().edit(name, next, file)} />
+            )}
+          </div>
+        </>
+      )}
 
       {check && !check.ok && <p className="border-t border-border bg-muted/40 px-3 py-1 text-xs text-destructive">{t("components.libraryBroken")}</p>}
       {problems.length > 0 && <DiagnosticList diagnostics={problems} onGo={go} className="max-h-[35%] shrink-0 border-t border-border" />}
@@ -300,10 +600,7 @@ export function ComponentsPage() {
   }, [])
 
   const openComponentsFolder = async () => {
-    const dir = await componentsApi.dir()
-    if (!dir) return
-    const { openPath } = await import("@tauri-apps/plugin-opener")
-    await openPath(dir)
+    await componentsApi.openDir()
   }
 
   const showList = wide || !name

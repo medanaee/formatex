@@ -1,5 +1,8 @@
+id = "formatex-links"
 name = "links"
 version = "1.0.0"
+prefix = ""
+icon = "link"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

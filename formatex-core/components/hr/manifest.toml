@@ -1,5 +1,8 @@
+id = "formatex-hr"
 name = "hr"
 version = "1.0.0"
+prefix = ""
+icon = "minus"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

@@ -1017,7 +1017,16 @@ it("zeros direct paragraph margins inside flex <div> containers so items-center 
 
 it("collects Font Awesome glyphs from inactive reactive slots and child reactive props into fx-icon-glyphs", async () => {
   const localRoot = "C:/Users/medanaee/Documents/formatex-local-components-test/my-components"
-  const loadPkg = (dir: string) => Object.fromEntries(fs.readdirSync(dir).map(file => [file, fs.readFileSync(path.join(dir, file), "utf8")]))
+  const loadPkg = (dir: string) => {
+    const files = Object.fromEntries(fs.readdirSync(dir).map(file => [file, fs.readFileSync(path.join(dir, file), "utf8")]))
+    if (files["manifest.toml"] && !/^\s*id\s*=/m.test(files["manifest.toml"])) {
+      files["manifest.toml"] = `id = "test-${path.basename(dir)}"\n${files["manifest.toml"]}`
+    }
+    if (files["manifest.toml"] && !/^\s*prefix\s*=/m.test(files["manifest.toml"])) {
+      files["manifest.toml"] = `prefix = ""\n${files["manifest.toml"]}`
+    }
+    return files
+  }
   const catalog = componentCatalog({
     pill: loadPkg(path.join(localRoot, "pill")),
     accordion: loadPkg(path.join(localRoot, "accordion")),

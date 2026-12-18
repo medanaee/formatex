@@ -1,5 +1,8 @@
+id = "formatex-copybox"
 name = "copybox"
 version = "1.0.0"
+prefix = ""
+icon = "copy"
 typ = false
 html = "html.tsx"
 css = "html.css"

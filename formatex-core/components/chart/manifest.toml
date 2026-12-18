@@ -1,5 +1,8 @@
+id = "formatex-chart"
 name = "chart"
 version = "1.0.0"
+prefix = ""
+icon = "chart-column"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

@@ -241,6 +241,7 @@ function ComponentsSection({ text, onChange, format, files, doc, flat }: Compone
           if (!listedClean.has(normalizeComponentFolder(folder))) {
             write([...(listed ?? []), folder])
           }
+          void useEditorStore.getState().refreshFiles()
         }}
       />
       <div className={cn("divide-y divide-border border-t border-border", flat && "bg-muted/20")}>

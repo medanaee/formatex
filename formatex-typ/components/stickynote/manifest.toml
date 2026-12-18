@@ -1,5 +1,8 @@
+id = "formatex-stickynote"
 name = "stickynote"
 version = "1.0.0"
+prefix = ""
+icon = "sticky-note"
 typ = false
 html = "html.tsx"
 css = "html.css"

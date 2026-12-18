@@ -1,5 +1,8 @@
+id = "formatex-tree"
 name = "tree"
 version = "1.0.0"
+prefix = ""
+icon = "folder-tree"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

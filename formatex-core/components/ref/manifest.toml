@@ -1,5 +1,8 @@
+id = "formatex-ref"
 name = "ref"
 version = "1.0.0"
+prefix = ""
+icon = "bookmark"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

@@ -29,8 +29,11 @@ export async function independentHtml(invoke: NativeInvoke, projectId: string, m
   if (preview) options.embedFonts = false
   const packages = await invoke<Record<string, Record<string, string>>>("component_packages", {})
   for (const [name, metadata] of Object.entries(document.packages ?? {})) {
+    const id = (metadata as { id?: string }).id ?? `local-${name}`
+    const version = (metadata as { version?: string }).version ?? "1.0.0"
+    const prefix = (metadata as { prefix?: string }).prefix ?? ""
     const files: Record<string, string> = {
-      "manifest.toml": `name = ${JSON.stringify(name)}\ntyp = ${metadata.typ ? '"typst.typ"' : "false"}\nhtml = ${metadata.html ? '"html.tsx"' : "false"}\n`,
+      "manifest.toml": `id = ${JSON.stringify(id)}\nname = ${JSON.stringify(name)}\nversion = ${JSON.stringify(version)}\nprefix = ${JSON.stringify(prefix)}\ntyp = ${metadata.typ ? '"typst.typ"' : "false"}\nhtml = ${metadata.html ? '"html.tsx"' : "false"}\n`,
       "schema.json": JSON.stringify(metadata.schemas), "docs.json": JSON.stringify(metadata.docs),
     }
     // The Typst module is served by the native world; HTML only needs its presence for fallback policy.

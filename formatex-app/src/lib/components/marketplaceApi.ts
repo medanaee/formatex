@@ -5,8 +5,10 @@ export const DEFAULT_MARKETPLACE_URL = "https://formatex-marketplace.medanaee.wo
 const STORAGE_KEY = "formatex:marketplace-url"
 
 export interface MarketplacePackage {
+  id?: string
   name: string
   version: string
+  prefix?: string | null
   author: string
   description: { en: string; fa: string }
   tags: string[]
@@ -48,12 +50,11 @@ export function setMarketplaceUrl(url: string): void {
 
 export function validatePrefixInput(prefix: string): string | null {
   const clean = prefix.trim()
-  if (!clean) return null
-  if (!/^[a-z][a-z0-9-]{0,15}-$/.test(clean)) {
-    return 'Prefix must start with a lowercase letter and end with "-" (e.g. "ui-").'
+  if (!clean) {
+    return 'Empty prefix "" is reserved for Formatex built-in components; enter a prefix (e.g. "ui").'
   }
-  if (clean.startsWith("f-")) {
-    return 'Prefix "f-" is reserved for Formatex built-in components.'
+  if (!/^[a-z][a-z0-9-]{0,15}$/.test(clean)) {
+    return 'Prefix must start with a lowercase letter and contain only lowercase letters, digits, or "-" (e.g. "ui").'
   }
   return null
 }

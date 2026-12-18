@@ -1,5 +1,8 @@
+id = "formatex-segmented"
 name = "segmented"
 version = "1.0.0"
+prefix = ""
+icon = "rectangle-ellipsis"
 typ = false
 html = "html.tsx"
 css = "html.css"

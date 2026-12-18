@@ -1,5 +1,8 @@
+id = "formatex-exercise"
 name = "exercise"
 version = "1.0.0"
+prefix = ""
+icon = "clipboard-list"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

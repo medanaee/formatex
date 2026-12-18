@@ -1,5 +1,8 @@
+id = "formatex-compare"
 name = "compare"
 version = "1.0.0"
+prefix = ""
+icon = "columns-2"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

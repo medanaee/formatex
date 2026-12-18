@@ -1,5 +1,8 @@
+id = "formatex-digit"
 name = "digit"
 version = "1.0.0"
+prefix = ""
+icon = "binary"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

@@ -1,5 +1,8 @@
+id = "formatex-dir"
 name = "dir"
 version = "1.0.0"
+prefix = ""
+icon = "arrow-left-right"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

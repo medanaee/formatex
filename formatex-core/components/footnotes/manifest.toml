@@ -1,5 +1,8 @@
+id = "formatex-footnotes"
 name = "footnotes"
 version = "1.0.0"
+prefix = ""
+icon = "asterisk"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

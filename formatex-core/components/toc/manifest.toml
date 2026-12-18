@@ -1,5 +1,8 @@
+id = "formatex-toc"
 name = "toc"
 version = "1.0.0"
+prefix = ""
+icon = "table-of-contents"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

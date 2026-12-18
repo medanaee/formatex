@@ -1,5 +1,8 @@
+id = "formatex-theorem"
 name = "theorem"
 version = "1.0.0"
+prefix = ""
+icon = "sigma"
 typ = "typst.typ"
 html = "html.tsx"
 css = "html.css"

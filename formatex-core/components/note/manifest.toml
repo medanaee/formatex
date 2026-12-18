@@ -1,5 +1,8 @@
+id = "formatex-note"
 name = "note"
 version = "1.0.0"
+prefix = ""
+icon = "notebook-pen"
 typ = false
 html = "html.tsx"
 css = "html.css"

@@ -62,12 +62,26 @@ export async function list(): Promise<ComponentInfo[]> {
       const builtin = await builtinSource(name)
       const source = stored.files[`${name}/typst.typ`] ?? builtin ?? ""
       const schema = stored.files[`${name}/schema.json`] ?? await builtinSource(name, "schema.json")
+      const manifestRaw = stored.files[`${name}/manifest.toml`] ?? await builtinSource(name, "manifest.toml") ?? ""
+      const strVal = (key: string) => new RegExp(`^\\s*${key}\\s*=\\s*"([^"]+)"`, "m").exec(manifestRaw)?.[1]
       return {
+        id: strVal("id") ?? `formatex-${name}`,
         name,
+        version: strVal("version") ?? "1.0.0",
         origin: builtin !== null ? "builtin" : "user",
         modified: builtin !== null && Object.keys(stored.files).some(key => key.startsWith(`${name}/`)),
         enabled: !stored.disabled.includes(name),
         tags: schema ? Object.keys(JSON.parse(schema)) : tagsOf(name, source),
+        prefix: strVal("prefix") ?? null,
+        interactive: /^\s*interactive\s*=\s*true/m.test(manifestRaw),
+        hasTyp: !/^\s*typ\s*=\s*false/m.test(manifestRaw),
+        hasHtml: !/^\s*html\s*=\s*false/m.test(manifestRaw),
+        author: strVal("author") ?? null,
+        description: strVal("description") ?? null,
+        license: strVal("license") ?? null,
+        readme: strVal("readme") ?? null,
+        icon: strVal("icon") ?? null,
+        iconData: null,
         problem: null,
       } satisfies ComponentInfo
     })
