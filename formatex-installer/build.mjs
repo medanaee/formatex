@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { mkdirSync, readFileSync } from "node:fs"
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -17,9 +17,9 @@ if (!isWin && !isLinux) {
   process.exit(1)
 }
 
-function run(cmd, args, cwd) {
+function run(cmd, args, cwd, env) {
   console.log(`\n> ${cmd} ${args.join(" ")}  (${cwd})`)
-  execFileSync(cmd, args, { cwd, stdio: "inherit", shell: isWin })
+  execFileSync(cmd, args, { cwd, stdio: "inherit", shell: isWin, env: env ?? process.env })
 }
 
 const tauriConf = JSON.parse(readFileSync(join(appDir, "src-tauri", "tauri.conf.json"), "utf8"))
@@ -37,11 +37,51 @@ const distDir = join(installerDir, "target", "release", "dist")
 mkdirSync(distDir, { recursive: true })
 
 const exeExt = isWin ? ".exe" : ""
-const outName = isWin ? `Formatex_${version}_x64-setup.exe` : `Formatex_${version}_x64-installer`
-const outPath = join(distDir, outName)
 const packBin = join(installerDir, "target", "release", `formatex-pack${exeExt}`)
 const stubBin = join(installerDir, "target", "release", `formatex-installer${exeExt}`)
 const appBin = join(appDir, "src-tauri", "target", "release", `formatex${exeExt}`)
 
-run(packBin, ["--installer", stubBin, "--app", appBin, "--version", version, "--out", outPath], installerDir)
-console.log(`\nInstaller ready: ${outPath}`)
+if (isWin) {
+  const outPath = join(distDir, `Formatex_${version}_windows_x64-setup.exe`)
+  run(packBin, ["--installer", stubBin, "--app", appBin, "--version", version, "--out", outPath], installerDir)
+  console.log(`\nInstaller ready: ${outPath}`)
+} else {
+  const appDirStage = join(installerDir, "target", "release", "AppDir")
+  rmSync(appDirStage, { recursive: true, force: true })
+  mkdirSync(join(appDirStage, "usr", "bin"), { recursive: true })
+
+  const packedBin = join(appDirStage, "usr", "bin", "formatex-installer")
+  run(packBin, ["--installer", stubBin, "--app", appBin, "--version", version, "--out", packedBin], installerDir)
+  chmodSync(packedBin, 0o755)
+
+  const iconSrc = join(appDir, "src-tauri", "icons", "128x128.png")
+  copyFileSync(iconSrc, join(appDirStage, "formatex.png"))
+  copyFileSync(iconSrc, join(appDirStage, ".DirIcon"))
+
+  const appRun = join(appDirStage, "AppRun")
+  writeFileSync(appRun, '#!/bin/sh\nHERE="$(dirname "$(readlink -f "$0")")"\nexec "$HERE/usr/bin/formatex-installer" "$@"\n')
+  chmodSync(appRun, 0o755)
+
+  writeFileSync(
+    join(appDirStage, "formatex-setup.desktop"),
+    [
+      "[Desktop Entry]",
+      "Name=Formatex Setup",
+      "Exec=formatex-installer",
+      "Icon=formatex",
+      "Type=Application",
+      "Categories=Utility;",
+      "",
+    ].join("\n"),
+  )
+
+  const outAppImage = join(distDir, `Formatex_${version}_linux_x64-setup.AppImage`)
+  const appImageTool = process.env.APPIMAGETOOL || "appimagetool"
+  if (existsSync(appImageTool) || appImageTool === "appimagetool") {
+    run(appImageTool, ["--no-appstream", appDirStage, outAppImage], installerDir, {
+      ...process.env,
+      ARCH: "x86_64",
+    })
+    console.log(`\nLinux AppImage installer ready: ${outAppImage}`)
+  }
+}

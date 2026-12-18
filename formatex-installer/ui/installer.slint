@@ -146,7 +146,8 @@ export component InstallerWindow inherits Window {
     in-out property <string> page: "install";
 
     // Metadata
-    in property <string> app-version: "0.10.7";
+    in property <string> app-version: "0.10.8";
+    in property <bool> is-linux: false;
     in property <bool> has-payload: true;
     in property <bool> has-existing-install: false;
     in property <string> existing-version: "";
@@ -379,8 +380,8 @@ export component InstallerWindow inherits Window {
 
                     Text {
                         text: root.persian
-                            ? (root.has-payload ? "نصب‌کننده ویندوز" : "حذف‌کننده برنامه")
-                            : (root.has-payload ? "Windows Setup" : "Uninstaller");
+                            ? (root.has-payload ? (root.is-linux ? "نصب‌کننده لینوکس" : "نصب‌کننده ویندوز") : "حذف‌کننده برنامه")
+                            : (root.has-payload ? (root.is-linux ? "Linux Setup" : "Windows Setup") : "Uninstaller");
                         font-size: 14px;
                         color: Palette.muted;
                     }
@@ -466,10 +467,14 @@ export component InstallerWindow inherits Window {
                     Text {
                         text: root.persian
                             ? (root.has-legacy-install
-                                ? "نسخه قدیمی (MSI / NSIS) شناسایی شد — به‌صورت خودکار پاکسازی و جایگزین می‌شود."
+                                ? (root.is-linux
+                                    ? "پکیج قدیمی سیستم (.deb / .rpm) شناسایی شد — به‌صورت خودکار پاکسازی و جایگزین می‌شود."
+                                    : "نسخه قدیمی (MSI / NSIS) شناسایی شد — به‌صورت خودکار پاکسازی و جایگزین می‌شود.")
                                 : "Formatex روی سیستم نصب است (نسخه " + root.existing-version + "). روی همین مسیر به‌روزرسانی می‌شود.")
                             : (root.has-legacy-install
-                                ? "Legacy MSI / NSIS installation detected — it will be cleaned up automatically."
+                                ? (root.is-linux
+                                    ? "Legacy .deb / .rpm package detected — it will be removed automatically."
+                                    : "Legacy MSI / NSIS installation detected — it will be cleaned up automatically.")
                                 : "Formatex is already installed (" + root.existing-version + "). Installing will update in place.");
                         font-size: 14px;
                         color: Palette.fg;
@@ -550,8 +555,12 @@ export component InstallerWindow inherits Window {
                         checked <=> root.register-context-menu;
                         rtl: root.persian;
                         label: root.persian
-                            ? "افزودن «Open with Formatex» به منوی راست‌کلیک پوشه و فایل‌های .md"
-                            : "Add \"Open with Formatex\" to folder menu & .md Open With";
+                            ? (root.is-linux
+                                ? "ثبت در منوی برنامه‌ها و باز کردن فایل‌های .md و پوشه‌ها"
+                                : "افزودن «Open with Formatex» به منوی راست‌کلیک پوشه و فایل‌های .md")
+                            : (root.is-linux
+                                ? "Add to Applications menu & .md / folder Open With"
+                                : "Add \"Open with Formatex\" to folder menu & .md Open With");
                     }
                 }
             }
@@ -594,7 +603,9 @@ export component InstallerWindow inherits Window {
             vertical-stretch: 1;
 
             Text {
-                text: root.persian ? "حذف Formatex از ویندوز" : "Uninstall Formatex";
+                text: root.persian
+                    ? (root.is-linux ? "حذف Formatex از لینوکس" : "حذف Formatex از ویندوز")
+                    : "Uninstall Formatex";
                 font-size: 18px;
                 font-weight: 700;
                 color: Palette.fg;

@@ -1,6 +1,6 @@
 [package]
 name = "formatex"
-version = "0.10.7"
+version = "0.10.8"
 description = "Formatex: write Markdown, get a typeset PDF"
 authors = ["Formatex"]
 license = ""

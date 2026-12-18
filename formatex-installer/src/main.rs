@@ -19,6 +19,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let sys_state = Arc::new(engine::detect_system_state());
 
     let ui = InstallerWindow::new()?;
+    ui.set_is_linux(cfg!(target_os = "linux"));
     ui.set_dark_mode(sys_state.system_dark_mode);
     ui.set_user_data_path(sys_state.app_data_dir.to_string_lossy().to_string().into());
 
@@ -29,7 +30,7 @@ fn main() -> Result<(), slint::PlatformError> {
         .as_ref()
         .map(|m| m.version.clone())
         .or_else(|| sys_state.effective_existing_version())
-        .unwrap_or_else(|| "0.10.7".to_string());
+        .unwrap_or_else(|| "0.10.8".to_string());
     ui.set_app_version(display_version.into());
 
     let existing_dir = sys_state.effective_existing_dir();
@@ -206,11 +207,22 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
 
-    // Native Win32 Frameless Window Drag (HTCAPTION = 2)
-    ui.on_start_drag(|| {
-        #[cfg(windows)]
-        win32_nc_action(2);
-    });
+    // Native Frameless Window Drag (Win32 HTCAPTION on Windows, winit drag_window on Wayland/X11)
+    {
+        #[cfg(not(windows))]
+        let ui_weak = ui.as_weak();
+        ui.on_start_drag(move || {
+            #[cfg(windows)]
+            win32_nc_action(2);
+            #[cfg(not(windows))]
+            if let Some(ui) = ui_weak.upgrade() {
+                use slint::winit_030::WinitWindowAccessor;
+                let _ = ui.window().with_winit_window(|w| {
+                    let _ = w.drag_window();
+                });
+            }
+        });
+    }
 
     // Apply native Windows 11 DWM rounded corners once the window is created
     #[cfg(windows)]

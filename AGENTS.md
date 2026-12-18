@@ -11,7 +11,7 @@ This is the top-level instruction file for **every AI coding agent** working any
 | Folder | Role | Key Notes |
 | :--- | :--- | :--- |
 | [`formatex-app/`](formatex-app) | Cross-platform desktop, Android, and Web application (Tauri v2 + React 19 + TypeScript + Tailwind v4 + CodeMirror 6 + embedded Typst 0.15) | Also read [`formatex-app/AGENTS.md`](formatex-app/AGENTS.md) for app-specific UI/UX and platform rules. |
-| [`formatex-installer/`](formatex-installer) | Custom native Windows installer & uninstaller (Rust + Slint 1.19 + `formatex-pack` LZMA2/BCJ packer) | Frameless fixed-size (`600×530`) bilingual (EN/FA) minimal UI, WebView2 check, legacy MSI/NSIS cleanup, per-user Windows registry integration (`Uninstall`, `App Paths`, `.md` Open With, folder context menu), two-step `DELETE` confirmation for user data removal. |
+| [`formatex-installer/`](formatex-installer) | Custom native Windows & Linux installer & uninstaller (Rust + Slint 1.19 + `formatex-pack` LZMA2/BCJ packer) | Frameless fixed-size (`600×530`) bilingual (EN/FA) minimal UI, WebView2 check (Windows) & `ldd` auto-dependency install via `pkexec` (`apt`/`dnf`/`pacman`/`zypper`, Linux), legacy MSI/NSIS & `.deb`/`.rpm` cleanup, desktop/Open-With integration, two-step `DELETE` confirmation for user data removal. |
 | [`formatex-core/`](formatex-core) | Shared parser & core Typst library | Built via `pnpm core:build`. |
 | [`formatex-pdf/`](formatex-pdf) | PDF typesetting layer | Built on `formatex-core`. |
 | [`formatex-html/`](formatex-html) | HTML export & incremental HTML preview renderer | Built via `pnpm html:build`. |
@@ -60,7 +60,11 @@ cargo check --manifest-path src-tauri/Cargo.toml
 2. **GitHub Actions Release ([`.github/workflows/release.yml`](.github/workflows/release.yml)):**
    - Pushing to `main` with a bumped `tauri.conf.json` version creates a new GitHub Release `v<version>` and builds all platforms.
    - Pushing with `[build]`, `[build windows]`, `[build linux]`, or `[build android]` in the commit message rebuilds and replaces assets in the latest release without creating a new tag.
-   - **Windows release artifact:** Only the custom Slint installer (`Formatex_<version>_x64-setup.exe`) is published for Windows (no legacy NSIS/MSI).
+   - **Unified Release Artifacts (4 files):**
+     - `Formatex_<version>_windows_x64-setup.exe` (custom Slint installer; no legacy NSIS/MSI)
+     - `Formatex_<version>_linux_x64-setup.AppImage` (lightweight custom Slint installer; no legacy `.deb`/`.rpm`/130MB AppImage)
+     - `Formatex_<version>_android_arm64-v8a.apk`
+     - `Formatex_<version>_android_armeabi-v7a.apk`
 
 ---
 

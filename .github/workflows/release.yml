@@ -181,13 +181,7 @@ jobs:
           key: ${{ matrix.args }}
       - run: pnpm install --frozen-lockfile
         working-directory: .
-      # Non-Windows desktop builds still use tauri-action (deb/rpm/AppImage/dmg)
-      - if: runner.os != 'Windows'
-        uses: tauri-apps/tauri-action@v0
-        with:
-          projectPath: formatex-app
-          args: ${{ matrix.args }}
-      # Windows builds the app binary (`--no-bundle`), builds the custom Slint installer, and packs it with LZMA2+BCJ
+      # Both Windows and Linux build the app binary (`--no-bundle`), build the custom Slint installer, and pack it with LZMA2+BCJ
       - name: Build Formatex & custom Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -200,7 +194,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $outDir = "target/release/dist"
           New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-          $outExe = "$outDir/Formatex_${version}_x64-setup.exe"
+          $outExe = "$outDir/Formatex_${version}_windows_x64-setup.exe"
           .\target\release\formatex-pack.exe `
             --installer .\target\release\formatex-installer.exe `
             --app ..\formatex-app\src-tauri\target\release\formatex.exe `
@@ -208,21 +202,34 @@ jobs:
             --out $outExe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
+      - name: Build Formatex & custom Linux AppImage installer
+        if: runner.os == 'Linux'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          APPIMAGETOOL="$RUNNER_TEMP/appimagetool" APPIMAGE_EXTRACT_AND_RUN=1 node ../formatex-installer/build.mjs
       - if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: formatex-${{ runner.os }}-${{ strategy.job-index }}
-          path: formatex-installer/target/release/dist/Formatex_*_x64-setup.exe
+          path: formatex-installer/target/release/dist/Formatex_*_windows_x64-setup.exe
           if-no-files-found: error
-      - if: runner.os != 'Windows'
+      - if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
           name: formatex-${{ runner.os }}-${{ strategy.job-index }}
-          path: |
-            formatex-app/src-tauri/target/**/release/bundle/**/*.dmg
-            formatex-app/src-tauri/target/**/release/bundle/**/*.deb
-            formatex-app/src-tauri/target/**/release/bundle/**/*.rpm
-            formatex-app/src-tauri/target/**/release/bundle/**/*.AppImage
+          path: formatex-installer/target/release/dist/Formatex_*_linux_x64-setup.AppImage
+          if-no-files-found: error
+      - if: runner.os == 'macOS'
+        uses: tauri-apps/tauri-action@v0
+        with:
+          projectPath: formatex-app
+          args: ${{ matrix.args }}
+      - if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: formatex-${{ runner.os }}-${{ strategy.job-index }}
+          path: formatex-app/src-tauri/target/**/release/bundle/**/*.dmg
           if-no-files-found: error
 
   android:
@@ -301,10 +308,11 @@ jobs:
 
       - name: Name the APKs by ABI
         run: |
+          version=$(jq -r .version src-tauri/tauri.conf.json)
           mkdir -p "$RUNNER_TEMP/apks"
           find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | while read -r apk; do
             abi=$(basename "$(dirname "$(dirname "$apk")")")
-            cp "$apk" "$RUNNER_TEMP/apks/formatex-${abi}.apk"
+            cp "$apk" "$RUNNER_TEMP/apks/Formatex_${version}_android_${abi}.apk"
           done
           ls -l "$RUNNER_TEMP/apks"
       - uses: actions/upload-artifact@v4
