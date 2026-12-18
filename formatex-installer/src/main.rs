@@ -216,9 +216,17 @@ fn main() -> Result<(), slint::PlatformError> {
             win32_nc_action(2);
             #[cfg(not(windows))]
             if let Some(ui) = ui_weak.upgrade() {
+                use slint::platform::{PointerEventButton, WindowEvent};
                 use slint::winit_030::WinitWindowAccessor;
-                let _ = ui.window().with_winit_window(|w| {
+                let win = ui.window();
+                let _ = win.with_winit_window(|w| {
                     let _ = w.drag_window();
+                });
+                // Wayland/X11 compositor takes over the pointer during drag_window() and consumes
+                // the real mouse release; release Slint's TouchArea grab immediately so clicks stay responsive.
+                win.dispatch_event(WindowEvent::PointerReleased {
+                    position: slint::LogicalPosition::new(0.0, 0.0),
+                    button: PointerEventButton::Left,
                 });
             }
         });

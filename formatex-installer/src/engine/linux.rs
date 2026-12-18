@@ -475,19 +475,20 @@ fn ensure_linux_dependencies<F: FnMut(ProgressEvent)>(
     }
 }
 
-fn desktop_entry_content(bin_path: &Path) -> String {
+fn desktop_entry_content(bin_path: &Path, icon_path: &Path) -> String {
     format!(
         "[Desktop Entry]\n\
          Name=Formatex\n\
          Comment=Write Markdown, get a typeset PDF\n\
          Exec=\"{}\" %U\n\
-         Icon=formatex\n\
+         Icon={}\n\
          Terminal=false\n\
          Type=Application\n\
          Categories=Office;TextEditor;Utility;\n\
          MimeType=text/markdown;text/x-markdown;inode/directory;\n\
          StartupWMClass=formatex\n",
-        bin_path.to_string_lossy()
+        bin_path.to_string_lossy(),
+        icon_path.to_string_lossy()
     )
 }
 
@@ -499,13 +500,16 @@ fn register_linux_desktop<F: FnMut(ProgressEvent)>(
 ) -> Result<(), String> {
     let home = home_dir();
 
-    // 1. Icon
+    // 1. Icon: write to install_dir (used as absolute Icon= path so KDE/Desktop shows it immediately)
+    //    AND to hicolor icon theme for taskbar/launcher theme lookups.
+    let local_icon = install_dir.join("formatex.png");
+    fs::write(&local_icon, ICON_PNG)
+        .map_err(|e| format!("Failed writing icon {}: {e}", local_icon.display()))?;
     let icon_dir = home.join(".local/share/icons/hicolor/128x128/apps");
     let _ = fs::create_dir_all(&icon_dir);
     let icon_dest = icon_dir.join("formatex.png");
     let _ = fs::write(&icon_dest, ICON_PNG);
-    let _ = fs::write(install_dir.join("formatex.png"), ICON_PNG);
-    emit_log(cb, format!("Installed application icon: {}", icon_dest.display()));
+    emit_log(cb, format!("Installed application icon: {}", local_icon.display()));
 
     // 2. ~/.local/bin/formatex symlink
     let local_bin = home.join(".local/bin");
@@ -523,7 +527,7 @@ fn register_linux_desktop<F: FnMut(ProgressEvent)>(
         fs::create_dir_all(&apps_dir)
             .map_err(|e| format!("Failed creating {}: {e}", apps_dir.display()))?;
         let desktop_file = apps_dir.join("formatex.desktop");
-        fs::write(&desktop_file, desktop_entry_content(bin_path))
+        fs::write(&desktop_file, desktop_entry_content(bin_path, &local_icon))
             .map_err(|e| format!("Failed writing {}: {e}", desktop_file.display()))?;
         emit_log(cb, format!("Created application menu entry: {}", desktop_file.display()));
 
@@ -534,6 +538,10 @@ fn register_linux_desktop<F: FnMut(ProgressEvent)>(
             .args(["-f", "-t"])
             .arg(home.join(".local/share/icons/hicolor"))
             .output();
+        // Refresh KDE Plasma application/icon cache if present
+        if Command::new("kbuildsycoca6").arg("--noincremental").output().is_err() {
+            let _ = Command::new("kbuildsycoca5").arg("--noincremental").output();
+        }
     }
 
     // 4. Optional Desktop shortcut
@@ -541,7 +549,7 @@ fn register_linux_desktop<F: FnMut(ProgressEvent)>(
         let desk_dir = home.join("Desktop");
         if desk_dir.exists() {
             let desk_file = desk_dir.join("Formatex.desktop");
-            if fs::write(&desk_file, desktop_entry_content(bin_path)).is_ok() {
+            if fs::write(&desk_file, desktop_entry_content(bin_path, &local_icon)).is_ok() {
                 let _ = fs::set_permissions(&desk_file, fs::Permissions::from_mode(0o755));
                 emit_log(cb, format!("Created Desktop shortcut: {}", desk_file.display()));
             }
