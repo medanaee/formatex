@@ -54,9 +54,22 @@ pub fn run() {
       components::project_schema,
       components::themes_set,
       window_set_glass,
+      take_launch_target,
     ]);
 
   // Desktop-only commands and state are added to `builder` the same way, behind `#[cfg(desktop)]`
+  #[cfg(desktop)]
+  let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+    use tauri::{Emitter, Manager};
+    if let Some(win) = app.get_webview_window("main") {
+      let _ = win.unminimize();
+      let _ = win.show();
+      let _ = win.set_focus();
+    }
+    if let Some(target) = detect_launch_target_from_args(argv.iter().skip(1).map(|s| s.as_str())) {
+      let _ = app.emit("open-launch-target", target);
+    }
+  }));
 
   builder
     .setup(|app| {
@@ -69,6 +82,7 @@ pub fn run() {
       }
       let engine = compile::init(app.handle())?;
       tauri::Manager::manage(app, engine);
+      tauri::Manager::manage(app, LaunchTargetState(std::sync::Mutex::new(detect_launch_target())));
       Ok(())
     })
     // The window is gone: the app ends, whatever is still running
@@ -84,6 +98,68 @@ pub fn run() {
         end_soon();
       }
     });
+}
+
+#[derive(Clone, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+enum LaunchTarget {
+  File { path: String, name: String, content: String },
+  Folder { path: String },
+}
+
+struct LaunchTargetState(std::sync::Mutex<Option<LaunchTarget>>);
+
+fn normalize_fs_path(path: &std::path::Path) -> String {
+  let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+  let text = canonical.to_string_lossy().into_owned();
+  #[cfg(target_os = "windows")]
+  if let Some(stripped) = text.strip_prefix(r"\\?\") {
+    return stripped.to_string();
+  }
+  text
+}
+
+fn detect_launch_target_from_args<'a, I>(args: I) -> Option<LaunchTarget>
+where
+  I: IntoIterator<Item = &'a str>,
+{
+  for s in args {
+    if s.is_empty() || s.starts_with('-') {
+      continue;
+    }
+    let p = std::path::PathBuf::from(s);
+    if p.is_dir() {
+      return Some(LaunchTarget::Folder { path: normalize_fs_path(&p) });
+    }
+    if p.is_file() {
+      let content = std::fs::read_to_string(&p).ok()?;
+      let name = p.file_stem().and_then(|n| n.to_str()).unwrap_or("Untitled").to_string();
+      return Some(LaunchTarget::File {
+        path: normalize_fs_path(&p),
+        name,
+        content,
+      });
+    }
+  }
+  None
+}
+
+fn detect_launch_target() -> Option<LaunchTarget> {
+  #[cfg(desktop)]
+  {
+    let args: Vec<String> = std::env::args_os()
+      .skip(1)
+      .map(|a| a.to_string_lossy().into_owned())
+      .collect();
+    return detect_launch_target_from_args(args.iter().map(|s| s.as_str()));
+  }
+  #[cfg(not(desktop))]
+  None
+}
+
+#[tauri::command]
+fn take_launch_target(state: tauri::State<'_, LaunchTargetState>) -> Option<LaunchTarget> {
+  state.0.lock().ok().and_then(|mut guard| guard.take())
 }
 
 #[tauri::command]

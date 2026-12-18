@@ -33,6 +33,7 @@ import { changeProjectKind, initTypstProject, TYPST_MAIN_FILE } from "@/lib/proj
 import { editorPaths, shrankSuspiciously, watchProject, type ProjectChange } from "@/lib/projects/watch"
 import { isDesktopApp } from "@/lib/platform"
 import { useLibraryStore } from "@/stores/useLibraryStore"
+import { seedThumbnail } from "@/lib/projectThumbnails"
 import { useSchemaStore } from "@/stores/useSchemaStore"
 
 /** Typing is saved after a pause. The preview does not wait for the save: it is rebuilt from the editor's text after a short pause. */
@@ -177,9 +178,20 @@ const errorDiagnostic = (message: string): Diagnostic => ({ severity: "error", m
 const configProblem = (message: string, line: number | null): Diagnostic => ({ severity: "error", message, path: CONFIG_FILE, line, column: line ? 1 : null, hints: [] })
 
 export const useEditorStore = create<EditorState>()((set, get) => {
+  const syncThumbnail = () => {
+    const id = get().projectId
+    const firstSvg = get().pages[0]?.svg
+    if (!id || !firstSvg) return
+    const doc = useLibraryStore.getState().documents.find((item) => item.id === id)
+    if (doc) seedThumbnail(doc, firstSvg)
+  }
+
   const touch = () => {
     const id = get().projectId
-    if (id) useLibraryStore.getState().touch(id)
+    if (id) {
+      useLibraryStore.getState().touch(id)
+      syncThumbnail()
+    }
   }
 
   const refreshFiles = async () => {
@@ -368,6 +380,7 @@ export const useEditorStore = create<EditorState>()((set, get) => {
         ok: output.ok,
         elapsedMs: output.elapsedMs,
       }))
+      if (output.ok) syncThumbnail()
       // A compile that downloaded or copied a file made the cache folder: the file tree shows it
       const { texts, files } = get()
       if (!CACHE_DIRS.some((dir) => files.some((file) => file.path === dir)) && Object.values(texts).some((text) => /(https?|file):\/\//.test(text))) await refreshFiles()

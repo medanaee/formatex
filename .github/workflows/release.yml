@@ -175,21 +175,50 @@ jobs:
           targets: wasm32-unknown-unknown${{ matrix.rust-targets != '' && format(',{0}', matrix.rust-targets) || '' }}
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: formatex-app/src-tauri
+          workspaces: |
+            formatex-app/src-tauri
+            formatex-installer
           key: ${{ matrix.args }}
       - run: pnpm install --frozen-lockfile
         working-directory: .
-      # Builds only; the files are published by the `publish` job, so two jobs never touch the same release asset
-      - uses: tauri-apps/tauri-action@v0
+      # Non-Windows desktop builds still use tauri-action (deb/rpm/AppImage/dmg)
+      - if: runner.os != 'Windows'
+        uses: tauri-apps/tauri-action@v0
         with:
           projectPath: formatex-app
           args: ${{ matrix.args }}
-      - uses: actions/upload-artifact@v4
+      # Windows builds the app binary (`--no-bundle`), builds the custom Slint installer, and packs it with LZMA2+BCJ
+      - name: Build Formatex & custom Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          pnpm exec tauri build --no-bundle
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location ../formatex-installer
+          cargo build --release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $outDir = "target/release/dist"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $outExe = "$outDir/Formatex_${version}_x64-setup.exe"
+          .\target\release\formatex-pack.exe `
+            --installer .\target\release\formatex-installer.exe `
+            --app ..\formatex-app\src-tauri\target\release\formatex.exe `
+            --version $version `
+            --out $outExe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: formatex-${{ runner.os }}-${{ strategy.job-index }}
+          path: formatex-installer/target/release/dist/Formatex_*_x64-setup.exe
+          if-no-files-found: error
+      - if: runner.os != 'Windows'
+        uses: actions/upload-artifact@v4
         with:
           name: formatex-${{ runner.os }}-${{ strategy.job-index }}
           path: |
-            formatex-app/src-tauri/target/**/release/bundle/**/*.msi
-            formatex-app/src-tauri/target/**/release/bundle/**/*.exe
             formatex-app/src-tauri/target/**/release/bundle/**/*.dmg
             formatex-app/src-tauri/target/**/release/bundle/**/*.deb
             formatex-app/src-tauri/target/**/release/bundle/**/*.rpm

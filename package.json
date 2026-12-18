@@ -3,9 +3,15 @@
   "private": true,
   "packageManager": "pnpm@12.15.0",
   "scripts": {
+    "dev": "pnpm --filter formatex-app tauri:dev",
+    "dev:release": "pnpm --filter formatex-app tauri:dev -- --release",
     "core:build": "pnpm --filter @formatex/core run build",
     "typ:sync": "node formatex-typ/tools/sync.mjs",
     "html:build": "pnpm --filter @formatex/html run build",
-    "test": "pnpm --filter formatex-app test"
+    "test": "pnpm --filter formatex-app test",
+    "installer": "node formatex-installer/build.mjs",
+    "installer:pack": "node formatex-installer/build.mjs --skip-app",
+    "version:bump": "node scripts/bump-version.mjs",
+    "version:check": "node scripts/bump-version.mjs --check"
   }
 }

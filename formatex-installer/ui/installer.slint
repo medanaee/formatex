@@ -1,0 +1,1049 @@
+import { LineEdit, ScrollView } from "std-widgets.slint";
+import "../../formatex-app/fonts/Vazirmatn-Medium.ttf";
+import "../../formatex-app/fonts/Vazirmatn-Bold.ttf";
+
+global Palette {
+    in-out property <bool> dark: true;
+
+    out property <color> bg: dark ? #09090b : #ffffff;
+    out property <color> card: dark ? #131316 : #fafafa;
+    out property <color> subtle: dark ? #1c1c21 : #f4f4f5;
+    out property <color> border: dark ? #27272a : #e4e4e7;
+    out property <color> fg: dark ? #fafafa : #09090b;
+    out property <color> muted: dark ? #a1a1aa : #71717a;
+    out property <color> primary-bg: dark ? #fafafa : #18181b;
+    out property <color> primary-fg: dark ? #09090b : #fafafa;
+    out property <color> primary-hover: dark ? #e4e4e7 : #27272a;
+    out property <color> danger: #dc2626;
+    out property <color> danger-bg: dark ? #2a1215 : #fef2f2;
+    out property <color> danger-border: dark ? #7f1d1d : #fecaca;
+    out property <color> success: #16a34a;
+    out property <color> success-bg: dark ? #0f2417 : #f0fdf4;
+    out property <color> success-border: dark ? #166534 : #bbf7d0;
+}
+
+component MinimalButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 42px;
+    min-width: btn-txt.preferred-width + 36px;
+    border-radius: 8px;
+    border-width: (primary || danger) ? 0px : 1px;
+    border-color: Palette.border;
+    background: !enabled ? Palette.subtle
+        : danger && primary ? (ta.has-hover ? #b91c1c : Palette.danger)
+        : primary ? (ta.has-hover ? Palette.primary-hover : Palette.primary-bg)
+        : danger ? (ta.has-hover ? Palette.danger-bg : transparent)
+        : (ta.has-hover ? Palette.subtle : Palette.card);
+    opacity: enabled ? 1.0 : 0.45;
+
+    animate background { duration: 120ms; }
+
+    btn-txt := Text {
+        text: root.label;
+        font-family: "Vazirmatn";
+        font-size: 15px;
+        font-weight: 600;
+        color: !root.enabled ? Palette.muted
+            : (root.danger && root.primary) ? #ffffff
+            : root.primary ? Palette.primary-fg
+            : root.danger ? Palette.danger
+            : Palette.fg;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+component MinimalCheckbox inherits Rectangle {
+    in-out property <bool> checked: false;
+    in property <string> label;
+    in property <bool> rtl: false;
+    in property <bool> danger: false;
+    callback toggled(bool);
+
+    height: 34px;
+    background: transparent;
+
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: rtl ? end : start;
+
+        if rtl: Text {
+            text: root.label;
+            font-family: "Vazirmatn";
+            font-size: 15px;
+            color: root.danger && root.checked ? Palette.danger : Palette.fg;
+            vertical-alignment: center;
+        }
+
+        Rectangle {
+            width: 20px;
+            height: 20px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 5px;
+            border-width: 1.5px;
+            border-color: root.checked ? (root.danger ? Palette.danger : Palette.primary-bg) : Palette.border;
+            background: root.checked ? (root.danger ? Palette.danger : Palette.primary-bg) : Palette.card;
+            animate background { duration: 120ms; }
+
+            if root.checked: Path {
+                width: 12px;
+                height: 12px;
+                x: 4px;
+                y: 4px;
+                viewbox-width: 16;
+                viewbox-height: 16;
+                stroke: root.danger ? #ffffff : Palette.primary-fg;
+                stroke-width: 2.2px;
+                stroke-line-cap: round;
+                stroke-line-join: round;
+                commands: "M 2.5 8.5 L 6.5 12 L 13.5 4";
+            }
+        }
+
+        if !rtl: Text {
+            text: root.label;
+            font-family: "Vazirmatn";
+            font-size: 15px;
+            color: root.danger && root.checked ? Palette.danger : Palette.fg;
+            vertical-alignment: center;
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+export component InstallerWindow inherits Window {
+    title: "Formatex Setup";
+    no-frame: true;
+    icon: @image-url("../../formatex-app/src-tauri/icons/128x128.png");
+    width: 600px;
+    height: 530px;
+    background: Palette.bg;
+    default-font-family: "Vazirmatn";
+
+    // Theme & Language
+    in-out property <bool> dark-mode <=> Palette.dark;
+    in-out property <bool> persian: false;
+
+    // Navigation: "install", "uninstall", "confirm-delete", "progress", "done"
+    in-out property <string> page: "install";
+
+    // Metadata
+    in property <string> app-version: "0.10.7";
+    in property <bool> has-payload: true;
+    in property <bool> has-existing-install: false;
+    in property <string> existing-version: "";
+    in property <bool> has-legacy-install: false;
+    in property <string> user-data-path: "";
+
+    // Install options
+    in-out property <string> install-dir: "";
+    in-out property <bool> create-desktop-shortcut: true;
+    in-out property <bool> register-context-menu: true;
+
+    // Uninstall options
+    in-out property <bool> delete-user-data: false;
+    in-out property <string> confirm-delete-input: "";
+
+    // Progress & Logs
+    in-out property <float> progress: 0.0;
+    in-out property <string> stage-en: "Preparing...";
+    in-out property <string> stage-fa: "در حال آماده‌سازی...";
+    in-out property <string> logs-text: "";
+    in-out property <bool> show-logs: true;
+    in-out property <bool> logs-copied: false;
+
+    // Done state
+    in-out property <bool> finished-success: true;
+    in-out property <bool> can-launch: false;
+    in-out property <string> done-message-en: "";
+    in-out property <string> done-message-fa: "";
+
+    callback browse-folder();
+    callback start-install();
+    callback start-uninstall();
+    callback copy-logs();
+    callback launch-app();
+    callback close-window();
+    callback minimize-window();
+    callback start-drag();
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Palette.bg;
+        border-width: 1px;
+        border-color: Palette.border;
+
+        VerticalLayout {
+            padding: 0px;
+            spacing: 0px;
+
+            // Custom Frameless Titlebar (drag area separated from buttons)
+            Rectangle {
+                height: 38px;
+                background: Palette.card;
+
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 6px;
+                    spacing: 0px;
+
+                    // Left + Middle draggable region
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        background: transparent;
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+
+                            Image {
+                                source: @image-url("../../formatex-app/src-tauri/icons/128x128.png");
+                                width: 16px;
+                                height: 16px;
+                                y: 11px;
+                            }
+
+                            Text {
+                                text: "Formatex Setup";
+                                font-size: 13px;
+                                font-weight: 600;
+                                color: Palette.muted;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        TouchArea {
+                            width: 100%;
+                            height: 100%;
+                            pointer-event(ev) => {
+                                if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                                    root.start-drag();
+                                }
+                            }
+                        }
+                    }
+
+                    // Window control buttons (fixed width so drag area covers 100% of remaining titlebar)
+                    HorizontalLayout {
+                        width: 76px;
+                        horizontal-stretch: 0;
+                        spacing: 4px;
+                        alignment: end;
+
+                        // Minimize button
+                        Rectangle {
+                            width: 34px;
+                            height: 28px;
+                            y: 5px;
+                            border-radius: 6px;
+                            background: min-ta.has-hover ? Palette.subtle : transparent;
+
+                            Rectangle {
+                                width: 10px;
+                                height: 1.5px;
+                                x: 12px;
+                                y: 14px;
+                                border-radius: 1px;
+                                background: min-ta.has-hover ? Palette.fg : Palette.muted;
+                            }
+
+                            min-ta := TouchArea {
+                                width: 100%;
+                                height: 100%;
+                                mouse-cursor: pointer;
+                                clicked => { root.minimize-window(); }
+                            }
+                        }
+
+                        // Close button (vector X path, independent of font glyphs)
+                        Rectangle {
+                            width: 34px;
+                            height: 28px;
+                            y: 5px;
+                            border-radius: 6px;
+                            background: close-ta.has-hover ? Palette.danger : transparent;
+
+                            Path {
+                                width: 10px;
+                                height: 10px;
+                                x: 12px;
+                                y: 9px;
+                                viewbox-width: 10;
+                                viewbox-height: 10;
+                                stroke: close-ta.has-hover ? #ffffff : Palette.muted;
+                                stroke-width: 1.5px;
+                                commands: "M 1 1 L 9 9 M 9 1 L 1 9";
+                            }
+
+                            close-ta := TouchArea {
+                                width: 100%;
+                                height: 100%;
+                                mouse-cursor: pointer;
+                                clicked => { root.close-window(); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                height: 1px;
+                background: Palette.border;
+            }
+
+            VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+                vertical-stretch: 1;
+
+        // Header
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: space-between;
+
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+
+                Rectangle {
+                    width: 40px;
+                    height: 40px;
+                    border-radius: 10px;
+                    background: Palette.subtle;
+                    border-width: 1px;
+                    border-color: Palette.border;
+
+                    Image {
+                        source: @image-url("../../formatex-app/src-tauri/icons/128x128.png");
+                        width: 28px;
+                        height: 28px;
+                        x: 6px;
+                        y: 6px;
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+
+                        Text {
+                            text: "Formatex";
+                            font-size: 21px;
+                            font-weight: 700;
+                            color: Palette.fg;
+                            vertical-alignment: center;
+                        }
+
+                        Rectangle {
+                            height: 22px;
+                            width: ver-txt.preferred-width + 14px;
+                            y: 4px;
+                            border-radius: 6px;
+                            background: Palette.subtle;
+                            border-width: 1px;
+                            border-color: Palette.border;
+
+                            ver-txt := Text {
+                                text: "v" + root.app-version;
+                                font-size: 13px;
+                                font-weight: 600;
+                                color: Palette.muted;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: root.persian
+                            ? (root.has-payload ? "نصب‌کننده ویندوز" : "حذف‌کننده برنامه")
+                            : (root.has-payload ? "Windows Setup" : "Uninstaller");
+                        font-size: 14px;
+                        color: Palette.muted;
+                    }
+                }
+            }
+
+            // Language + Theme pills
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: end;
+
+                Rectangle {
+                    width: 64px;
+                    height: 34px;
+                    y: 4px;
+                    border-radius: 7px;
+                    border-width: 1px;
+                    border-color: Palette.border;
+                    background: lang-ta.has-hover ? Palette.subtle : Palette.card;
+
+                    Text {
+                        text: root.persian ? "EN" : "فارسی";
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: Palette.fg;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+
+                    lang-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.persian = !root.persian; }
+                    }
+                }
+
+                Rectangle {
+                    width: 36px;
+                    height: 34px;
+                    y: 4px;
+                    border-radius: 7px;
+                    border-width: 1px;
+                    border-color: Palette.border;
+                    background: theme-ta.has-hover ? Palette.subtle : Palette.card;
+
+                    Text {
+                        text: root.dark-mode ? "☀" : "☾";
+                        font-size: 16px;
+                        color: Palette.fg;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+
+                    theme-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.dark-mode = !root.dark-mode; }
+                    }
+                }
+            }
+        }
+
+        // Divider
+        Rectangle {
+            height: 1px;
+            background: Palette.border;
+        }
+
+        // ===================== PAGE: INSTALL / UPDATE =====================
+        if root.page == "install": VerticalLayout {
+            spacing: 14px;
+            vertical-stretch: 1;
+
+            // Existing install notice
+            if root.has-existing-install || root.has-legacy-install: Rectangle {
+                border-radius: 9px;
+                background: Palette.subtle;
+                border-width: 1px;
+                border-color: Palette.border;
+
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 4px;
+
+                    Text {
+                        text: root.persian
+                            ? (root.has-legacy-install
+                                ? "نسخه قدیمی (MSI / NSIS) شناسایی شد — به‌صورت خودکار پاکسازی و جایگزین می‌شود."
+                                : "Formatex روی سیستم نصب است (نسخه " + root.existing-version + "). روی همین مسیر به‌روزرسانی می‌شود.")
+                            : (root.has-legacy-install
+                                ? "Legacy MSI / NSIS installation detected — it will be cleaned up automatically."
+                                : "Formatex is already installed (" + root.existing-version + "). Installing will update in place.");
+                        font-size: 14px;
+                        color: Palette.fg;
+                        wrap: word-wrap;
+                        horizontal-alignment: root.persian ? right : left;
+                    }
+
+                    Text {
+                        text: root.persian
+                            ? "اسناد و داده‌های کاربری شما کاملاً حفظ می‌شوند."
+                            : "Your documents and settings will be preserved.";
+                        font-size: 13px;
+                        color: Palette.muted;
+                        horizontal-alignment: root.persian ? right : left;
+                    }
+                }
+            }
+
+            // Install Path
+            VerticalLayout {
+                spacing: 6px;
+
+                Text {
+                    text: root.persian ? "مسیر نصب" : "Install Location";
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: Palette.muted;
+                    horizontal-alignment: root.persian ? right : left;
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+
+                    Rectangle {
+                        height: 42px;
+                        horizontal-stretch: 1;
+                        border-radius: 8px;
+                        background: Palette.card;
+                        border-width: 1px;
+                        border-color: Palette.border;
+
+                        LineEdit {
+                            width: 100%;
+                            height: 100%;
+                            text <=> root.install-dir;
+                            font-size: 14px;
+                        }
+                    }
+
+                    MinimalButton {
+                        width: 104px;
+                        label: root.persian ? "انتخاب..." : "Browse...";
+                        clicked => { root.browse-folder(); }
+                    }
+                }
+            }
+
+            // Options Card
+            Rectangle {
+                border-radius: 10px;
+                background: Palette.card;
+                border-width: 1px;
+                border-color: Palette.border;
+
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 6px;
+
+                    MinimalCheckbox {
+                        checked <=> root.create-desktop-shortcut;
+                        rtl: root.persian;
+                        label: root.persian
+                            ? "ساخت میانبر روی دسکتاپ"
+                            : "Create Desktop shortcut";
+                    }
+
+                    MinimalCheckbox {
+                        checked <=> root.register-context-menu;
+                        rtl: root.persian;
+                        label: root.persian
+                            ? "افزودن «Open with Formatex» به منوی راست‌کلیک پوشه و فایل‌های .md"
+                            : "Add \"Open with Formatex\" to folder menu & .md Open With";
+                    }
+                }
+            }
+
+            Rectangle { vertical-stretch: 1; }
+
+            // Action Row
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: space-between;
+
+                if root.has-existing-install: MinimalButton {
+                    width: 130px;
+                    danger: true;
+                    label: root.persian ? "حذف برنامه" : "Uninstall";
+                    clicked => {
+                        root.delete-user-data = false;
+                        root.confirm-delete-input = "";
+                        root.page = "uninstall";
+                    }
+                }
+
+                if !root.has-existing-install: Rectangle { horizontal-stretch: 1; }
+
+                MinimalButton {
+                    horizontal-stretch: root.has-existing-install ? 1 : 0;
+                    min-width: 190px;
+                    primary: true;
+                    label: root.persian
+                        ? (root.has-existing-install ? "به‌روزرسانی / نصب مجدد" : "نصب Formatex")
+                        : (root.has-existing-install ? "Update / Reinstall" : "Install Formatex");
+                    clicked => { root.start-install(); }
+                }
+            }
+        }
+
+        // ===================== PAGE: UNINSTALL =====================
+        if root.page == "uninstall": VerticalLayout {
+            spacing: 14px;
+            vertical-stretch: 1;
+
+            Text {
+                text: root.persian ? "حذف Formatex از ویندوز" : "Uninstall Formatex";
+                font-size: 18px;
+                font-weight: 700;
+                color: Palette.fg;
+                horizontal-alignment: root.persian ? right : left;
+            }
+
+            Rectangle {
+                border-radius: 9px;
+                background: Palette.card;
+                border-width: 1px;
+                border-color: Palette.border;
+
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 4px;
+
+                    Text {
+                        text: root.persian ? "مسیر نصب فعلی:" : "Installed location:";
+                        font-size: 13px;
+                        color: Palette.muted;
+                        horizontal-alignment: root.persian ? right : left;
+                    }
+                    Text {
+                        text: root.install-dir;
+                        font-size: 14px;
+                        color: Palette.fg;
+                        horizontal-alignment: left;
+                    }
+                }
+            }
+
+            // Safe data preservation notice
+            if !root.delete-user-data: Rectangle {
+                border-radius: 9px;
+                background: Palette.success-bg;
+                border-width: 1px;
+                border-color: Palette.success-border;
+
+                VerticalLayout {
+                    padding: 12px;
+                    Text {
+                        text: root.persian
+                            ? "اسناد، فونت‌ها، کامپوننت‌ها و تنظیمات شما دست‌نخورده حفظ خواهند شد."
+                            : "Your documents, fonts, components, and settings will be kept safe.";
+                        font-size: 14px;
+                        color: Palette.fg;
+                        wrap: word-wrap;
+                        horizontal-alignment: root.persian ? right : left;
+                    }
+                }
+            }
+
+            // Step 1 checkbox
+            MinimalCheckbox {
+                checked <=> root.delete-user-data;
+                rtl: root.persian;
+                danger: true;
+                label: root.persian
+                    ? "داده‌ها، اسناد و تنظیمات کاربری هم برای همیشه پاک شوند"
+                    : "Also permanently delete all user data & documents";
+            }
+
+            // Step 1 warning when checked
+            if root.delete-user-data: Rectangle {
+                border-radius: 9px;
+                background: Palette.danger-bg;
+                border-width: 1px;
+                border-color: Palette.danger-border;
+
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 4px;
+
+                    Text {
+                        text: root.persian
+                            ? "هشدار مرحله ۱: تمام اسناد، فونت‌ها و دیتابیس در مسیر زیر برای همیشه پاک می‌شوند:"
+                            : "Step 1 Warning: All documents, fonts, and database in this folder will be permanently deleted:";
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: Palette.danger;
+                        wrap: word-wrap;
+                        horizontal-alignment: root.persian ? right : left;
+                    }
+                    Text {
+                        text: root.user-data-path;
+                        font-size: 13px;
+                        color: Palette.fg;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            Rectangle { vertical-stretch: 1; }
+
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: space-between;
+
+                if root.has-payload: MinimalButton {
+                    width: 110px;
+                    label: root.persian ? "بازگشت" : "Back";
+                    clicked => { root.page = "install"; }
+                }
+
+                if !root.has-payload: MinimalButton {
+                    width: 110px;
+                    label: root.persian ? "انصراف" : "Cancel";
+                    clicked => { root.close-window(); }
+                }
+
+                MinimalButton {
+                    horizontal-stretch: 1;
+                    primary: true;
+                    danger: true;
+                    label: root.persian
+                        ? (root.delete-user-data ? "ادامه به تایید نهایی..." : "حذف Formatex")
+                        : (root.delete-user-data ? "Continue to Final Confirmation..." : "Uninstall Formatex");
+                    clicked => {
+                        if (root.delete-user-data) {
+                            root.confirm-delete-input = "";
+                            root.page = "confirm-delete";
+                        } else {
+                            root.start-uninstall();
+                        }
+                    }
+                }
+            }
+        }
+
+        // ===================== PAGE: STEP 2 CONFIRM DATA DELETE =====================
+        if root.page == "confirm-delete": VerticalLayout {
+            spacing: 14px;
+            vertical-stretch: 1;
+
+            Rectangle {
+                border-radius: 10px;
+                background: Palette.danger-bg;
+                border-width: 1px;
+                border-color: Palette.danger-border;
+
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 8px;
+
+                    Text {
+                        text: root.persian
+                            ? "تایید نهایی (مرحله ۲ از ۲)"
+                            : "Final Confirmation (Step 2 of 2)";
+                        font-size: 17px;
+                        font-weight: 700;
+                        color: Palette.danger;
+                        horizontal-alignment: root.persian ? right : left;
+                    }
+
+                    Text {
+                        text: root.persian
+                            ? "این عملیات غیرقابل بازگشت است و تمام اسناد، فونت‌ها، کامپوننت‌ها و دیتابیس شما در مسیر زیر پاک می‌شوند:"
+                            : "This action cannot be undone. Every document, font, component, and database in the path below will be permanently erased:";
+                        font-size: 14px;
+                        color: Palette.fg;
+                        wrap: word-wrap;
+                        horizontal-alignment: root.persian ? right : left;
+                    }
+
+                    Text {
+                        text: root.user-data-path;
+                        font-size: 13px;
+                        color: Palette.muted;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            VerticalLayout {
+                spacing: 6px;
+
+                Text {
+                    text: root.persian
+                        ? "برای تایید قطعی، کلمه DELETE را دقیقاً به انگلیسی تایپ کنید:"
+                        : "Type DELETE below to confirm permanent deletion:";
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: Palette.fg;
+                    horizontal-alignment: root.persian ? right : left;
+                }
+
+                Rectangle {
+                    height: 42px;
+                    border-radius: 8px;
+                    background: Palette.card;
+                    border-width: 1.5px;
+                    border-color: root.confirm-delete-input == "DELETE" ? Palette.danger : Palette.border;
+
+                    LineEdit {
+                        width: 100%;
+                        height: 100%;
+                        placeholder-text: "DELETE";
+                        text <=> root.confirm-delete-input;
+                        font-size: 15px;
+                    }
+                }
+            }
+
+            Rectangle { vertical-stretch: 1; }
+
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: space-between;
+
+                MinimalButton {
+                    width: 110px;
+                    label: root.persian ? "بازگشت" : "Back";
+                    clicked => { root.page = "uninstall"; }
+                }
+
+                MinimalButton {
+                    horizontal-stretch: 1;
+                    primary: true;
+                    danger: true;
+                    enabled: root.confirm-delete-input == "DELETE";
+                    label: root.persian ? "حذف دائمی برنامه و داده‌ها" : "Permanently Delete & Uninstall";
+                    clicked => { root.start-uninstall(); }
+                }
+            }
+        }
+
+        // ===================== PAGE: PROGRESS =====================
+        if root.page == "progress": VerticalLayout {
+            spacing: 12px;
+            vertical-stretch: 1;
+
+            HorizontalLayout {
+                alignment: space-between;
+
+                Text {
+                    text: root.persian ? root.stage-fa : root.stage-en;
+                    font-size: 15px;
+                    font-weight: 600;
+                    color: Palette.fg;
+                    horizontal-stretch: 1;
+                    horizontal-alignment: root.persian ? right : left;
+                }
+
+                Text {
+                    text: Math.round(root.progress * 100) + "%";
+                    font-size: 15px;
+                    font-weight: 700;
+                    color: Palette.muted;
+                }
+            }
+
+            // Progress Bar
+            Rectangle {
+                height: 8px;
+                border-radius: 4px;
+                background: Palette.subtle;
+                clip: true;
+
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    height: parent.height;
+                    width: parent.width * Math.clamp(root.progress, 0.0, 1.0);
+                    border-radius: 4px;
+                    background: Palette.primary-bg;
+                    animate width { duration: 140ms; easing: ease-out; }
+                }
+            }
+
+            // Live Logs header
+            HorizontalLayout {
+                alignment: space-between;
+
+                Text {
+                    text: root.persian ? "گزارش زنده مراحل:" : "Live installation log:";
+                    font-size: 13px;
+                    color: Palette.muted;
+                    vertical-alignment: center;
+                }
+
+                MinimalButton {
+                    width: 106px;
+                    height: 30px;
+                    label: root.logs-copied
+                        ? (root.persian ? "کپی شد ✓" : "Copied ✓")
+                        : (root.persian ? "کپی لاگ" : "Copy Log");
+                    clicked => { root.copy-logs(); }
+                }
+            }
+
+            // Log viewer
+            Rectangle {
+                vertical-stretch: 1;
+                border-radius: 8px;
+                background: Palette.card;
+                border-width: 1px;
+                border-color: Palette.border;
+                clip: true;
+
+                ScrollView {
+                    width: 100%;
+                    height: 100%;
+
+                    VerticalLayout {
+                        padding: 10px;
+                        Text {
+                            text: root.logs-text;
+                            font-size: 13px;
+                            color: Palette.muted;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+
+        // ===================== PAGE: DONE =====================
+        if root.page == "done": VerticalLayout {
+            spacing: 14px;
+            vertical-stretch: 1;
+
+            Rectangle {
+                border-radius: 10px;
+                background: root.finished-success ? Palette.success-bg : Palette.danger-bg;
+                border-width: 1px;
+                border-color: root.finished-success ? Palette.success-border : Palette.danger-border;
+
+                HorizontalLayout {
+                    padding: 14px;
+                    spacing: 12px;
+
+                    Rectangle {
+                        width: 34px;
+                        height: 34px;
+                        border-radius: 17px;
+                        background: root.finished-success ? Palette.success : Palette.danger;
+
+                        if root.finished-success: Path {
+                            width: 18px;
+                            height: 18px;
+                            x: 8px;
+                            y: 8px;
+                            viewbox-width: 16;
+                            viewbox-height: 16;
+                            stroke: #ffffff;
+                            stroke-width: 2.2px;
+                            stroke-line-cap: round;
+                            stroke-line-join: round;
+                            commands: "M 2.5 8.5 L 6.5 12 L 13.5 4";
+                        }
+
+                        if !root.finished-success: Text {
+                            text: "!";
+                            font-size: 18px;
+                            font-weight: 700;
+                            color: #ffffff;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        horizontal-stretch: 1;
+
+                        Text {
+                            text: root.finished-success
+                                ? (root.persian ? "عملیات با موفقیت انجام شد" : "Completed successfully")
+                                : (root.persian ? "خطا در انجام عملیات" : "Operation failed");
+                            font-size: 16px;
+                            font-weight: 700;
+                            color: Palette.fg;
+                            horizontal-alignment: root.persian ? right : left;
+                        }
+
+                        Text {
+                            text: root.persian ? root.done-message-fa : root.done-message-en;
+                            font-size: 14px;
+                            color: Palette.muted;
+                            wrap: word-wrap;
+                            horizontal-alignment: root.persian ? right : left;
+                        }
+                    }
+                }
+            }
+
+            // Collapsible / visible log summary
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: root.persian ? "جزئیات گزارش:" : "Details:";
+                    font-size: 13px;
+                    color: Palette.muted;
+                    vertical-alignment: center;
+                }
+                MinimalButton {
+                    width: 106px;
+                    height: 30px;
+                    label: root.logs-copied
+                        ? (root.persian ? "کپی شد ✓" : "Copied ✓")
+                        : (root.persian ? "کپی لاگ" : "Copy Log");
+                    clicked => { root.copy-logs(); }
+                }
+            }
+
+            Rectangle {
+                vertical-stretch: 1;
+                border-radius: 8px;
+                background: Palette.card;
+                border-width: 1px;
+                border-color: Palette.border;
+                clip: true;
+
+                ScrollView {
+                    width: 100%;
+                    height: 100%;
+
+                    VerticalLayout {
+                        padding: 10px;
+                        Text {
+                            text: root.logs-text;
+                            font-size: 13px;
+                            color: Palette.muted;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+
+                MinimalButton {
+                    width: 110px;
+                    label: root.persian ? "بستن" : "Close";
+                    clicked => { root.close-window(); }
+                }
+
+                if root.finished-success && root.can-launch: MinimalButton {
+                    width: 170px;
+                    primary: true;
+                    label: root.persian ? "اجرای Formatex" : "Launch Formatex";
+                    clicked => { root.launch-app(); }
+                }
+            }
+        }
+            }
+        }
+    }
+}

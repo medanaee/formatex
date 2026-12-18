@@ -34,6 +34,7 @@ cargo check --manifest-path src-tauri/Cargo.toml
 
 ## Documentation
 
-- [AGENTS.md](AGENTS.md): rules for AI agents (read first).
-- [docs/](docs): architecture, decisions, specs, design rules, task board.
+- [../AGENTS.md](../AGENTS.md): top-level monorepo rules for AI agents.
+- [AGENTS.md](AGENTS.md): app-specific rules for AI agents.
+- [../docs/](../docs): architecture, decisions, specs, design rules, task board.
 - [TAURI-APP-PLAYBOOK.md](TAURI-APP-PLAYBOOK.md): step-by-step recipe to build this kind of app from scratch.
