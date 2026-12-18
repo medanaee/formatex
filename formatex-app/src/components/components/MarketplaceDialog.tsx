@@ -19,7 +19,7 @@ export function MarketplaceDialog({ open, onOpenChange, mode, projectId, onProje
       open={open}
       onOpenChange={onOpenChange}
       title={mode === "project" ? (isFa ? "افزودن کامپوننت از مارکت‌پلیس به پروژه" : "Add component from Marketplace") : isFa ? "مارکت‌پلیس کامپوننت‌ها" : "Component Marketplace"}
-      className="sm:max-w-5xl"
+      size="xl"
     >
       <div className="flex h-[72vh] min-h-96 overflow-hidden rounded-lg border border-border">
         <MarketplaceBrowser mode={mode} projectId={projectId} onProjectInstalled={onProjectInstalled} />

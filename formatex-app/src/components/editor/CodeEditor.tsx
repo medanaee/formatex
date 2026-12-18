@@ -221,7 +221,7 @@ export function CodeEditor({ path, value, kind, onChange, files, reveal, placeho
                           activeDomainTabRef.current = tab
                           if (tab) attrDomainRef.current = tab
                         },
-                        onSelect: (tab) => switchDomainTab(viewRef.current, tab),
+                        onSelect: (tab) => switchDomainTab(view.current, tab),
                       }
                     : undefined,
                 ),
