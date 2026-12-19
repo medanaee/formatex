@@ -189,7 +189,7 @@ function ComponentList({ selected }: { selected?: string }) {
                     </span>
                   )}
                   {info.interactive && (
-                    <span title="Interactive" className="shrink-0 text-amber-500">
+                    <span title="Interactive" className="shrink-0 text-blue-500">
                       <Zap className="size-3" />
                     </span>
                   )}
@@ -426,7 +426,7 @@ function ComponentEditor({ name }: { name: string }) {
                   )}
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                     {info.interactive ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[11px] font-medium text-blue-600 dark:text-blue-400">
                         <Zap className="size-3" />
                         <span>{isFa ? "تعاملی (Interactive)" : "Interactive"}</span>
                       </span>

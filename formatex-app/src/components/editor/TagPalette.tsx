@@ -75,8 +75,8 @@ export function TagPalette({ onInsert }: { /** Called after a tag was inserted b
             className={cn(
               "inline-flex flex-1 items-center justify-center gap-1 rounded px-2 py-0.5 font-medium transition-colors",
               onlyInteractive
-                ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                : "text-muted-foreground hover:text-amber-600 dark:hover:text-amber-400"
+                ? "bg-blue-500/15 text-blue-600 dark:text-blue-400"
+                : "text-muted-foreground hover:text-blue-600 dark:hover:text-blue-400"
             )}
           >
             <Zap className="size-3 shrink-0" />
@@ -105,20 +105,20 @@ export function TagPalette({ onInsert }: { /** Called after a tag was inserted b
                 className={cn(
                   "relative flex w-full flex-col items-center gap-1 rounded-md px-1 py-2 text-[11px] outline-none transition-colors",
                   isInteractive
-                    ? "bg-amber-500/[0.07] ring-1 ring-inset ring-amber-500/25 hover:bg-amber-500/[0.14] focus-visible:bg-amber-500/[0.14]"
+                    ? "bg-blue-500/[0.07] ring-1 ring-inset ring-blue-500/25 hover:bg-blue-500/[0.14] focus-visible:bg-blue-500/[0.14]"
                     : "hover:bg-sidebar-accent focus-visible:bg-sidebar-accent",
                   "disabled:opacity-40"
                 )}
               >
                 {isInteractive && (
                   <span
-                    className="absolute top-1 end-1 inline-flex size-3.5 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                    className="absolute top-1 end-1 inline-flex size-3.5 items-center justify-center rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-400"
                     aria-label={t("tags.interactiveHint")}
                   >
                     <Zap className="size-2.5" />
                   </span>
                 )}
-                <Icon className={cn("size-5", isInteractive ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")} />
+                <Icon className={cn("size-5", isInteractive ? "text-blue-600 dark:text-blue-400" : "text-muted-foreground")} />
                 <span dir="ltr" className="max-w-full truncate">{name}</span>
               </button>
             </li>

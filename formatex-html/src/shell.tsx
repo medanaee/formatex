@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
-import { List, Search, ZoomIn, Minus, Plus, Palette, Shapes, X, ChevronDown, ChevronUp, Check, BookOpen, AlignLeft, Smile, RotateCcw, Save, Globe, MoreHorizontal } from "lucide-react"
+import { createPortal } from "react-dom"
+import { List, Flag, Pencil, Trash2, Search, ZoomIn, Minus, Plus, Palette, Shapes, X, ChevronDown, ChevronUp, Check, BookOpen, AlignLeft, Smile, RotateCcw, Save, Globe, MoreHorizontal } from "lucide-react"
 import { IconButton, SearchInput, ToolButton, Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./ui"
 import { LAYERS, messages, viewerMessages } from "./ui/messages"
 import { trackReading, type ReadingTracker } from "./reading"
 import { DEFAULT_MAG, MAX_MAG, MIN_MAG, Magnifier } from "./magnifier"
 import { documentStorageScope } from "./taskState"
+import { FlagsDrawer, InlineFlagPanel, RealisticFlagIcon, captureSelectionFlagTarget, captureViewportFlagTarget, jumpToFlag, loadFlags, renderFlagMarkdown, resolveFlagBlock, saveFlags, syncFlagMarkers, type DocFlag, type FlagColor } from "./flags"
 
 export interface ShellHeading { id: string; text: string; html?: string; depth: number }
 
@@ -47,7 +49,7 @@ export type ReadingWidth = "narrow" | "standard" | "wide"
 export type LineHeightPreset = "compact" | "standard" | "relaxed" | "loose"
 type ToolbarGroup = "search" | "magnifier" | "zoom" | "theme" | "feel" | "storage"
 const DOC_WIDTHS: Record<ReadingWidth, string> = { narrow: "42rem", standard: "54rem", wide: "72rem" }
-const LINE_HEIGHTS: Record<LineHeightPreset, number> = { compact: 1.38, standard: 1.56, relaxed: 1.78, loose: 2.0 }
+const LINE_HEIGHTS: Record<LineHeightPreset, number> = { compact: 1.18, standard: 1.33, relaxed: 1.51, loose: 1.7 }
 const LINE_HEIGHT_ORDER: LineHeightPreset[] = ["compact", "standard", "relaxed", "loose"]
 const OVERFLOW_PRIORITY: ToolbarGroup[] = ["storage", "feel", "theme", "zoom", "magnifier", "search"]
 const FEEL_ORDER = ["formal", "standard", "friendly"]
@@ -160,6 +162,14 @@ export function DocumentShell({ data, content }: { data: ShellData; content: str
   const defaultWidth: ReadingWidth = data.width === "narrow" || data.width === "wide" ? data.width : "standard"
   const defaultLineHeight: LineHeightPreset = "standard"
   const [outline, setOutline] = useState(false), [search, setSearch] = useState(false)
+  const [flagsOpen, setFlagsOpen] = useState(false)
+  const [flags, setFlags] = useState<DocFlag[]>([])
+  const [activeFlagId, setActiveFlagId] = useState<string | null>(null)
+  const [flagSlotEl, setFlagSlotEl] = useState<HTMLDivElement | null>(null)
+  const [selPill, setSelPill] = useState<{ x: number; y: number } | null>(null)
+  const [hoverFlag, setHoverFlag] = useState<{ id: string; x: number; y: number; above: boolean } | null>(null)
+  const flagHoverTimer = useRef(0)
+  const flagScope = documentStorageScope()
   const [outlineWidth, setOutlineWidth] = useState<number | null>(null)
   const [resizingOutline, setResizingOutline] = useState(false)
   const outlineRef = useRef<HTMLElement>(null)
@@ -619,9 +629,183 @@ export function DocumentShell({ data, content }: { data: ShellData; content: str
       window.removeEventListener("blur", hide)
     }
   }, [])
+  useEffect(() => {
+    setFlags(loadFlags(flagScope))
+  }, [flagScope])
+
+  useEffect(() => {
+    syncFlagMarkers(docRef.current, flags)
+  }, [flags, content])
+
+  const activeFlag = useMemo(() => flags.find((f) => f.id === activeFlagId) ?? null, [flags, activeFlagId])
+  const hoveredFlag = useMemo(() => flags.find((f) => f.id === hoverFlag?.id) ?? null, [flags, hoverFlag?.id])
+
+  // Inject a full-width portal slot right underneath the flagged block so the inline panel splits the document cleanly.
+  useLayoutEffect(() => {
+    const doc = docRef.current
+    if (!doc || !activeFlag) {
+      setFlagSlotEl(null)
+      return
+    }
+    const block = resolveFlagBlock(activeFlag, doc)
+    if (!block || !block.parentNode) {
+      setFlagSlotEl(null)
+      return
+    }
+    const slot = document.createElement("div")
+    slot.className = "fx-flag-slot"
+    block.parentNode.insertBefore(slot, block.nextSibling)
+    setFlagSlotEl(slot)
+    return () => {
+      slot.remove()
+      setFlagSlotEl(null)
+    }
+  }, [activeFlag?.id, activeFlag?.blockIndex, activeFlag?.elementId, content])
+
+  const createFlagFromCurrent = () => {
+    const selTarget = captureSelectionFlagTarget(docRef.current, data.headings)
+    const target = selTarget ?? captureViewportFlagTarget(docRef.current, toolbarInset, data.headings)
+    const nextFlag: DocFlag = {
+      id: `f_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      ...target,
+      title: "",
+      note: "",
+      color: "blue",
+      createdAt: Date.now(),
+    }
+    setFlags((prev) => {
+      const next = [...prev, nextFlag]
+      saveFlags(flagScope, next)
+      return next
+    })
+    setSelPill(null)
+    setHoverFlag(null)
+    try { window.getSelection()?.removeAllRanges() } catch {}
+    setActiveFlagId(nextFlag.id)
+  }
+
+  const updateFlag = (id: string, patch: { title: string; note: string; color: FlagColor }) => {
+    setFlags((prev) => {
+      const next = prev.map((f) => (f.id === id ? { ...f, ...patch } : f))
+      saveFlags(flagScope, next)
+      return next
+    })
+  }
+
+  const deleteFlag = (id: string) => {
+    setFlags((prev) => {
+      const next = prev.filter((f) => f.id !== id)
+      saveFlags(flagScope, next)
+      return next
+    })
+    if (activeFlagId === id) setActiveFlagId(null)
+    if (hoverFlag?.id === id) setHoverFlag(null)
+  }
+
+  const handleJumpFlag = (flag: DocFlag) => {
+    reading.current?.resume()
+    setActiveFlagId(flag.id)
+    jumpToFlag(flag, docRef.current, toolbarInset)
+    if (matchMedia("(max-width: 767px)").matches) setFlagsOpen(false)
+  }
+
+  // Selection floating "Flag" pill + Alt+F keyboard shortcut + click/hover on realistic flag pins.
+  useEffect(() => {
+    if (!data.toolbar) return
+    const updateSelPill = () => {
+      const doc = docRef.current
+      const sel = window.getSelection()
+      if (!doc || !sel || sel.isCollapsed || sel.rangeCount === 0) { setSelPill(null); return }
+      const range = sel.getRangeAt(0)
+      if (!doc.contains(range.commonAncestorContainer)) { setSelPill(null); return }
+      const startEl = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement
+      if (startEl?.closest(".fx-flag-slot")) { setSelPill(null); return }
+      if (!sel.toString().trim()) { setSelPill(null); return }
+      const rect = range.getBoundingClientRect()
+      if (rect.width === 0 && rect.height === 0) { setSelPill(null); return }
+      const x = Math.max(70, Math.min(window.innerWidth - 70, rect.left + rect.width / 2))
+      const y = Math.max(toolbarInset + 8, rect.top - 8)
+      setSelPill({ x, y })
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === "KeyF") {
+        const target = event.target as HTMLElement | null
+        if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return
+        event.preventDefault()
+        createFlagFromCurrent()
+      } else if (event.key === "Escape") {
+        setSelPill(null)
+        setHoverFlag(null)
+      }
+    }
+    const onDocClick = (event: MouseEvent) => {
+      const target = event.target as Element | null
+      const pin = target?.closest?.(".fx-flag-pin")
+      if (pin instanceof HTMLElement && pin.dataset.flagId) {
+        event.preventDefault()
+        event.stopPropagation()
+        const id = pin.dataset.flagId
+        setHoverFlag(null)
+        setActiveFlagId((cur) => (cur === id ? null : id))
+        return
+      }
+      // Clicking anywhere outside the inline flag panel (or flags UI) closes the open inline panel.
+      if (!target?.closest?.(".fx-flag-slot, .fx-sel-flag-pill, .fx-flags, .fx-flag-hover")) {
+        setActiveFlagId((cur) => (cur !== null ? null : cur))
+      }
+    }
+    const onOver = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return
+      const target = event.target instanceof Element ? event.target : null
+      if (target?.closest(".fx-flag-hover")) {
+        window.clearTimeout(flagHoverTimer.current)
+        return
+      }
+      const pin = target?.closest(".fx-flag-pin")
+      if (pin instanceof HTMLElement && pin.dataset.flagId) {
+        window.clearTimeout(flagHoverTimer.current)
+        const rect = pin.getBoundingClientRect()
+        const above = rect.top > 180
+        const x = Math.max(150, Math.min(window.innerWidth - 150, rect.left + rect.width / 2))
+        const y = above ? rect.top - 8 : rect.bottom + 8
+        setHoverFlag({ id: pin.dataset.flagId, x, y, above })
+      }
+    }
+    const onOut = (event: PointerEvent) => {
+      const target = event.target instanceof Element ? event.target : null
+      if (!target?.closest(".fx-flag-pin, .fx-flag-hover")) return
+      const next = event.relatedTarget instanceof Element ? event.relatedTarget : null
+      if (next?.closest(".fx-flag-pin, .fx-flag-hover")) return
+      window.clearTimeout(flagHoverTimer.current)
+      flagHoverTimer.current = window.setTimeout(() => setHoverFlag(null), 160)
+    }
+    const hideSel = () => setSelPill(null)
+    document.addEventListener("selectionchange", updateSelPill)
+    document.addEventListener("pointerup", updateSelPill)
+    document.addEventListener("keydown", onKeyDown)
+    document.addEventListener("click", onDocClick)
+    document.addEventListener("pointerover", onOver)
+    document.addEventListener("pointerout", onOut)
+    window.addEventListener("scroll", hideSel, true)
+    return () => {
+      window.clearTimeout(flagHoverTimer.current)
+      document.removeEventListener("selectionchange", updateSelPill)
+      document.removeEventListener("pointerup", updateSelPill)
+      document.removeEventListener("keydown", onKeyDown)
+      document.removeEventListener("click", onDocClick)
+      document.removeEventListener("pointerover", onOver)
+      document.removeEventListener("pointerout", onOut)
+      window.removeEventListener("scroll", hideSel, true)
+    }
+  }, [data.toolbar, data.headings, toolbarInset, flagScope])
+
   return <>
     {data.toolbar && <nav ref={toolbarRef} dir={direction} aria-label={words.toolbar} className={`fx-toolbar fx-chrome ${LAYERS.CHROME} select-none`}>
-      {data.outline && <IconButton label={words.contents} aria-expanded={outline} onClick={() => setOutline(!outline)}><List /></IconButton>}
+      {data.outline && <IconButton label={words.contents} aria-expanded={outline} onClick={() => { setOutline(!outline); if (!outline) setFlagsOpen(false) }}><List /></IconButton>}
+      <IconButton label={words.flags} aria-expanded={flagsOpen} onClick={() => { setFlagsOpen(!flagsOpen); if (!flagsOpen) setOutline(false) }}>
+        <Flag />
+        {flags.length > 0 && <span className="fx-flag-badge" aria-hidden="true">{flags.length}</span>}
+      </IconButton>
       <span className="fx-reading-status" role="progressbar" aria-label={labels.readingProgress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}><bdi>{new Intl.NumberFormat(data.language, { style: "percent", maximumFractionDigits: 0 }).format(progress / 100)}</bdi><span>{labels.read}</span></span>
       <span className="fx-toolbar-spacer"/>
       {!overflowGroups.has("search") && <IconButton label={words.search} aria-expanded={search} onClick={() => setSearch(!search)}><Search /></IconButton>}
@@ -769,6 +953,81 @@ export function DocumentShell({ data, content }: { data: ShellData; content: str
       }
       return outlineTree.map(renderNode)
     })()}</ul></nav><div className="fx-outline-resizer" role="separator" aria-orientation="vertical" aria-label={data.language === "fa" ? "تغییر عرض فهرست مطالب" : "Resize outline"} onPointerDown={startOutlineResize} onDoubleClick={() => setOutlineWidth(null)} /></aside>}
+    {data.toolbar && (
+      <FlagsDrawer
+        open={flagsOpen}
+        direction={direction}
+        language={data.language}
+        flags={flags}
+        activeFlagId={activeFlagId}
+        onClose={() => setFlagsOpen(false)}
+        onAddAtCurrent={createFlagFromCurrent}
+        onDelete={deleteFlag}
+        onJump={handleJumpFlag}
+      />
+    )}
+    {data.toolbar && flagSlotEl && activeFlag && createPortal(
+      <InlineFlagPanel
+        flag={activeFlag}
+        direction={direction}
+        language={data.language}
+        onUpdate={updateFlag}
+        onDelete={deleteFlag}
+        onClose={() => setActiveFlagId(null)}
+      />,
+      flagSlotEl,
+    )}
+    {data.toolbar && selPill && (
+      <button
+        type="button"
+        dir={direction}
+        className={`fx-sel-flag-pill fx-chrome ${LAYERS.FLOATING}`}
+        style={{ left: `${selPill.x}px`, top: `${selPill.y}px` }}
+        onMouseDown={(e) => { e.preventDefault(); createFlagFromCurrent() }}
+      >
+        <RealisticFlagIcon color="blue" size={14} />
+        <span>{data.language === "fa" ? "پرچم" : "Flag"}</span>
+        <kbd>Alt+F</kbd>
+      </button>
+    )}
+    {data.toolbar && hoverFlag && hoveredFlag && activeFlagId !== hoveredFlag.id && (
+      <div
+        role="tooltip"
+        dir={direction}
+        className={`fx-flag-hover fx-chrome ${LAYERS.FLOATING}${hoverFlag.above ? " is-above" : ""} is-${hoveredFlag.color}`}
+        style={{ left: `${hoverFlag.x}px`, top: `${hoverFlag.y}px` }}
+        onPointerEnter={() => window.clearTimeout(flagHoverTimer.current)}
+        onPointerLeave={() => { flagHoverTimer.current = window.setTimeout(() => setHoverFlag(null), 160) }}
+      >
+        <div className="fx-flag-hover-head">
+          <RealisticFlagIcon color={hoveredFlag.color} size={15} />
+          <strong dir="auto">{hoveredFlag.title || hoveredFlag.heading || hoveredFlag.excerpt || (data.language === "fa" ? "پرچم" : "Flag")}</strong>
+          <button
+            type="button"
+            className="fx-flag-icon-btn"
+            title={data.language === "fa" ? "ویرایش" : "Edit"}
+            aria-label={data.language === "fa" ? "ویرایش" : "Edit"}
+            onClick={() => { setHoverFlag(null); setActiveFlagId(hoveredFlag.id) }}
+          >
+            <Pencil />
+          </button>
+          <button
+            type="button"
+            className="fx-flag-icon-btn is-danger"
+            title={data.language === "fa" ? "حذف" : "Delete"}
+            aria-label={data.language === "fa" ? "حذف" : "Delete"}
+            onClick={() => deleteFlag(hoveredFlag.id)}
+          >
+            <Trash2 />
+          </button>
+        </div>
+        {hoveredFlag.note ? (
+          <div className="fx-flag-md" dangerouslySetInnerHTML={{ __html: renderFlagMarkdown(hoveredFlag.note) }} />
+        ) : (
+          <p className="fx-flag-hover-empty">{data.language === "fa" ? "بدون یادداشت — برای ویرایش کلیک کنید." : "No note yet — click Edit to add one."}</p>
+        )}
+      </div>
+    )}
     {footnote && <Popover open onOpenChange={open => { if (!open) { pinnedNote.current = false; setFootnote(null) } }} modal={false}>
       <PopoverAnchor asChild><span aria-hidden="true" style={{ position: "fixed", top: footnote.box.top, left: footnote.box.left, width: footnote.box.width, height: footnote.box.height, pointerEvents: "none" }} /></PopoverAnchor>
       <PopoverContent side="top" align="center" dir={footnote.dir} className="fx-fn-popover" onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()} onInteractOutside={event => { if (event.target instanceof Element && event.target.closest(".fx-fn")) event.preventDefault() }} dangerouslySetInnerHTML={{ __html: footnote.html }} />

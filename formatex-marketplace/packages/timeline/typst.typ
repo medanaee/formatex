@@ -13,7 +13,7 @@
 
     let body-el = context {
       let dir-val = str(attrs.at("dir", default: "auto"))
-      let d = if dir-val == "rtl" { rtl } else if dir-val == "ltr" { ltr } else { doc-dir }
+      let d = if dir-val == "rtl" { rtl } else if dir-val == "ltr" { ltr } else if doc-dir == rtl or str(doc-dir) == "rtl" { rtl } else { ltr }
       set text(dir: d)
       set par(justify: false)
       let start-side = if d == rtl { "right" } else { "left" }

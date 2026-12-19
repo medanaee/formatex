@@ -95,7 +95,10 @@ export function HtmlPreview() {
         setError(null)
       } catch (failure) {
         if (valid && failure instanceof DocumentCompileError) useEditorStore.setState({ diagnostics: failure.diagnostics, ok: false })
-        if (valid) setError(failure instanceof CompilerUnavailableError ? t("editor.unavailable") : String((failure as Error)?.message ?? failure))
+        if (valid) {
+          const msg = failure instanceof CompilerUnavailableError ? t("editor.unavailable") : String((failure as Error)?.message || failure || "HTML render failed")
+          setError(msg)
+        }
       } finally {
         if (valid) {
           setBusy(false)
@@ -129,7 +132,7 @@ export function HtmlPreview() {
       }
       if (event.data.fxViewerState && typeof event.data.fxViewerState.key === "string") {
         const { key, value } = event.data.fxViewerState as { key: string; value: unknown }
-        if (!["theme", "feel", "zoom", "outline", "width"].includes(key)) return
+        if (!["theme", "feel", "zoom", "outline", "width", "lineHeight"].includes(key)) return
         if (value === "" || value === undefined) delete viewer.current[key]
         else viewer.current[key] = String(value)
         if (key === "width") {

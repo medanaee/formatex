@@ -89,8 +89,12 @@ function columnCount(document: RenderContext["document"]): number {
 
 export function renderParagraph(node: Node, c: RenderContext, props: Settings): ReactNode {
   const onlyImage = node.children?.length === 1 && node.children[0]?.type === "image"
+  const rawLineSpacing = props["line-spacing"] !== undefined ? Number(props["line-spacing"]) : Number.NaN
+  const lineHeight = Number.isFinite(rawLineSpacing) && rawLineSpacing > 0 && rawLineSpacing !== 100
+    ? `calc(var(--fx-line-height) * ${(rawLineSpacing / 100).toFixed(3)})`
+    : undefined
   return (
-    <p className={onlyImage ? "fx-figure" : undefined} style={{ textAlign: on(props.justify) ? "justify" : undefined, letterSpacing: props["letter-spacing"] ? `${Number(props["letter-spacing"]) / 100}em` : undefined, lineHeight: props["line-spacing"] ? Number((1 + 0.42 * Number(props["line-spacing"]) / 100).toFixed(3)) : undefined, wordSpacing: props["word-spacing"] ? `${Number(props["word-spacing"]) - 100}%` : undefined }} dir={spokenDir(node, c.document.settings.dir)}>
+    <p className={onlyImage ? "fx-figure" : undefined} style={{ textAlign: on(props.justify) ? "justify" : undefined, letterSpacing: props["letter-spacing"] ? `${Number(props["letter-spacing"]) / 100}em` : undefined, lineHeight, wordSpacing: props["word-spacing"] ? `${Number(props["word-spacing"]) - 100}%` : undefined }} dir={spokenDir(node, c.document.settings.dir)}>
       {c.children(node)}
     </p>
   )

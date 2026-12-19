@@ -30,7 +30,7 @@ fn main() -> Result<(), slint::PlatformError> {
         .as_ref()
         .map(|m| m.version.clone())
         .or_else(|| sys_state.effective_existing_version())
-        .unwrap_or_else(|| "0.11.0".to_string());
+        .unwrap_or_else(|| "0.11.1".to_string());
     ui.set_app_version(display_version.into());
 
     let existing_dir = sys_state.effective_existing_dir();

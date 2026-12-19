@@ -343,13 +343,13 @@ describe("DocumentShell per-file & global localStorage config", () => {
     act(() => { loupeToggle.click() })
     expect(document.querySelector(".fx-loupe-mag-val")).toBeNull()
 
-    // Default HTML line-height is 1.56 (10% higher than 1.42) and changeable from Appearance menu
-    expect(document.documentElement.style.getPropertyValue("--fx-line-height")).toBe("1.56")
+    // Default HTML line-height is 1.33 and changeable from Appearance menu
+    expect(document.documentElement.style.getPropertyValue("--fx-line-height")).toBe("1.33")
     act(() => { document.querySelector<HTMLButtonElement>('button[aria-label="Appearance"]')!.click() })
     const relaxedBtn = Array.from(document.querySelectorAll<HTMLButtonElement>(".fx-line-height-row button")).find(b => b.textContent === "Relaxed")!
     expect(relaxedBtn).toBeTruthy()
     act(() => { relaxedBtn.click() })
-    expect(document.documentElement.style.getPropertyValue("--fx-line-height")).toBe("1.78")
+    expect(document.documentElement.style.getPropertyValue("--fx-line-height")).toBe("1.51")
     act(() => { document.querySelector<HTMLButtonElement>('button[aria-label="Appearance"]')!.click() })
 
     // Progressive toolbar overflow into "..." menu as viewport narrows
