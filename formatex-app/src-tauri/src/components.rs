@@ -831,7 +831,9 @@ impl ComponentLibrary {
         if !valid_name(name) {
             return Err(format!("invalid component name {name:?}"));
         }
-        valid_prefix(prefix, false)?;
+        if !prefix.is_empty() {
+            valid_prefix(prefix, false)?;
+        }
         let dest = self.marketplace_dir().join(name);
         fs::create_dir_all(&dest).map_err(|e| e.to_string())?;
         for (file, content) in files {

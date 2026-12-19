@@ -105,7 +105,9 @@ pub async fn marketplace_install_global(
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let pfx = prefix.as_deref().unwrap_or("").trim();
-        valid_prefix(pfx, false)?;
+        if !pfx.is_empty() {
+            valid_prefix(pfx, false)?;
+        }
         let bundle = fetch_bundle(registry_url, &name)?;
         engine.components.install_store_package(&name, &bundle.files, pfx)?;
         Ok(check_library(&engine))
